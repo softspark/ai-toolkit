@@ -118,6 +118,10 @@ When upcoming questions will involve visual content (mockups, layouts, diagrams)
 
 If accepted, start the server and use it for visual questions only. Text/conceptual questions stay in terminal.
 
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/visual-server.cjs"
+```
+
 See [reference/visual-companion.md](reference/visual-companion.md) for details.
 
 ## Rules

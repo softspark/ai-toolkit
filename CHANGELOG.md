@@ -7,6 +7,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## v6.3.1 - Installed PRD visual companion (2026-12-02)
+
+### Fixed
+
+- **Installed `/write-a-prd` helper.** Changed the optional visual companion
+  command from a cwd-relative path to
+  `${CLAUDE_SKILL_DIR}/scripts/visual-server.cjs`, added `--help` support and
+  the required Apache-2.0 SPDX header. The skill-helper gate now fails when any
+  shipped skill with a `scripts/` directory lacks a documented installed-safe
+  invocation.
+
 ## v6.3.0 - Current editor contracts and audited Antigravity routing (2026-12-02)
 
 ### Added

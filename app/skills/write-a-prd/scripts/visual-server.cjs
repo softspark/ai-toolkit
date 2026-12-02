@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
+// Source: https://github.com/softspark/ai-toolkit
+
 "use strict";
 
 const http = require("http");
@@ -6,6 +10,11 @@ const path = require("path");
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const FALLBACK_PORT = 38888;
+
+if (process.argv.includes("--help") || process.argv.includes("-h")) {
+  console.log("Usage: node visual-server.cjs\n\nStarts the local write-a-prd visual companion server.");
+  process.exit(0);
+}
 
 let currentContent = "<p>Waiting for content...</p>";
 let idleTimer = null;

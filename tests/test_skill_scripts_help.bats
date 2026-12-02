@@ -15,8 +15,12 @@ TOOLKIT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
     local failures=0 probed=0
     for D in "$TOOLKIT_DIR"/app/skills/*/; do
         [ -d "$D/scripts" ] || continue
-        ref=$(grep -ohE '(python3?|bash|sh|node) +\$\{CLAUDE_SKILL_DIR\}/scripts/[A-Za-z0-9_.-]+' "$D/SKILL.md" | head -1)
-        [ -n "$ref" ] || continue
+        ref=$(grep -ohE '(python3?|bash|sh|node) +"?\$\{CLAUDE_SKILL_DIR\}/scripts/[A-Za-z0-9_.-]+' "$D/SKILL.md" | head -1)
+        [ -n "$ref" ] || {
+            echo "NO DOCUMENTED INVOCATION: $(basename "$D")" >&2
+            failures=$((failures + 1))
+            continue
+        }
         interp=${ref%% *}
         rel=${ref##*\$\{CLAUDE_SKILL_DIR\}/}
         [ -f "$D/$rel" ] || { echo "PATH DOES NOT RESOLVE: $(basename "$D") $rel" >&2; failures=$((failures + 1)); continue; }

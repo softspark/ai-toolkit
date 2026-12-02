@@ -41,9 +41,9 @@ After the companion is accepted, decide per question:
 
 ## How to Start
 
-```bash
-node scripts/visual-server.cjs
-```
+Run the installed command from **Visual Companion (Optional)** in the parent
+`SKILL.md`. Plugin exporters adapt that canonical command to their own resource
+root; this reference does not duplicate a host-specific path.
 
 The server prints the URL to stdout:
 
