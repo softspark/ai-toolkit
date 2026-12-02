@@ -27,6 +27,7 @@ guards = {"guard-destructive.sh", "guard-path.sh", "guard-config.sh"}
 documents = (json.loads((root / "app/hooks.json").read_text()), json.loads(render_plugin_hooks()))
 for document in documents:
     protected = set()
+    injected_shell_guard = False
     for event, groups in document["hooks"].items():
         for group in groups:
             for handler in group["hooks"]:
@@ -35,9 +36,28 @@ for document in documents:
                     assert handler["onFailure"] == "block", handler
                     assert not handler.get("async"), handler
                     protected.add(name)
+                elif event == "PreSkillShellCommand" and name == "guard-destructive.sh":
+                    assert group["matcher"] == "Bash|PowerShell", group
+                    assert handler["onFailure"] == "block", handler
+                    assert not handler.get("async"), handler
+                    injected_shell_guard = True
                 else:
                     assert "onFailure" not in handler, handler
     assert protected == guards, protected
+    assert injected_shell_guard
+PY
+}
+
+@test "claude-code: injected skill shell guard enforces the event minimum version" {
+    python3 - "$TOOLKIT_DIR" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+document = json.loads((root / "app/hooks.json").read_text())
+assert document["requiredMinimumVersion"] == "2.1.332"
+assert "PreSkillShellCommand" in document["hooks"]
 PY
 }
 
@@ -81,7 +101,7 @@ from validate import VALID_HOOK_EVENTS
 
 expected = frozenset({
     'SessionStart', 'SessionEnd', 'UserPromptSubmit', 'Notification',
-    'MessageDisplay', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure',
+    'MessageDisplay', 'PreSkillShellCommand', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure',
     'PostToolBatch', 'Stop', 'StopFailure', 'UserPromptExpansion',
     'SubagentStart', 'SubagentStop', 'PreCompact', 'PostCompact',
     'PreModelSwitch', 'PostModelSwitch',
@@ -127,9 +147,18 @@ print('ok')
 
 @test "hook-creator SKILL.md documents the new hook events added in Claude Code 2.1.x" {
     skill="$TOOLKIT_DIR/app/skills/hook-creator/SKILL.md"
-    for ev in MessageDisplay DirectoryAdded StopFailure PostCompact PreModelSwitch PostModelSwitch PermissionDenied Elicitation ElicitationResult TaskCreated WorktreeCreate WorktreeRemove CwdChanged FileChanged ConfigChange InstructionsLoaded; do
+    for ev in MessageDisplay PreSkillShellCommand DirectoryAdded StopFailure PostCompact PreModelSwitch PostModelSwitch PermissionDenied Elicitation ElicitationResult TaskCreated WorktreeCreate WorktreeRemove CwdChanged FileChanged ConfigChange InstructionsLoaded; do
         grep -q "\`${ev}\`" "$skill" || { echo "Missing \`${ev}\` row in hook-creator/SKILL.md" >&2; return 1; }
     done
+}
+
+@test "hook-creator documents PreSkillShellCommand constraints" {
+    skill="$TOOLKIT_DIR/app/skills/hook-creator/SKILL.md"
+    grep -q 'Bash\\|PowerShell' "$skill"
+    grep -q 'requires Claude Code 2.1.332+' "$skill"
+    grep -q 'tool_input.command' "$skill"
+    grep -q 'cannot approve or rewrite' "$skill"
+    grep -q 'onFailure: "block"' "$skill"
 }
 
 @test "hook-creator SKILL.md documents every hook handler type Claude Code supports" {

@@ -15,6 +15,12 @@ from output_filter_retirement import (
     cleanup_global_artifacts,
     find_global_artifacts,
 )
+from minimum_version_ownership import (
+    PreviousMinimum,
+    read_marker,
+    requires_floor_update,
+    write_marker,
+)
 
 
 def cleanup_retired_output_filter(hooks_scripts_dir: Path, dry_run: bool) -> None:
@@ -59,12 +65,19 @@ def install_hooks(claude_dir: Path, hooks_scripts_dir: Path,
         print("  Would set: skillListingBudgetFraction=0.02 in settings.json (only if absent)")
         return
 
+    settings_path = claude_dir / "settings.json"
+    data_dir = hooks_scripts_dir.parent
+    previous_minimum = _previous_minimum(settings_path)
+    marker = read_marker(data_dir)
+    if marker is None and requires_floor_update(previous_minimum):
+        write_marker(data_dir, previous_minimum)
+
     _copy_hook_scripts(claude_dir, hooks_scripts_dir)
     _copy_hook_runtime_scripts(hooks_scripts_dir.parent / "scripts")
     _run_merge_hooks(
         "inject",
         str(hooks_json),
-        str(claude_dir / "settings.json"),
+        str(settings_path),
     )
     print("  Merged: .claude/settings.json (hooks)")
 
@@ -76,6 +89,18 @@ def install_hooks(claude_dir: Path, hooks_scripts_dir: Path,
     _install_output_styles(claude_dir)
     _install_env_vars(claude_dir)
     _install_skill_listing_budget(claude_dir)
+
+
+def _previous_minimum(settings_path: Path) -> PreviousMinimum:
+    if settings_path.is_symlink() or not settings_path.is_file():
+        return PreviousMinimum(False)
+    with settings_path.open(encoding="utf-8") as handle:
+        settings = json.load(handle)
+    if not isinstance(settings, dict):
+        raise ValueError(f"Claude settings must contain a JSON object: {settings_path}")
+    if "requiredMinimumVersion" in settings:
+        return PreviousMinimum(True, settings["requiredMinimumVersion"])
+    return PreviousMinimum(False)
 
 
 def _copy_hook_scripts(claude_dir: Path, hooks_scripts_dir: Path) -> None:
@@ -103,6 +128,8 @@ def _copy_hook_scripts(claude_dir: Path, hooks_scripts_dir: Path) -> None:
 # Python helpers that hooks invoke at runtime. Kept narrow on purpose — only
 # scripts that a deployed hook actually executes belong here.
 HOOK_RUNTIME_SCRIPTS: tuple[str, ...] = (
+    "antigravity_harness.py",
+    "claude_antigravity_capability.py",
     "claude_codex_capability.py",
     "paths.py",
     "session_state.py",

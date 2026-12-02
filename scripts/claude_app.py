@@ -41,6 +41,8 @@ GLOBAL_INSTRUCTIONS_PATH = CLAUDE_APP_DIR / "global-instructions.md"
 REGISTERED_RULES_DIR = Path.home() / ".softspark" / "ai-toolkit" / "rules"
 
 PLUGIN_SCRIPT_FILES = (
+    "antigravity_harness.py",
+    "claude_antigravity_capability.py",
     "claude_codex_capability.py",
     "paths.py",
     "secret_column_check.py",
@@ -95,7 +97,10 @@ def render_plugin_hooks() -> str:
             return adapted
         return value
 
-    return json.dumps({"hooks": adapt(app_hooks)}, indent=2, ensure_ascii=False) + "\n"
+    rendered = {"hooks": adapt(app_hooks)}
+    if "requiredMinimumVersion" in source:
+        rendered["requiredMinimumVersion"] = source["requiredMinimumVersion"]
+    return json.dumps(rendered, indent=2, ensure_ascii=False) + "\n"
 
 
 def render_rules_skill(extra_rules: tuple[Path, ...] = ()) -> str:

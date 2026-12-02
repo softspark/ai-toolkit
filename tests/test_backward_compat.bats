@@ -202,6 +202,20 @@ print('OK')" | grep -q OK
     [ "$status" -eq 0 ]
 }
 
+@test "sync_badges ignores directories whose names end in .bats" {
+    local root
+    root="$(mktemp -d)"
+    mkdir -p "$root/app/agents" "$root/app/skills/one" "$root/tests/cache.bats"
+    printf -- '---\nname: one\ndescription: d\n---\nBody.\n' > "$root/app/skills/one/SKILL.md"
+    printf -- '---\nname: a\ndescription: d\n---\nBody.\n' > "$root/app/agents/a.md"
+    printf '@test "x" {\n  true\n}\n' > "$root/tests/t.bats"
+    printf 'skills-1 agents-1 tests-1\n' > "$root/README.md"
+
+    run python3 "$TOOLKIT_DIR/scripts/sync_badges.py" --check --toolkit-dir "$root"
+    rm -rf "$root"
+    [ "$status" -eq 0 ]
+}
+
 @test "generate:all rewrites badges before validate reads them" {
     # prepublishOnly is `generate:all && validate.py --strict && npm test`, so the
     # badge must be corrected inside generate:all or the publish breaks on a number.

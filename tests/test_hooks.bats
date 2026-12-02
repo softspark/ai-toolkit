@@ -1021,6 +1021,14 @@ PY
     [ "$status" -eq 0 ]
 }
 
+@test "track-usage: tracks Auggie skill command invocation" {
+    run_hook_with_input "track-usage.sh" '{"user_prompt":"/skill:review src/main.py"}'
+    [ "$status" -eq 0 ]
+    [ -f "$HOME/.softspark/ai-toolkit/stats.json" ]
+    run bash -c "python3 -c \"import json; d=json.load(open('$HOME/.softspark/ai-toolkit/stats.json')); assert d['review']['count']==1; assert 'skill' not in d\""
+    [ "$status" -eq 0 ]
+}
+
 @test "track-usage: increments counter on repeated invocation" {
     run_hook_with_input "track-usage.sh" '{"prompt":"/debug error"}'
     run_hook_with_input "track-usage.sh" '{"prompt":"/debug error"}'

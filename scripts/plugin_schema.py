@@ -51,6 +51,7 @@ VALID_HOOK_EVENTS = frozenset(
         "UserPromptSubmit",
         "Notification",
         "MessageDisplay",
+        "PreSkillShellCommand",
         "PreToolUse",
         "PostToolUse",
         "PostToolUseFailure",

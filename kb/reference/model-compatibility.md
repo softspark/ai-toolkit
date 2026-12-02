@@ -3,15 +3,15 @@ title: "Model compatibility for skills and agents"
 category: reference
 service: ai-toolkit
 tags: [models, skills, agents, codex, copilot, claude, effort]
-version: "1.4.0"
+version: "1.6.0"
 created: "2026-09-23"
-last_updated: "2026-11-18"
+last_updated: "2026-12-02"
 description: "Dated model snapshot and rules separating runtime selection, API parameters and prompt guidance."
 ---
 
 # Model compatibility for skills and agents
 
-Reviewed 2026-11-18. Check the active client's picker, project policy and user
+Reviewed 2026-12-02. Check the active client's picker, project policy and user
 selection before choosing a model. Account access varies by provider and client.
 
 ## Runtime selection and API examples are different surfaces
@@ -28,6 +28,7 @@ configured role in delegation examples unless the user requests an override.
 | Codex | Client model picker/configuration and native custom-agent configuration | Generated agents omit model overrides, preserving the host's selection; Claude skill `effort` is not a Codex reasoning setting |
 | Copilot | Account/client model availability, picker and supported custom-agent configuration | Generated agents omit provider-specific model defaults; Claude aliases are not portable Copilot model IDs |
 | Other editor agents | Cursor and Antigravity emit `model: inherit`. Augment, Gemini and OpenCode omit the model field. | Each host resolves its own model selection. |
+| Antigravity headless executor | Exact `agy --model` slug and optional exact `--agent`, independent of generated agent frontmatter | Claude may delegate only through the audited task bridge; no alias translation, credential export or raw-proxy use |
 | Aider | New toolkit configuration files set `model` and `editor-model` to `claude-sonnet-5-5` | The global installer preserves an existing configuration file. |
 | API examples | Explicit provider model ID plus that model's endpoint and capability contract | Receive configured models, budgets and rates; application fallback must use an approved compatible set |
 
@@ -47,6 +48,7 @@ later, Sonnet 5.5 requires 2.1.284 and Haiku 5.5 requires 2.1.293. See
 | Codex | `gpt-6.2-sol` for everyday coding, `gpt-6.2-astra` for demanding work, `gpt-6.1-terra` for visual and writing tasks, `gpt-6-luna` for focused work | Earlier Astra and Sol IDs remain in the model catalog. Preserve configured choices within the account's available models. |
 | Claude API | `claude-opus-5-5`, `claude-fable-5-2`, `claude-sonnet-5-5`, `claude-haiku-5-5` | Opus and Haiku default to `medium`. Fable and Sonnet default to `high`. All four support `low`, `medium`, `high`, `xhigh` and `max`. Fable 5.1 remains selectable by ID. |
 | GitHub Copilot | Offers models from multiple providers, including current GPT-6 and Claude families | Plan, organization policy and client determine the actual list; utility models are not selectable session models |
+| Antigravity CLI 1.5.22 | `gemini-4-neon-low`, `medium`, `high`, `xhigh`, plus `gemini-pro-orchestrator-neon` when available | Availability depends on account/plan. The unmodified harness is a task executor, not a Gemini API or Claude model override. |
 
 Sources: [OpenAI latest model guide](https://developers.openai.com/api/docs/guides/latest-model),
 [Codex models](https://learn.chatgpt.com/docs/models),
@@ -86,14 +88,16 @@ full request/response contract is migrated.
   model only within an approved routing policy; uncertainty scores alone do not
   establish which output is correct.
 
-## Conditional Claude-to-Codex delegation
+## Conditional Claude external executors
 
 The Claude orchestrator and authoring/workflow skills apply
 `model-routing-patterns`. The native defaults are Opus `high` for coordination,
 Sonnet `high` for bounded implementation and tests, and Opus `xhigh` for hard
-debugging. The plugin route is optional and requires an installed, effectively
-enabled `codex@openai-codex` plus a callable `codex:codex-rescue` in the current
-Claude session. A cache directory or SessionStart hint alone is not enough.
+debugging. External executors never become Claude models or teammates.
+
+The Codex plugin route requires an installed, effectively enabled
+`codex@openai-codex` plus a callable `codex:codex-rescue` in the current Claude
+session. A cache directory or SessionStart hint alone is not enough.
 
 When the plugin is missing, disabled or unavailable, use installed native agents
 with their configured models and effort. Never install/enable a plugin, change
@@ -112,6 +116,25 @@ The supervisor supplies working directory, owned paths, acceptance criteria and
 checks; it collects final results, reviews changes and validates tests. A job ID,
 empty output or a partial result is not completion. Each delegated review
 retains the caller's scope and permissions.
+
+The Antigravity route invokes the unmodified `agy` runtime through
+`scripts/antigravity_harness.py`. It accepts a complete bounded task in a clean
+isolated worktree, selects an exact available Neon or Orchestrator-Neon slug and
+optional canonical agent independently, and uses sandboxed stream-json without
+dangerous permission bypass. The bridge validates the terminal status,
+structured result, bounded/redacted diagnostics, changed paths and access mode.
+Codex and Antigravity may work in parallel only on disjoint owned paths.
+This route requires Linux, macOS or WSL process-group isolation. Native Windows
+fails closed. Hidden Git index flags and ignored worktree content are rejected
+so ownership checks cannot be bypassed through Git visibility controls.
+
+Antigravity credentials and entitlements stay inside the official runtime. The
+bridge must not expose tokens, call an internal model endpoint, create a reusable
+inference proxy or silently switch model/account. For raw Gemini calls use an
+approved Gemini API or Enterprise Agent Platform route instead. See the
+[Antigravity Terms](https://antigravity.google/terms),
+[FAQ](https://antigravity.google/docs/faq) and
+[headless contract](https://antigravity.google/docs/cli/headless/).
 
 Claude-only instruction blocks are omitted from generated native agents,
 commands and materialized skills for other clients. Marker-only skills preserve

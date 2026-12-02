@@ -29,6 +29,8 @@ CONVENTIONS.md
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.bats/
+tests/.bats/
 .mypy_cache/
 .ruff_cache/
 .coverage
@@ -52,6 +54,7 @@ dist/
 /.agent/
 /.augment/
 /.cursor/
+/.grok/
 /.agents/
 /.codex/
 /.opencode/

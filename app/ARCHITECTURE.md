@@ -8,7 +8,7 @@ Universal multi-agent system for software development. Works across all reposito
 |-----------|-------|
 | Agents | See agents catalog |
 | Skills | See skills catalog |
-| Hooks | 14 events / 28 entries (SessionStart ×2, Notification ×1, PreToolUse ×5, UserPromptSubmit ×2, PostToolUse ×6, Stop ×3, TaskCompleted ×1, TeammateIdle ×1, SubagentStart ×1, SubagentStop ×1, PreCompact ×2, SessionEnd ×1, InstructionsLoaded ×1, ConfigChange ×1) plus statusLine |
+| Hooks | 15 events / 29 entries (SessionStart ×2, Notification ×1, PreSkillShellCommand ×1, PreToolUse ×5, UserPromptSubmit ×2, PostToolUse ×6, Stop ×3, TaskCompleted ×1, TeammateIdle ×1, SubagentStart ×1, SubagentStop ×1, PreCompact ×2, SessionEnd ×1, InstructionsLoaded ×1, ConfigChange ×1) plus statusLine |
 
 ---
 
@@ -55,6 +55,7 @@ The toolkit is organised as five stacked layers. Higher layers depend on lower l
 - A skill MAY trigger an agent (`agent: <name>` frontmatter) — that's Layer 2 calling Layer 4.
 - A hook MUST NOT call a skill — hooks are deterministic shell, skills are LLM-driven.
 - A plugin MAY bundle skills + agents + hooks, but never the inverse.
+- Claude external executors are supervised task boundaries, not native teammates. Codex uses its installed plugin contract; Antigravity uses the POSIX/WSL-only audited headless bridge with clean isolated worktrees, exact model/agent selection and structured result verification. Neither route changes the active Claude model.
 - Teammate readiness includes startup consent, separate from task execution. The orchestrator checks the actual panel/pane, reports waits, and uses native teammate shutdown after collecting results; see `kb/troubleshooting/claude-teammate-startup.md`.
 - Claude Code reads CLAUDE.md across layers. Claude Chat/Cowork uses app-global/folder instructions and plugin skills instead; `ai-toolkit claude-app export` (backed by `claude_app.py`) builds the uploadable plugin ZIP + Cowork global-instructions and renders core rules into `ai-toolkit-rules` for that runtime.
 
@@ -265,7 +266,7 @@ installed. See `kb/howto/autonomous-development.md` for the public contract.
 | `prompt-caching-patterns` | Anthropic prompt caching: TTL, breakpoints, hit rate |
 | `json-mode-patterns` | Structured JSON output via tool-use forcing |
 | `content-moderation-patterns` | Two-stage moderation: pre-filter + LLM classifier |
-| `model-routing-patterns` | Approved model routing, effort/cache boundaries, evidence-based escalation and fallback |
+| `model-routing-patterns` | Approved native, Codex and Antigravity executor routing; effort/cache boundaries; evidence-based escalation and fallback |
 
 ### Knowledge Skills - Process (5)
 | Skill | Purpose |
@@ -364,7 +365,7 @@ Lead Session (You)
 ### Language Rules (68 files, 13 languages)
 `app/rules/` contains per-language coding rules. Supported languages: TypeScript, Python, Go, Rust, Java, Kotlin, Swift, Dart, C#, PHP, C++, Ruby, and common (shared). Auto-detected from project files via `--auto-detect` or selected with `--modules rules-<lang>`.
 
-Language rules are propagated to **all configured editors** — not just Claude Code. `dir_rules_shared.build_language_rules()` reads `app/rules/<lang>/*.md`, strips frontmatter, and returns combined content per language. Each directory-based generator (Cursor, Devin/Windsurf, Cline, Roo, Augment, Antigravity, Codex) emits `ai-toolkit-lang-<lang>` files in its native format. Claude Chat/Cowork receives the existing language skills plus an app-only `ai-toolkit-rules` skill through `claude_app.py`. Registered custom rules are embedded in the local app bundle and propagated to directory-based editors.
+Language rules are propagated to **all configured editors** — not just Claude Code. `dir_rules_shared.build_language_rules()` reads `app/rules/<lang>/*.md`, strips frontmatter, and returns combined content per language. Each directory-based generator (Cursor Agents Window, Devin/Windsurf, Cline, Roo, Augment, Antigravity, Codex) emits its native rule files. The same `cursor` selection also gives Grok Terminal UI its separate hooks, agents, and skill catalogue under `.grok`; project instructions still arrive through `AGENTS.md`. Claude Chat/Cowork receives the existing language skills plus an app-only `ai-toolkit-rules` skill through `claude_app.py`. Registered custom rules are embedded in the local app bundle and propagated to directory-based editors.
 
 ### Codex Integration
 Codex receives the toolkit instruction core in `$CODEX_HOME/AGENTS.md` (global; the project's `AGENTS.md` stays project-owned), `.agents/rules/*.md`, optional `.agents/skills/*`, and `.codex/hooks.json`. `generate_codex_hooks.py` emits only Codex-supported lifecycle events and prefixes commands with `AI_TOOLKIT_HOOK_QUIET=1`, so informational hook output is not shown at session start or prompt submit while side effects and blocking Stop decisions still run. The `UserPromptSubmit` governance hook also sets `AI_TOOLKIT_HOOK_FORMAT=json` so proactive `additionalContext` reaches the model quietly. Claude's bundled `UserPromptSubmit` hook uses the same quiet JSON context path.

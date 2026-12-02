@@ -63,7 +63,7 @@ DEFAULT_SKILL_LISTING_FRACTION = 0.01
 MIN_STARTUPS_FOR_USAGE_VERDICT = 200
 
 VALID_EVENTS = frozenset({
-    "SessionStart", "Notification", "PreToolUse", "PostToolUse", "Stop",
+    "SessionStart", "Notification", "PreSkillShellCommand", "PreToolUse", "PostToolUse", "Stop",
     "PreCompact", "SubagentStop", "UserPromptSubmit", "TaskCompleted",
     "TeammateIdle", "SubagentStart", "SessionEnd", "PermissionRequest", "Setup",
     "InstructionsLoaded", "ConfigChange", "PostToolUseFailure", "PostToolBatch",

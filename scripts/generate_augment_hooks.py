@@ -5,18 +5,18 @@
 
 """Generate Augment settings.json hooks block.
 
-Augment reads hooks from several settings.json layers (per
-docs.augmentcode.com/cli/v0/hooks): `<workspace>/.augment/settings.local.json`,
+Augment reads hooks from several JSONC settings layers (per
+docs.augmentcode.com/cli/hooks.md): `<workspace>/.augment/settings.local.json`,
 `<workspace>/.augment/settings.json`, `~/.augment/settings.json` (user scope),
-and `/etc/augment/settings.json` (system policy). This generator writes the
-user-scope file: it accepts an optional target directory and defaults to the
-user's `$HOME`, writing `~/.augment/settings.json`. Project-local hook emission
-for `--local` installs is a possible future extension.
+and `/etc/augment/settings.json` (system policy). The toolkit hook generator
+writes the user-level `~/.augment/settings.json` during global installation.
+Project `.augment/settings.json` is currently used by the MCP adapter; hooks are
+not duplicated there.
 
 The same user settings can serve Auggie 1.x and 0.x. Match both generations
 of native tool names with one hook per action.
 Augment hook events (per docs.augmentcode.com/cli/hooks.md):
-    PreToolUse, PostToolUse, SessionStart, SessionEnd, Stop
+    PreToolUse, PostToolUse, PromptSubmit, SessionStart, SessionEnd, Stop
 Schema mirrors Claude Code — each event holds an array of groups, each group
 holds `{matcher?, hooks: [{type, command, timeout?}]}`. We tag the outer group
 with `_source: ai-toolkit` so we can strip and rewrite idempotently without
@@ -36,6 +36,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from jsonc_edit import JsoncDocument
 from mcp_editors import ConfigUpdate, apply_config_updates
 from secure_fs import apply_owned_edits, lexical_absolute
 
@@ -63,6 +64,9 @@ AUGMENT_HOOKS: dict[str, list[tuple[str, str]]] = {
         (FILE_EDIT, "test-cohesion.sh"),
         (f"{SHELL}|{FILE_EDIT}", "governance-capture.sh"),
         ("^(web-fetch|web-search|codebase-retrieval)$", "search-tracker.sh"),
+    ],
+    "PromptSubmit": [
+        ("", "track-usage.sh"),
     ],
     "Stop": [
         ("", "quality-check.sh"),
@@ -137,6 +141,79 @@ def merge_hooks(existing: dict, toolkit: dict) -> dict:
     return merged
 
 
+def _strip_jsonc_hooks(document: JsoncDocument) -> int:
+    """Remove owned groups in place while preserving user JSONC source spans."""
+    if not document.has_member((), "hooks"):
+        return 0
+    hooks = document.get(("hooks",))
+    if not isinstance(hooks, dict):
+        raise ValueError("Expected an Augment hooks object")
+    removed = 0
+    for event in list(hooks):
+        entries = document.get(("hooks", event))
+        if not isinstance(entries, list):
+            continue
+        for index in range(len(entries) - 1, -1, -1):
+            entry = document.get(("hooks", event, index))
+            if not isinstance(entry, dict):
+                continue
+            if entry.get("_source") == SOURCE_TAG:
+                document.remove_array_item(("hooks", event), index)
+                removed += 1
+                continue
+            handlers = entry.get("hooks")
+            if not isinstance(handlers, list):
+                continue
+            owned_handlers = [
+                handler_index
+                for handler_index, handler in enumerate(handlers)
+                if isinstance(handler, dict) and handler.get("_source") == SOURCE_TAG
+            ]
+            if not owned_handlers:
+                continue
+            removed += 1
+            for handler_index in reversed(owned_handlers):
+                document.remove_array_item(
+                    ("hooks", event, index, "hooks"), handler_index
+                )
+            current_handlers = document.get(("hooks", event, index, "hooks"))
+            if isinstance(current_handlers, list) and not current_handlers:
+                document.remove_array_item(("hooks", event), index)
+        current = document.get(("hooks", event))
+        if isinstance(current, list) and not current:
+            document.remove_member(("hooks",), event)
+    if document.has_member((), "hooks") and not document.get(("hooks",)):
+        document.remove_member((), "hooks")
+    return removed
+
+
+def _merge_jsonc_hooks(original: bytes) -> bytes:
+    document = JsoncDocument.from_bytes(original)
+    if not isinstance(document.value, dict):
+        raise ValueError("Expected an Augment settings object")
+    settings = document.value
+    current_hooks = settings.get("hooks", {})
+    if not isinstance(current_hooks, dict):
+        raise ValueError("Expected an Augment hooks object")
+    expected = {**settings, "hooks": merge_hooks(current_hooks, build_toolkit_hooks())}
+    if expected == settings:
+        return original
+    _strip_jsonc_hooks(document)
+    if not document.has_member((), "hooks"):
+        document.set_member((), "hooks", {})
+    hooks = document.get(("hooks",))
+    if not isinstance(hooks, dict):  # pragma: no cover - checked above
+        raise ValueError("Expected an Augment hooks object")
+    for event, entries in build_toolkit_hooks().items():
+        if not document.has_member(("hooks",), event):
+            document.set_member(("hooks",), event, [])
+        elif not isinstance(document.get(("hooks", event)), list):
+            raise ValueError(f"Expected Augment hook event '{event}' to be an array")
+        for entry in entries:
+            document.append_array(("hooks", event), entry)
+    return document.to_bytes()
+
+
 def _resolve_target_dir(argv: list[str]) -> Path:
     """Accept an explicit target dir or fall back to $HOME."""
     if len(argv) > 1 and argv[1]:
@@ -153,19 +230,17 @@ def generate(target_dir: Path) -> Path:
     path = aug_dir / "settings.json"
     if target_dir.is_symlink() or aug_dir.is_symlink() or path.is_symlink():
         raise RuntimeError(f"Refusing symlinked Augment settings path: {path}")
-    settings: dict = {}
     original = path.read_bytes() if path.exists() else None
-    if original is not None:
-        settings = json.loads(original.decode("utf-8"))
-        if not isinstance(settings, dict):
-            raise ValueError(f"Expected an Augment settings object in {path}")
-
-    existing_hooks = settings.get("hooks", {})
-    if not isinstance(existing_hooks, dict):
-        raise ValueError(f"Expected an Augment hooks object in {path}")
-    settings["hooks"] = merge_hooks(existing_hooks, build_toolkit_hooks())
-
-    content = (json.dumps(settings, indent=4, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+    if original is None:
+        settings = {"hooks": build_toolkit_hooks()}
+        content = (
+            json.dumps(settings, indent=4, ensure_ascii=False, sort_keys=True) + "\n"
+        ).encode("utf-8")
+    else:
+        try:
+            content = _merge_jsonc_hooks(original)
+        except ValueError as error:
+            raise ValueError(f"Invalid Augment settings in {path}: {error}") from error
     apply_config_updates([ConfigUpdate(path, original, content)])
     return path
 
@@ -173,30 +248,20 @@ def generate(target_dir: Path) -> Path:
 def _strip_settings(content: bytes) -> tuple[bytes | None, int]:
     """Strip ai-toolkit hook groups; ``None`` when nothing else remains."""
     try:
-        settings = json.loads(content)
-    except (UnicodeDecodeError, json.JSONDecodeError):
+        document = JsoncDocument.from_bytes(content)
+    except ValueError:
         return content, 0
-    if not isinstance(settings, dict) or not isinstance(settings.get("hooks"), dict):
+    if not isinstance(document.value, dict):
         return content, 0
-    hooks = settings["hooks"]
-    count = sum(
-        1
-        for entries in hooks.values()
-        if isinstance(entries, list)
-        for entry in entries
-        if _is_toolkit_entry(entry)
-    )
+    try:
+        count = _strip_jsonc_hooks(document)
+    except (KeyError, ValueError, IndexError):
+        return content, 0
     if not count:
         return content, 0
-    survivors = strip_toolkit_hooks(hooks)
-    if survivors:
-        settings["hooks"] = survivors
-    else:
-        settings.pop("hooks")
-    if not settings:
+    if not document.value:
         return None, count
-    rendered = json.dumps(settings, indent=4, ensure_ascii=False, sort_keys=True)
-    return (rendered + "\n").encode("utf-8"), count
+    return document.to_bytes(), count
 
 
 def _apply(target_dir: Path, *, dry_run: bool) -> int:
@@ -236,7 +301,7 @@ def discover(target_dir: Path) -> int:
 def cleanup(target_dir: Path) -> int:
     """Strip ai-toolkit hook groups and return how many were removed.
 
-    ``target_dir`` is HOME for both install scopes. User hook groups and
+    ``target_dir`` is HOME or the project root. User hook groups and
     other settings are preserved; the file is deleted only when empty.
     """
     return _apply(target_dir, dry_run=False)

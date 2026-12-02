@@ -99,6 +99,27 @@ RETIRED_HOOK_SCRIPTS = (
 )
 
 
+def _version_parts(value: object) -> tuple[int, ...] | None:
+    """Return numeric dotted version parts, or ``None`` for an invalid value."""
+    if not isinstance(value, str) or not value:
+        return None
+    parts = value.split(".")
+    if not all(part.isdigit() for part in parts):
+        return None
+    return tuple(int(part) for part in parts)
+
+
+def _merge_minimum_version(toolkit_value: object, target_value: object) -> str | None:
+    """Keep the higher valid minimum while guaranteeing the toolkit floor."""
+    toolkit_parts = _version_parts(toolkit_value)
+    if toolkit_parts is None:
+        return target_value if isinstance(target_value, str) else None
+    target_parts = _version_parts(target_value)
+    if target_parts is not None and target_parts >= toolkit_parts:
+        return str(target_value)
+    return str(toolkit_value)
+
+
 def load_json(path: str) -> dict:
     """Load and parse a JSON file.
 
@@ -267,6 +288,7 @@ def cmd_inject(toolkit_path: str, target_path: str) -> None:
 
     toolkit_hooks = toolkit_data.get("hooks", {})
     toolkit_statusline = toolkit_data.get("statusLine")
+    toolkit_minimum_version = toolkit_data.get("requiredMinimumVersion")
 
     # Load existing target settings (preserving all non-hooks keys)
     target_settings: dict = {}
@@ -284,6 +306,12 @@ def cmd_inject(toolkit_path: str, target_path: str) -> None:
     result = merge(toolkit_hooks, target_hooks)
 
     target_settings["hooks"] = result
+
+    minimum_version = _merge_minimum_version(
+        toolkit_minimum_version, target_settings.get("requiredMinimumVersion")
+    )
+    if minimum_version is not None:
+        target_settings["requiredMinimumVersion"] = minimum_version
 
     # statusLine: only set if absent OR previously installed by ai-toolkit.
     # User-customized statusLine (no _source tag) is preserved.

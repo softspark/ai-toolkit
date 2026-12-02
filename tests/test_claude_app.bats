@@ -55,6 +55,8 @@ with zipfile.ZipFile("$archive") as z:
     assert "skills/debug/SKILL.md" in names
     assert "scripts/session_state.py" in names
     assert "scripts/claude_codex_capability.py" in names
+    assert "scripts/claude_antigravity_capability.py" in names
+    assert "scripts/antigravity_harness.py" in names
     assert not any("agents/.claude/" in name for name in names)
 
     manifest = json.loads(z.read(".claude-plugin/plugin.json"))
@@ -65,6 +67,7 @@ with zipfile.ZipFile("$archive") as z:
     hooks = z.read("claude-app/hooks/hooks.json").decode()
     assert '${CLAUDE_PLUGIN_ROOT}/hooks/' in hooks
     assert '$HOME/.softspark/ai-toolkit/hooks/' not in hooks
+    assert json.loads(hooks)["requiredMinimumVersion"] == "2.1.332"
 
     rules = z.read("claude-app/skills/registered-rules/SKILL.md").decode()
     assert "Always verify the original symptom." in rules

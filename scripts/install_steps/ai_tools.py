@@ -211,11 +211,27 @@ def install_ai_tools(target_dir: Path, rules_dir: Path,
         # Cursor RULES have no mergeable global file surface (Settings UI only),
         # but ~/.cursor/hooks.json is a documented user-level hooks scope — so a
         # global Cursor install activates the safety/quality hooks everywhere.
+        # Grok Build Terminal UI is the same product family but has separate
+        # native .grok hook, agent, and skill directories.
         if dry_run:
             if add_hooks:
-                print("  Would generate: ~/.cursor/hooks.json (global hooks)")
-        elif add_hooks:
-            _try_generator("generate_cursor_hooks", target_dir)
+                print(
+                    "  Would generate: ~/.cursor/hooks.json + "
+                    "~/.grok/hooks/ai-toolkit.json (global hooks)"
+                )
+            if add_native_surfaces:
+                print("  Would generate: ~/.grok/agents/ + ~/.grok/skills/")
+        else:
+            if add_hooks:
+                _try_generator("generate_cursor_hooks", target_dir, scope="global")
+                _try_generator("generate_grok_hooks", target_dir, scope="global")
+            if add_native_surfaces:
+                _try_generator("generate_grok_agents", target_dir)
+                _try_generator(
+                    "generate_grok_skills",
+                    target_dir,
+                    emit_skill_pointer=not _claude_skills_discoverable(target_dir),
+                )
         installed.append("cursor")
 
     if "copilot" in eds:
@@ -396,12 +412,12 @@ def _claude_skills_discoverable(project_dir: Path | None = None) -> bool:
     directory the editor scans natively (project-local or global
     ``~/.claude/skills``), making an editor skill-catalogue pointer redundant.
 
-    Cursor, Cline and Augment discover ``SKILL.md`` from ``.claude/skills`` and
-    ``~/.claude/skills`` by default, so when those are populated the pointer adds
-    nothing. (Windsurf/Devin gates that scan behind a setting and is excluded
-    from the conditional by its callers.) Returns ``False`` for editor-only
-    installs (no Claude skills present), where the pointer is the only
-    skill-discovery surface.
+    Cursor/Grok Build, Cline and Augment discover ``SKILL.md`` from
+    ``.claude/skills`` and ``~/.claude/skills`` by default, so when those are
+    populated the pointer adds nothing. (Windsurf/Devin gates that scan behind
+    a setting and is excluded from the conditional by its callers.) Returns
+    ``False`` for editor-only installs (no Claude skills present), where the
+    pointer is the only skill-discovery surface.
     """
     candidates = [Path.home() / ".claude" / "skills"]
     if project_dir is not None:
@@ -842,6 +858,9 @@ _EDITOR_MARKERS: dict[str, str] = {
     ".github/mcp.json": "copilot",
     ".cursorrules": "cursor",
     ".cursor/rules": "cursor",
+    ".grok/hooks": "cursor",
+    ".grok/agents": "cursor",
+    ".grok/skills": "cursor",
     ".windsurfrules": "windsurf",
     ".windsurf/rules": "windsurf",
     # .devin/ is the primary Devin Desktop tree since the 2026-06-02 rebrand;
@@ -1454,7 +1473,11 @@ def _install_local_dry_run(reset: bool, editors: list[str] | None = None,
         )
     if add_native_surfaces:
         if "cursor" in eds:
-            print("  Would generate: .cursor/hooks.json + .cursor/agents/ + .cursor/skills/ (profile=full)")
+            print(
+                "  Would generate: .cursor/hooks.json + .cursor/agents/ + "
+                ".cursor/skills/ + .grok/hooks/ + .grok/agents/ + "
+                ".grok/skills/ (profile=full)"
+            )
         if "windsurf" in eds:
             print("  Would generate: .devin/hooks.v1.json + .windsurf/skills/ (profile=full)")
         if "cline" in eds:
@@ -1816,6 +1839,9 @@ def _create_local_ai_tool_configs(cwd: Path, rules_dir: Path,
             _try_generator("generate_cursor_hooks", cwd)
             _try_generator("generate_cursor_agents", cwd)
             _try_generator("generate_cursor_skills", cwd, emit_skill_pointer=emit_pointer)
+            _try_generator("generate_grok_hooks", cwd)
+            _try_generator("generate_grok_agents", cwd)
+            _try_generator("generate_grok_skills", cwd, emit_skill_pointer=emit_pointer)
 
     if "windsurf" in eds:
         _cleanup_retired_windsurf_surfaces(cwd)

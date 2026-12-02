@@ -8,7 +8,7 @@
 # Fires on: UserPromptSubmit
 # Writes to: ~/.softspark/ai-toolkit/stats.json
 #
-# Detects /skill-name pattern from user prompt and increments counter.
+# Detects /skill-name and Auggie /skill:skill-name prompts and increments counter.
 # Uses atomic write via python3 os.replace() to prevent corruption.
 
 STATS_FILE="${HOME}/.softspark/ai-toolkit/stats.json"
@@ -21,8 +21,12 @@ source "$(dirname "$0")/_hook-io.sh"
 PROMPT_TEXT=$(hook_prompt)
 [ -z "$PROMPT_TEXT" ] && exit 0
 
-# Only track if prompt starts with a slash command
-SKILL_NAME=$(printf '%s' "$PROMPT_TEXT" | grep -oE '^/[a-z][a-z0-9-]*' | head -1 | sed 's|^/||')
+# Only track if the prompt starts with a native slash/skill command. Match the
+# longer Auggie form first so `/skill:review` records `review`, not `skill`.
+SKILL_NAME=$(printf '%s' "$PROMPT_TEXT" \
+    | grep -oE '^/skill:[a-z][a-z0-9-]*|^/[a-z][a-z0-9-]*' \
+    | head -1 \
+    | sed -E 's|^/skill:||; s|^/||')
 [ -z "$SKILL_NAME" ] && exit 0
 
 # Ensure directory exists

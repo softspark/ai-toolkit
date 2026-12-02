@@ -6,18 +6,22 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-116-brightgreen)](app/skills/)
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
-[![Tests](https://img.shields.io/badge/tests-2038%20passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/tests-2049%20passing-success)](tests/)
 
-## What's New in v6.2.0
+## What's New in v6.3.0
 
-- **Triage an existing issue.** Give `/triage-issue` a GitHub issue number or
-  URL to review the discussion and the reporter's latest update.
-- **Track blockers.** `/prd-to-issues` creates native GitHub dependencies
-  where supported and can resume an interrupted publication.
-- **Verify the fix.** `/debug` repeats the original check. `/pr` shows the
-  before/after result, affected users and any recovery steps.
-- **Resume a session.** The handoff summary retains selected checkpoint fields
-  and artifact references. Raw responses are omitted from the summary.
+- **Supervise Antigravity from Claude.** Claude Code can dispatch one bounded
+  task to the unmodified `agy` harness with an exact Neon model and canonical
+  agent role. The audited POSIX/WSL bridge keeps credentials inside Antigravity,
+  enforces isolated worktrees and verifies the structured result and diff.
+- **Use current editor contracts.** Claude Code protects injected skill shell
+  commands on 2.1.332+, Cursor also emits Grok Build Terminal UI surfaces, and
+  Augment preserves JSONC while adding project MCP and `PromptSubmit` tracking.
+- **Keep fresh Aider installs safe.** New configuration disables Architect Mode
+  while the current advisory is unpatched; existing user YAML is preserved.
+- **Refresh every integration.** All 13 registered tools were reviewed against
+  their current official contracts without changing user-selected models,
+  effort, permissions or budgets.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
@@ -257,21 +261,22 @@ See [CLI Reference](kb/reference/cli-reference.md) for all commands and options.
 |----------|-------------|:-----:|-------|
 | Claude Code | `~/.claude/agents`, `~/.claude/skills`, `~/.claude/rules/*.md`, `~/.claude/settings.json` | ✅ | global |
 | Claude Chat / Cowork | uploaded plugin ZIP + UI global/folder instructions + `claude_desktop_config.json` (MCP) | Cowork only | account/app |
-| Cursor | `.cursor/rules/*.mdc` + `.cursor/mcp.json` + `.cursor/skills/*` | ✅ | project (`~/.cursor/mcp.json` for MCP only) |
+| Cursor / Grok Build | Agents Window: `.cursor/{rules,hooks,agents,skills}/`; Terminal UI: `.grok/{hooks,agents,skills}/`; MCP: `.cursor/mcp.json` | ✅ | project + user hook/agent/skill surfaces |
 | Windsurf (Devin Desktop) | `~/.config/devin/AGENTS.md` + `.devin/rules/*.md` + `.devin/hooks.v1.json` + `.windsurf/skills/*` | ✅ | global + project |
 | Gemini CLI | `~/.gemini/GEMINI.md` + `.gemini/settings.json` + `.gemini/{commands,skills,agents}/` | ✅ | project + user |
 | GitHub Copilot | Project: `.github/copilot-instructions.md` + `.github/{instructions,prompts,agents,skills,hooks}/` + `.github/mcp.json`; user: `$COPILOT_HOME/copilot-instructions.md` + `$COPILOT_HOME/{instructions,agents,skills,hooks}/` + `$COPILOT_HOME/mcp-config.json` | ✅ | project + user |
 | Cline | Project: `.cline/{rules,hooks,skills}/` + `.clinerules/{hooks,workflows}/`; user: `~/.cline/{rules,hooks,skills}/` + `~/Documents/Cline/{Rules,Hooks}/` compatibility | ✅ | global + project |
 | Roo Code / [Zoo Code](https://zoocode.dev/) | `~/.roo/rules/*.md` + `.roomodes` + `.roo/rules/*.md` | — | global rules + project |
-| Aider | `~/.aider.conf.yml` + `.aider.conf.yml` + `CONVENTIONS.md` | — | global + project |
-| Augment | `~/.augment/rules/*.md` + `.augment/rules/ai-toolkit-*.md` | ✅ | global + project |
-| Google Antigravity | Project `.agents/{rules,workflows,skills,agents,hooks}/`; user `~/.gemini/config/{skills,agents,hooks}/`; opt-in native plugin export | ✅ | project + user |
+| Aider | `~/.aider.conf.yml` + `.aider.conf.yml` + `CONVENTIONS.md`; fresh files disable advisory-affected Architect Mode | — | global + project |
+| Augment | Rules/agents/hooks plus JSONC-safe `.augment/settings.json` project MCP and `~/.augment/settings.json` | ✅ | global + project |
+| Google Antigravity | Project `.agents/{rules,workflows,skills,agents,hooks}/`; user `~/.gemini/config/{skills,agents,hooks}/`; audited Claude headless bridge on POSIX/WSL; opt-in plugin export | ✅ | project + user + bounded external executor |
 | Codex CLI | Project: `.agents/skills/*` + `.codex/{agents,hooks}/` + `.codex/{hooks.json,config.toml}`; user: `$CODEX_HOME/{AGENTS.md,agents,hooks.json,config.toml}` + `$HOME/.agents/skills/*` | ✅ | project + user |
 | opencode | `.opencode/{agents,commands,plugins,skills}/*` + `opencode.{json,jsonc}`; user `~/.config/opencode/AGENTS.md` | ✅ | project + global (`~/.config/opencode/`) |
 
-The [2026-11-06 compatibility review](kb/planning/ecosystem-sync-20261106.md)
+The [2026-12-02 compatibility review](kb/planning/ecosystem-sync-20261202.md)
 covers all 13 registered tools. OpenCode plugins support V2 and V1 1.18.29+;
-Claude's guard failure policy requires Code 2.1.295+. Model selections and
+Claude's injected-command guard requires Code 2.1.332+. Cursor's Grok Build
+Terminal UI uses a separate `.grok` adapter, while model selections and
 user-owned configuration remain preserved during updates.
 
 > Claude Code is always installed (primary platform). Other editors are selected with `--editors`; the Claude app uses the separate `claude-app export` flow because its customization store is UI/plugin-managed, except for MCP servers, which `ai-toolkit mcp install --editor claude-app --scope global` writes straight to `claude_desktop_config.json`. The **Hooks** column marks platforms with lifecycle enforcement. Platforms marked — receive guidance without blocking hooks.
@@ -286,7 +291,7 @@ user-owned configuration remain preserved during updates.
 | `skills/` (hybrid) | 33 | Slash commands with agent knowledge base |
 | `skills/` (knowledge) | 51 | Domain knowledge auto-loaded by agents (includes 13 `<lang>-rules` skills) |
 | `agents/` | 44 | Specialized agents across 10 categories |
-| `hooks/` | 28 entries / 14 events + statusLine | Quality gates, path safety, prompt governance, loop guard, session lifecycle |
+| `hooks/` | 29 entries / 15 events + statusLine | Quality gates, injected-command and path safety, prompt governance, loop guard, session lifecycle |
 | `plugins/` | 2 packs | Opt-in packs that install files of their own (memory, enterprise) |
 | `constitution.md` | 7 articles | Machine-enforced safety rules |
 | `rules/` | auto-synced | Global/project rule files for Claude and other editors |
@@ -302,7 +307,7 @@ ai-toolkit/
 │   ├── agents/          # 44 agent definitions
 │   ├── skills/          # 116 skills (task / hybrid / knowledge)
 │   ├── rules/           # Source rules synced into Claude/editor rule files
-│   ├── hooks/           # Hook scripts (28 entries, 14 lifecycle events)
+│   ├── hooks/           # Hook scripts (29 entries, 15 lifecycle events)
 │   ├── claude-app/      # Generated Chat/Cowork plugin rules, hooks, instructions
 │   ├── plugins/         # 2 experimental plugin packs (opt-in)
 │   ├── output-styles/   # System prompt output style overrides
@@ -322,7 +327,7 @@ ai-toolkit/
 
 **Machine-enforced constitution** — 7-article safety constitution enforced via `PreToolUse` hooks that actually block `rm -rf`, `DROP TABLE`, and irreversible operations. Not just documentation.
 
-**28 lifecycle hook entries:** Executable handlers across 14 events (SessionStart → SessionEnd, plus InstructionsLoaded + ConfigChange). Guards, governance, quality gates, session persistence, MCP health checks, revert protection, test-cohesion enforcement, loop guard, secrets-at-rest reminders, and search-first discipline. See [Hooks Catalog](kb/reference/hooks-catalog.md).
+**29 lifecycle hook entries:** Executable handlers across 15 events (SessionStart through SessionEnd, including injected skill-shell checks, InstructionsLoaded, and ConfigChange). Guards, governance, quality gates, session persistence, MCP health checks, revert protection, test-cohesion enforcement, loop guard, secrets-at-rest reminders, and search-first discipline. See [Hooks Catalog](kb/reference/hooks-catalog.md).
 
 **Security scanning** — `/skill-audit` for code-level risks, `/cve-scan` for dependency CVEs. Both CI-ready with exit codes.
 
@@ -394,13 +399,14 @@ autonomous-development
 ### Multi-Agent Skill Selection
 
 Claude Code uses Opus `high` for coordination, Sonnet `high` for bounded
-implementation and tests, and Opus `xhigh` for hard debugging. If the official
-Codex plugin is installed, enabled and available in the active agent catalog,
-the supervisor can also assign work to Codex, preferring GPT-6.2 Astra at
-`xhigh` for defensive, read-only reviews of source and configuration.
-Otherwise it keeps the available native agents and configured models.
-Detection never installs or enables a plugin. See
-[conditional model routing](kb/reference/model-compatibility.md#conditional-claude-to-codex-delegation).
+implementation and tests, and Opus `xhigh` for hard debugging. The supervisor
+may also assign independent work to an available Codex plugin or to the audited,
+unmodified Antigravity headless harness. Antigravity routing keeps runtime,
+Gemini 4 Neon model and agent role as separate exact fields, requires a clean
+isolated worktree and verifies structured results, diffs and tests. It never
+exports Antigravity credentials or turns the harness into a raw model proxy.
+Detection does not install, authenticate or silently switch either executor.
+See [conditional model routing](kb/reference/model-compatibility.md#conditional-claude-external-executors).
 
 ```
 Need multi-agent coordination?

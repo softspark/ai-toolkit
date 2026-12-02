@@ -3,9 +3,9 @@ title: "AI Toolkit - Architecture Overview"
 category: reference
 service: ai-toolkit
 tags: [architecture, overview, design, structure]
-version: "1.15.2"
+version: "1.16.0"
 created: "2026-03-23"
-last_updated: "2026-11-18"
+last_updated: "2026-12-02"
 description: "Architecture of ai-toolkit: install ownership, runtime adapters, skill tiers, and project integration."
 ---
 
@@ -29,6 +29,10 @@ panel/pane, and use native shutdown after reporting. The diagnostic procedure
 is [Claude teammate startup](../troubleshooting/claude-teammate-startup.md).
 MCP refresh preserves omitted local Codex tool policies only for an unchanged
 connection; a different transport or authentication context does not inherit trust.
+Claude can also supervise bounded external executors. Codex remains an Agent
+plugin route; Antigravity runs through the installed stdlib bridge and the
+unmodified headless CLI. External results are untrusted data and never count as
+completion until the supervisor checks their status, diff and verification.
 
 ## Directory Structure
 
@@ -57,6 +61,8 @@ ai-toolkit/
     inject_section_cli.py    # Marker-based content injection (canonical implementation)
     _common.py               # Shared helper for generators (frontmatter, agents/skills emission)
     merge-hooks.py           # JSON merge for hooks into settings.json (inject/strip modes)
+    antigravity_harness.py   # Audited Claude task bridge to unmodified agy headless runtime
+    claude_antigravity_capability.py # Read-only SessionStart bridge candidate hint
     validate.py              # Toolkit integrity check (+ skill body budget, script-invocation gate)
     surface_manifest.py      # Public-surface snapshot vs app/surface.json; removals fail the build
     check_split.py           # Split gate: proves a SKILL.md -> reference/ refactor lost nothing
@@ -64,6 +70,9 @@ ai-toolkit/
     evaluate_skills.py       # Skill quality report
     generate_agents_md.py    # Prints the shared instruction core (ai-toolkit agents-md, global Codex/OpenCode files)
     generate_cursor_rules.py # Generates .cursorrules (sources _common.py)
+    generate_grok_hooks.py # Generates fail-closed Grok Build Terminal UI hooks
+    generate_grok_agents.py # Generates native .grok/agents without model overrides
+    generate_grok_skills.py # Generates the .grok skill catalogue pointer
     generate_windsurf.py     # Generates .windsurfrules (sources _common.py)
     generate_copilot.py      # Generates Copilot instructions, agents, and portable skills
     generate_copilot_hooks.py # Generates native Copilot hooks + self-contained runtime
@@ -124,7 +133,7 @@ Claude Code loads `~/.claude/rules/` in every project and `.claude/rules/` from 
 **`ai-toolkit update`** — re-apply after `npm install -g @softspark/ai-toolkit@latest` or after `add-rule` / `remove-rule`. Same as `install` but semantically correct for update flows.
 
 **`ai-toolkit install --local`** — run per project. Always installs Claude Code configs (CLAUDE.md, settings.local.json, the language rules index); common rules and the constitution only when the global install does not provide them. Editor configs are opt-in via `--editors`:
-- `--editors all` — install all 11 editors (Cursor, Windsurf, Cline, Roo, Aider, Augment, Copilot, Antigravity, Codex, Gemini, opencode)
+- `--editors all` — install all 11 editors (Cursor/Grok Build, Windsurf, Cline, Roo, Aider, Augment, Copilot, Antigravity, Codex, Gemini, opencode)
 - `--editors cursor,aider` — install only selected editors
 - (no flag) — auto-detect from existing project files; `update --local` picks up whatever editors already have configs
 
@@ -136,8 +145,10 @@ self-contained `.github/skills` in every profile. Profile `standard` and above
 also emits `.github/instructions`, `.github/prompts`, and native
 `.github/hooks`. The user target writes the supported personal surfaces below
 `$COPILOT_HOME` (default `~/.copilot`) and does not generate prompt files there.
-Full-profile installs also emit native skill pointer catalogues for Cursor,
-Windsurf, and Cline. Cline rules dual-emit to `.cline/rules/` and `.clinerules/`;
+Full-profile installs also emit native skill pointer catalogues for Cursor's
+Agents Window, Grok Build Terminal UI, Windsurf, and Cline. The `cursor`
+selection keeps `.cursor/*` and `.grok/*` adapters separate. Cline rules
+dual-emit to `.cline/rules/` and `.clinerules/`;
 profiles `standard`, `strict`, and `full` add executable hooks under both
 `.cline/hooks/<Event>` and `.clinerules/hooks/<Event>`. Gemini receives
 commands, a skill pointer, and native
@@ -322,13 +333,14 @@ Agents (code-reviewer, debugger, devops-implementer, ...)
 
 ## Quality Hooks
 
-28 entries across 14 lifecycle events. See [hooks-catalog.md](hooks-catalog.md) for full details.
+29 entries across 15 lifecycle events. See [hooks-catalog.md](hooks-catalog.md) for full details.
 
 | Hook | Trigger | Script | Action |
 |------|---------|--------|--------|
 | SessionStart | Session start + compact | `session-start.sh` | MANDATORY rules reminder + session context + instincts |
 | SessionStart | Session start | `mcp-health.sh` | Check MCP runtime availability |
 | Notification | Claude waiting for input | *(inline)* | macOS desktop notification |
+| PreSkillShellCommand | Before an injected skill command | `guard-destructive.sh` | Block destructive inline shell with fail-closed handling |
 | PreToolUse | Before Bash | `guard-destructive.sh` | Block destructive commands |
 | PreToolUse | Before file ops (Bash, Read, Edit, Write, MultiEdit, Glob, Grep, NotebookEdit, mcp\_filesystem) | `guard-path.sh` | Block wrong-user path hallucination |
 | PreToolUse | Before Edit/Write/MultiEdit | `guard-config.sh` | Always block protected config edits; remove the hook deliberately when a change is authorized |

@@ -33,7 +33,7 @@ SCHEMA_VERSION = 1
 SCRIPT_MARKER = "# ai-toolkit-managed: cursor-hook"
 SCRIPT_NAME = "cursor_hook.py"
 PROJECT_RUNTIME = ".cursor/hooks/ai-toolkit/cursor_hook.py"
-USER_RUNTIME = "./hooks/ai-toolkit/cursor_hook.py"
+USER_RUNTIME = "$HOME/.cursor/hooks/ai-toolkit/cursor_hook.py"
 
 # Cursor 3.27 hook events reviewed at https://cursor.com/docs/hooks (2026-11-06).
 HOOK_DEFINITIONS: tuple[tuple[str, str, int], ...] = (
@@ -77,13 +77,10 @@ from typing import Any
 
 
 MAX_OUTPUT_CHARS = 2_000
-DESTRUCTIVE_PATTERNS = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+DESTRUCTIVE_PATTERNS = tuple(re.compile(pattern) for pattern in (
     r"\brm\s+(?:-[rRf]{2,}|-r\s+-f|-f\s+-r|--recursive|--force)\b",
     r"\bsudo\s+rm\b",
     r"\b(?:xargs\s+rm|find\s+.+(?:-delete|-exec\s+rm))\b",
-    r"\bDROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX)\b",
-    r"\bTRUNCATE\s+",
-    r"\bDELETE\s+FROM\s+\S+\s*(?:;|$|WHERE\s+1)\b",
     r"\b(?:mkfs|shred)\b",
     r"\bdd\s+if=",
     r"\bgit\s+push\s+.*(?:--force(?:\s|$)|-f(?:\s|$))",
@@ -94,6 +91,12 @@ DESTRUCTIVE_PATTERNS = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
     r"\bterraform\s+destroy\b",
     r"\bsystemctl\s+(?:stop|disable)\s+",
     r">\s*/dev/sd[a-z]",
+))
+DESTRUCTIVE_PATTERNS_NOCASE = tuple(re.compile(pattern, re.IGNORECASE) for pattern in (
+    r"\bDROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX)\b",
+    r"\bTRUNCATE\s+",
+    r"\bDELETE\s+FROM\s+\S+\s*(?:;|$|WHERE\s+1)\b",
+    r"\bformat\s+/",
 ))
 
 
@@ -149,7 +152,9 @@ def _destructive_reason(command: str) -> str | None:
         if re.match(r"\s*(?:echo|printf|git\s+(?:commit|tag))(?:\s|$)", normalized):
             return None
     normalized = re.sub(r"--force-with-lease(?:=\S+)?|--force-if-includes", "", normalized)
-    if any(pattern.search(normalized) for pattern in DESTRUCTIVE_PATTERNS):
+    if any(pattern.search(normalized) for pattern in DESTRUCTIVE_PATTERNS) or any(
+        pattern.search(normalized) for pattern in DESTRUCTIVE_PATTERNS_NOCASE
+    ):
         return "Potentially destructive command requires explicit user review."
     return None
 
@@ -299,8 +304,12 @@ if __name__ == "__main__":
 '''
 
 
-def _runtime_command(action: str) -> str:
+def _runtime_command(action: str, scope: str = "project") -> str:
     action_arg = shlex.quote(action)
+    if scope == "global":
+        return f'exec python3 "{USER_RUNTIME}" {action_arg}'
+    if scope != "project":
+        raise ValueError(f"Unsupported Cursor hook scope: {scope}")
     return (
         f'if [ -f "{PROJECT_RUNTIME}" ]; then '
         f'exec python3 "{PROJECT_RUNTIME}" {action_arg}; '
@@ -308,11 +317,11 @@ def _runtime_command(action: str) -> str:
     )
 
 
-def build_toolkit_hooks() -> dict[str, list[dict[str, Any]]]:
+def build_toolkit_hooks(scope: str = "project") -> dict[str, list[dict[str, Any]]]:
     hooks: dict[str, list[dict[str, Any]]] = {}
     for event, action, timeout in HOOK_DEFINITIONS:
         entry: dict[str, Any] = {
-            "command": _runtime_command(action),
+            "command": _runtime_command(action, scope),
             "timeout": timeout,
         }
         if event in {"stop", "subagentStop"}:
@@ -451,7 +460,7 @@ def _write_transaction(outputs: list[tuple[Path, bytes, int]]) -> None:
             backup.unlink(missing_ok=True)
 
 
-def generate(target_dir: Path) -> Path:
+def generate(target_dir: Path, *, scope: str = "project") -> Path:
     target_dir = Path(target_dir).expanduser().absolute()
     cursor_dir = target_dir / ".cursor"
     hooks_dir = cursor_dir / "hooks"
@@ -481,7 +490,7 @@ def generate(target_dir: Path) -> Path:
     document = _load_document(config_path)
     existing_hooks = document.get("hooks", {})
     document["version"] = SCHEMA_VERSION
-    document["hooks"] = merge_hooks(existing_hooks, build_toolkit_hooks())
+    document["hooks"] = merge_hooks(existing_hooks, build_toolkit_hooks(scope))
     config_bytes = (
         json.dumps(document, indent=4, ensure_ascii=False, sort_keys=True) + "\n"
     ).encode("utf-8")

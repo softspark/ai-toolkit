@@ -7,7 +7,7 @@
 #
 # Exercises `install.py --local --editors <ed> --profile <p>` for the editors
 # that actually change behavior across profiles in v3.0.0:
-#   cursor  — gains .cursor/hooks.json + .cursor/agents/ at `full`
+#   cursor  — gains .cursor native surfaces and Grok Build .grok adapters at `full`
 #   gemini  — gains .gemini/settings.json hooks at `standard`+; commands/skills at `full`
 #   augment — gains .augment/agents/, /commands/, /skills/ at `full`;
 #             $HOME/.augment/settings.json hooks at `full` only.
@@ -63,19 +63,35 @@ run_install() {
     run_install --editors cursor --profile minimal >/dev/null 2>&1
     [ ! -f "$TEST_PROJECT/.cursor/hooks.json" ]
     [ ! -d "$TEST_PROJECT/.cursor/agents" ]
+    [ ! -d "$TEST_PROJECT/.grok" ]
 }
 
 @test "profiles: cursor + standard does NOT emit native surfaces" {
     run_install --editors cursor --profile standard >/dev/null 2>&1
     [ ! -f "$TEST_PROJECT/.cursor/hooks.json" ]
     [ ! -d "$TEST_PROJECT/.cursor/agents" ]
+    [ ! -d "$TEST_PROJECT/.grok" ]
 }
 
-@test "profiles: cursor + full emits .cursor/hooks.json and .cursor/agents/" {
+@test "profiles: cursor + full emits Agents Window and Grok Terminal UI surfaces" {
     run_install --editors cursor --profile full >/dev/null 2>&1
     [ -f "$TEST_PROJECT/.cursor/hooks.json" ]
     [ -d "$TEST_PROJECT/.cursor/agents" ]
     compgen -G "$TEST_PROJECT/.cursor/agents/ai-toolkit-*.md" >/dev/null
+    [ -f "$TEST_PROJECT/.grok/hooks/ai-toolkit.json" ]
+    [ -x "$TEST_PROJECT/.grok/hooks/ai-toolkit/grok_hook.py" ]
+    [ -d "$TEST_PROJECT/.grok/agents" ]
+    compgen -G "$TEST_PROJECT/.grok/agents/ai-toolkit-*.md" >/dev/null
+    ! grep -q '^model:' "$TEST_PROJECT/.grok/agents/ai-toolkit-explorer-agent.md"
+    run python3 - "$TEST_PROJECT/.grok/hooks/ai-toolkit.json" <<'PY'
+import json
+import sys
+
+handler = json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0]
+assert handler["failClosed"] is True
+assert handler["timeout"] == 5
+PY
+    [ "$status" -eq 0 ]
 }
 
 # ── Gemini × profile matrix ────────────────────────────────────────────────

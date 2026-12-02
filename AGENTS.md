@@ -41,7 +41,7 @@ Stale counts = broken user trust. This is non-negotiable.
 # Install:  ai-toolkit install --profile minimal|standard|strict
 # Install:  ai-toolkit install --language-skills detected|all  (scope <lang>-rules/<lang>-patterns skills to languages registered projects use; default detected, choice persisted in state.json)
 # Init:     ai-toolkit install --local    (global layer first, then the project: AGENTS.md/CLAUDE.md, settings, language rules; --no-global skips the global layer)
-# Init:     ai-toolkit install --local --editors all  (+ all editors: cursor, windsurf, cline, roo, aider, augment, copilot, antigravity, codex, gemini, opencode)
+# Init:     ai-toolkit install --local --editors all  (+ all editors: cursor/Grok Build, windsurf, cline, roo, aider, augment, copilot, antigravity, codex, gemini, opencode)
 # Init:     ai-toolkit install --local --editors cursor,aider  (+ specific editors)
 # Doctor:   ai-toolkit doctor --fix       (auto-repair broken symlinks, hooks, artifacts)
 # Claude app: ai-toolkit claude-app export --verify  (uploadable Chat/Cowork plugin + global instructions)
@@ -76,6 +76,8 @@ Stale counts = broken user trust. This is non-negotiable.
 - Claude agent tiers, editor model inheritance and the optional Codex review route are documented in `kb/reference/model-compatibility.md`. Reviewed editor releases and native configuration formats are in `kb/reference/supported-tools-registry.md`.
 - All scripts live in `scripts/` (Python) and `app/hooks/` (Bash) — never at repo root
 - `install` / `update` = global (`~/.claude/` and every global editor surface); `--local` runs that global layer first, then what only the project can hold
+- The `cursor` selection covers both Grok Build surfaces: Agents Window keeps `.cursor/*`, while Terminal UI uses its distinct `.grok/*` adapters. Never copy one hook schema into the other.
+- Claude may delegate a complete bounded task to the unmodified Antigravity headless harness only through the audited toolkit bridge. Keep runtime, model and agent fields separate; never export credentials, bypass permissions, or use Antigravity as a raw model proxy. Codex and Antigravity writes require isolated worktrees and disjoint owned paths.
 - This repository's `AGENTS.md` is committed project instructions, not a generated artifact; `scripts/generate_agents_md.py` (`ai-toolkit agents-md`) only prints the toolkit instruction core
 - `inject_rule_cli.py` always writes to `$TARGET_DIR/.claude/CLAUDE.md`
 - `inject_hook_cli.py` injects hooks into `$TARGET_DIR/.claude/settings.json` — supports local files and HTTPS URLs

@@ -7,6 +7,43 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## v6.3.0 - Current editor contracts and audited Antigravity routing (2026-12-02)
+
+### Added
+
+- **Audited Claude-to-Antigravity task bridge.** Added
+  `scripts/antigravity_harness.py` and a read-only SessionStart capability hint.
+  Claude can dispatch one bounded task to the unmodified POSIX/WSL `agy` runtime
+  with an exact available Neon model and canonical agent role. Credentials stay
+  inside Antigravity; the wrapper rejects dirty or non-isolated worktrees,
+  hidden Git index flags, ignored changes, permission denials, runtime mutation,
+  unowned paths and malformed or incomplete event streams.
+- **Grok Build Terminal UI adapter.** Added `.grok` hooks, agents and skill
+  catalogue output under the existing Cursor selection, with ownership-safe
+  install, update and cleanup alongside the separate `.cursor` surfaces.
+
+### Ecosystem
+
+- **Claude Code 2.1.332+ (B).** Added fail-closed destructive-command checks for
+  `PreSkillShellCommand`, including minimum-version merge and Claude app export.
+- **Augment 1.x (B).** Added lossless JSONC updates, project MCP configuration,
+  `PromptSubmit` usage tracking and the current agent schema.
+- **Aider advisory mitigation (D).** Fresh configuration disables Architect
+  Mode while CVE-2026-10175 has no patched stable release. Existing YAML is not
+  rewritten.
+- **All 13 integrations reviewed.** Refreshed supported versions, native paths,
+  hook contracts and current model references without changing user model,
+  effort, permission or budget selections.
+
+### Changed
+
+- **Devin lifecycle coverage.** Added `SessionStart` and `SessionEnd` handlers;
+  unsupported events remain documented rather than receiving invented hooks.
+- **Release inventory.** Skills remain 116 and agents remain 44. Bats coverage
+  increased from 2,047 to 2,049 cases. The largest skill body remains
+  `design-engineering` at 17,197 bytes, so the 18,000-byte warning threshold is
+  unchanged.
+
 ## v6.2.0 - Issue workflows, PR evidence and private session handoffs (2026-11-18)
 
 ### Added

@@ -4,7 +4,7 @@ category: reference
 service: ai-toolkit
 tags: [cli, commands, reference, install, update, plugin, mcp, telemetry]
 created: "2026-04-13"
-last_updated: "2026-10-08"
+last_updated: "2026-12-02"
 description: "Complete CLI reference for all ai-toolkit commands, options, and flags."
 ---
 
@@ -18,7 +18,7 @@ Usage: ai-toolkit <command> [options]
 
 | Command | Description |
 |---------|-------------|
-| `install` | First-time global install into `~/.claude/` + Cursor, Windsurf, Gemini |
+| `install` | First-time global install into `~/.claude/` plus selected editor surfaces; `cursor` covers both `.cursor` Agents Window and `.grok` Terminal UI adapters |
 | `install --language-skills detected\|all` | `detected` (default): turn off `<lang>-rules`/`<lang>-patterns` skills for languages no registered project uses, via `skillOverrides` in `~/.claude/settings.json` (entries are tracked in `state.json` and restored when a project brings the language back; a user's own override is never touched); `all`: keep every language skill on. The choice persists across `install`/`update` |
 | `install --opt-in-rules <list>` | Enable opt-in registered rules (`rag-mcp-legal-rules` is opt-in by default; `add-rule --opt-in` marks others). Stored per project with `--local`, otherwise in `state.json`; `none` clears the list. Without the flag the stored list applies |
 | `install --local` | Global layer first (the same pass `update` runs: recorded profile/modules, recorded global editors plus every selected editor with a global surface), then project-local configs: Claude Code project files, and with `--editors all` or `--editors cursor,aider` the per-project editor configs. `--no-global` skips the global layer (`update` passes it to every registered project after its own global pass). Keeps an `@AGENTS.md` import in `CLAUDE.md`, creates `AGENTS.md` from the template only in a project without instructions, and removes toolkit sections an older release put in `AGENTS.md` |

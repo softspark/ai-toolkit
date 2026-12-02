@@ -115,12 +115,13 @@ PY
     echo "$output" | grep -q 'slack'
 }
 
-@test "mcp editors: lists codex, cursor, and Antigravity adapters" {
+@test "mcp editors: lists codex, cursor, Antigravity, and project Augment adapters" {
     run $MCP_MANAGER editors
     [ "$status" -eq 0 ]
     echo "$output" | grep -q 'codex'
     echo "$output" | grep -q 'cursor'
     echo "$output" | grep -q 'antigravity.*project + global.*\.agents/mcp_config.json.*\.gemini/config/mcp_config.json'
+    echo "$output" | grep -q 'augment.*project + global.*\.augment/settings.json.*\.augment/settings.json'
 }
 
 # ── show ────────────────────────────────────────────────────────────────────

@@ -20,7 +20,7 @@ TOOLKIT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 source_files() {
     find "$TOOLKIT_DIR/scripts" "$TOOLKIT_DIR/app" "$TOOLKIT_DIR/bin" \
          "$TOOLKIT_DIR/tests" "$TOOLKIT_DIR/benchmarks" \
-         \( -name '*.py' -o -name '*.sh' -o -name '*.js' -o -name '*.bats' \) \
+         -type f \( -name '*.py' -o -name '*.sh' -o -name '*.js' -o -name '*.bats' \) \
          -not -path '*__pycache__*' 2>/dev/null
 }
 
@@ -70,7 +70,7 @@ source_files() {
         if head -5 "$f" | grep -q 'SPDX-License-Identifier'; then
             offenders="$offenders$f"$'\n'
         fi
-    done < <(find "$TOOLKIT_DIR/app" "$TOOLKIT_DIR/kb" -name '*.md' 2>/dev/null)
+    done < <(find "$TOOLKIT_DIR/app" "$TOOLKIT_DIR/kb" -type f -name '*.md' 2>/dev/null)
 
     if [ -n "$offenders" ]; then
         echo "Markdown files with a licence header at the top:"

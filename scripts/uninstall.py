@@ -52,6 +52,11 @@ from codex_skill_adapter import (
 from injection import strip_all_sections, strip_section, trim_trailing_blanks
 from install_steps.hooks import SKILL_LISTING_BUDGET_DEFAULT, TOOLKIT_ENV_VARS
 from install_steps.skill_scope import STATE_MANAGED_KEY
+from minimum_version_ownership import (
+    PreviousMinimum,
+    TOOLKIT_MINIMUM_VERSION,
+    read_marker,
+)
 # Retirement cleanup for the v4.16.x tool-output filter. The runtime package
 # that wrote those files is gone; output_filter_retirement re-states its
 # ownership rules as self-contained constants for both install and uninstall.
@@ -605,6 +610,7 @@ def _toolkit_style_names() -> dict[str, str]:
 def _without_toolkit_settings(
     data: dict[str, Any],
     managed_overrides: set[str],
+    previous_minimum: PreviousMinimum | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     """Return ``data`` minus every setting the toolkit wrote, and their keys.
 
@@ -647,6 +653,13 @@ def _without_toolkit_settings(
     if updated.get("skillListingBudgetFraction") == SKILL_LISTING_BUDGET_DEFAULT:
         updated.pop("skillListingBudgetFraction")
         changed.append("skillListingBudgetFraction")
+    if previous_minimum is not None and updated.get("requiredMinimumVersion") == TOOLKIT_MINIMUM_VERSION:
+        if previous_minimum.had_value:
+            updated["requiredMinimumVersion"] = previous_minimum.value
+            changed.append("requiredMinimumVersion (restored)")
+        else:
+            updated.pop("requiredMinimumVersion")
+            changed.append("requiredMinimumVersion")
     overrides = updated.get("skillOverrides")
     if isinstance(overrides, dict):
         owned = sorted(
@@ -667,9 +680,16 @@ def _managed_skill_overrides(data_dir: Path | None) -> set[str]:
     return {name for name in names if isinstance(name, str)} if isinstance(names, list) else set()
 
 
+def _managed_minimum_version(data_dir: Path | None) -> PreviousMinimum | None:
+    if data_dir is None:
+        return None
+    return read_marker(data_dir)
+
+
 def _discover_claude_hooks(
     claude_dir: Path,
     managed_overrides: set[str],
+    previous_minimum: PreviousMinimum | None,
 ) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     hooks_file = claude_dir / "hooks.json"
@@ -679,7 +699,9 @@ def _discover_claude_hooks(
         data = _load_json(claude_dir / name, f"Claude {name}")
         if data is None:
             continue
-        _, changed = _without_toolkit_settings(data, managed_overrides)
+        _, changed = _without_toolkit_settings(
+            data, managed_overrides, previous_minimum
+        )
         if changed:
             found.append((f"Merged: {name} ({', '.join(changed)})", "settings"))
     return found
@@ -770,6 +792,7 @@ def _remove_claude_rules(claude_dir: Path, trusted_root: Path) -> None:
 def discover_components(
     claude_dir: Path,
     managed_overrides: set[str] | None = None,
+    previous_minimum: PreviousMinimum | None = None,
 ) -> list[tuple[str, str]]:
     """Find verifiably managed Claude Code components."""
     found = _discover_claude_link_directories(claude_dir)
@@ -779,7 +802,9 @@ def discover_components(
     skill_links = _managed_links(claude_dir / "skills")
     if skill_links:
         found.append((f"Symlinks: skills/ ({len(skill_links)} toolkit directories)", "skill-link"))
-    found.extend(_discover_claude_hooks(claude_dir, managed_overrides or set()))
+    found.extend(_discover_claude_hooks(
+        claude_dir, managed_overrides or set(), previous_minimum
+    ))
     styles = _toolkit_output_styles(claude_dir)
     if styles:
         found.append((f"Copied: output-styles/ ({len(styles)} toolkit styles)", "output-styles"))
@@ -820,6 +845,7 @@ def _remove_claude_hooks(
     claude_dir: Path,
     trusted_root: Path,
     managed_overrides: set[str],
+    previous_minimum: PreviousMinimum | None,
 ) -> None:
     hooks_file = claude_dir / "hooks.json"
     if hooks_file.is_symlink() and _is_toolkit_link(hooks_file):
@@ -830,7 +856,9 @@ def _remove_claude_hooks(
         data = _load_json(path, f"Claude {name}")
         if data is None:
             continue
-        updated, changed = _without_toolkit_settings(data, managed_overrides)
+        updated, changed = _without_toolkit_settings(
+            data, managed_overrides, previous_minimum
+        )
         if not changed:
             continue
         if updated:
@@ -872,6 +900,7 @@ def remove_components(
     claude_dir: Path,
     trusted_root: Path,
     managed_overrides: set[str] | None = None,
+    previous_minimum: PreviousMinimum | None = None,
 ) -> None:
     """Remove only verifiably managed Claude Code components."""
     _remove_claude_link_directories(claude_dir, trusted_root)
@@ -887,7 +916,9 @@ def remove_components(
         "skill",
         trusted_root,
     )
-    _remove_claude_hooks(claude_dir, trusted_root, managed_overrides or set())
+    _remove_claude_hooks(
+        claude_dir, trusted_root, managed_overrides or set(), previous_minimum
+    )
     _remove_output_styles(claude_dir, trusted_root)
     _remove_claude_markers(claude_dir, trusted_root)
     _remove_claude_rules(claude_dir, trusted_root)
@@ -1978,6 +2009,9 @@ _LOCAL_EDITOR_SURFACES: tuple[tuple[str, str, dict[str, Any]], ...] = (
     ("Cursor agents", "generate_cursor_agents", {}),
     ("Cursor skills", "generate_cursor_skills", {}),
     ("Cursor hooks", "generate_cursor_hooks", {}),
+    ("Grok Build agents", "generate_grok_agents", {}),
+    ("Grok Build skills", "generate_grok_skills", {}),
+    ("Grok Build hooks", "generate_grok_hooks", {}),
     ("Windsurf rules", "generate_windsurf", {"scope": "local"}),
     ("Windsurf/Devin rule files", "generate_windsurf_rules", {}),
     ("Windsurf skills", "generate_windsurf_skills", {"scope": "local"}),
@@ -2011,6 +2045,9 @@ def _global_editor_surfaces(home: Path) -> tuple[tuple[str, str, dict[str, Any]]
     opencode = home / ".config" / "opencode"
     return (
         ("Cursor hooks", "generate_cursor_hooks", {}),
+        ("Grok Build agents", "generate_grok_agents", {}),
+        ("Grok Build skills", "generate_grok_skills", {}),
+        ("Grok Build hooks", "generate_grok_hooks", {}),
         ("Windsurf/Devin global rules", "generate_windsurf", {"scope": "global"}),
         ("Windsurf skills", "generate_windsurf_skills", {"scope": "global"}),
         ("Gemini instructions", "generate_gemini", {"global_install": True}),
@@ -2312,6 +2349,7 @@ class _Plan:
     copilot: list[CopilotSurface]
     components: list[tuple[str, str]]
     managed_overrides: set[str]
+    previous_minimum: PreviousMinimum | None
     recovery_root: Path | None
     recovery_components: list[tuple[str, str]]
     data_dir: Path | None
@@ -2326,7 +2364,10 @@ def _plan(target: Path, scope: str) -> _Plan:
     if data_dir is not None:
         _assert_regular_root(data_dir, "toolkit data directory")
     managed_overrides = _managed_skill_overrides(data_dir)
-    components = discover_components(claude, managed_overrides)
+    previous_minimum = _managed_minimum_version(data_dir)
+    components = discover_components(
+        claude, managed_overrides, previous_minimum
+    )
     for surface in codex:
         components.extend(_discover_codex(surface))
     for surface in copilot:
@@ -2350,7 +2391,8 @@ def _plan(target: Path, scope: str) -> _Plan:
     components.extend(_discover_data_dir(data_dir))
     return _Plan(
         target, scope, claude, codex, copilot, components,
-        managed_overrides, recovery_root, recovery_components, data_dir, warnings,
+        managed_overrides, previous_minimum, recovery_root,
+        recovery_components, data_dir, warnings,
     )
 
 
@@ -2373,7 +2415,9 @@ def _execute(plan: _Plan) -> None:
         # only toolkit keys is deleted instead of rewritten as ``{}``.
         _remove_plugins(plan)
         _remove_injected(target, plan.data_dir)
-        remove_components(claude, target, plan.managed_overrides)
+        remove_components(
+            claude, target, plan.managed_overrides, plan.previous_minimum
+        )
         for surface in plan.codex:
             _preflight(target, claude, [surface], [])
             _remove_codex(surface)

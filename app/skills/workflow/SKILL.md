@@ -16,12 +16,14 @@ $ARGUMENTS
 
 <!-- CLAUDE_CODE_ONLY_START -->
 Only in Claude Code, apply the `model-routing-patterns` skill when choosing
-executors or creating agent definitions. Delegate to `codex:codex-rescue` only
-when its plugin is installed, enabled and callable in this session. Otherwise
-use the installed native agents and their configured models. A context without
-the Agent tool returns the dispatch decision to its supervisor; it does not
-invent a tool or bypass the client. Preserve explicit user choices and verify
-actual completion before accepting a delegated result.
+executors or creating agent definitions. Choose explicitly among native Claude
+agents, callable `codex:codex-rescue`, and the audited Antigravity external
+harness executor through `antigravity_harness.py`. The external route is not an
+Agent teammate. It requires user-approved provider spend, a clean isolated
+worktree, disjoint owned paths and the wrapper's verified structured result.
+Never call `agy` directly, export credentials, bypass permissions or silently
+substitute a model/provider. Preserve explicit choices and verify actual
+completion before accepting any delegated result.
 <!-- CLAUDE_CODE_ONLY_END -->
 
 ## Autonomous software delivery

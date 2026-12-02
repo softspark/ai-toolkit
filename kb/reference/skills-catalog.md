@@ -3,9 +3,9 @@ title: "AI Toolkit - Skills Catalog"
 category: reference
 service: ai-toolkit
 tags: [skills, domain-knowledge, catalog, task-skills, hybrid-skills]
-version: "1.9.0"
+version: "1.9.1"
 created: "2026-03-23"
-last_updated: "2026-11-18"
+last_updated: "2026-12-02"
 description: "Complete skills catalog with task, hybrid, and knowledge skills. Includes Codex adaptation notes, effort levels, skill-scoped hooks, executable scripts, security auditor, and persona presets."
 ---
 
@@ -15,7 +15,8 @@ Model-specific guidance and client/API boundaries are recorded in
 [Model Compatibility](model-compatibility.md). Claude skill `model` and `effort`
 fields do not automatically configure Codex or Copilot. Preserve the active
 selection and verify available capabilities before applying an override.
-The November 18 review covers GPT-6.2 Astra, GPT-6.2 Sol and Claude Fable 5.2.
+The December 2 review covers GPT-6.2 Astra/Sol, Claude Fable 5.2 and the
+separate Antigravity Gemini 4 Neon headless executor contract.
 Delegation examples use each role's configured model and reasoning effort.
 
 All functionality is unified under skills. Task and hybrid skills are user-invocable as slash commands. Knowledge skills provide domain patterns auto-loaded by agents.
@@ -57,7 +58,7 @@ Task skills execute a specific action. Invoked via slash commands. `disable-mode
 | **briefing** | `/briefing` | medium | Generate daily executive summary of system status |
 | **evaluate** | `/evaluate` | medium | Evaluate RAG quality using LLM-as-a-Judge methodology |
 | **skill-creator** | `/skill-creator` | high | Create new skills following Agent Skills standard |
-| **hook-creator** | `/hook-creator` | high | Create new Claude Code hooks with conventions and validation |
+| **hook-creator** | `/hook-creator` | high | Create Claude Code hooks, including fail-closed `PreSkillShellCommand`, with conventions and validation |
 | **command-creator** | `/command-creator` | high | Create new slash commands with frontmatter and workflow guidance |
 | **agent-creator** | `/agent-creator` | high | Create new specialized agents with trigger and tool selection guidance |
 | **plugin-creator** | `/plugin-creator` | high | Create experimental opt-in plugin packs with manifests, conventions, and optional modules |
@@ -165,7 +166,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | **prompt-caching-patterns** | `skills/prompt-caching-patterns/` | Anthropic prompt caching: TTL, breakpoints, hit rate, anti-patterns |
 | **json-mode-patterns** | `skills/json-mode-patterns/` | Structured JSON output via tool-use; schema design; partial recovery |
 | **content-moderation-patterns** | `skills/content-moderation-patterns/` | Two-stage moderation: pre-filter + LLM classifier; categories; thresholds |
-| **model-routing-patterns** | `skills/model-routing-patterns/` | Approved model routing; dated capabilities; effort/cache boundaries; validated escalation and fallback |
+| **model-routing-patterns** | `skills/model-routing-patterns/` | Approved native, Codex and Antigravity executor routing; dated capabilities; effort/cache boundaries; validated escalation and fallback |
 
 ## Knowledge Skills - Process
 | Skill | Directory | Domain |

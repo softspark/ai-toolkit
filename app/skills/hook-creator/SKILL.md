@@ -29,6 +29,7 @@ Create a new Claude Code hook following ai-toolkit conventions.
 
 | Event | Fires When | Matcher | Typical Use |
 |-------|-----------|---------|-------------|
+| `PreSkillShellCommand` | Before an injected shell command runs while a skill or command loads | `Bash\|PowerShell` | Block unsafe injected commands; command, HTTP, or MCP handlers only; requires Claude Code 2.1.332+ |
 | `PreToolUse` | Before a tool executes | tool name (e.g. `Bash`) or `if:` rule | Safety guards, validation, `"defer"` for headless |
 | `PostToolUse` | After a tool executes | tool name | Feedback loops, logging, format-on-save |
 | `PostToolUseFailure` | After a tool fails | tool name | Failure telemetry, recovery hints |
@@ -211,6 +212,7 @@ exit 0
 
 ## Gotchas
 
+- `PreSkillShellCommand` receives `tool_name`, `tool_input.command`, `tool_use_id`, `command_name`, `command_source`, and `invoked_by`. It runs after the injected-command permission check, accepts only blocking decisions, and cannot approve or rewrite a command. Keep the same guard on `PreToolUse`, use a synchronous `command`, `http`, or `mcp_tool` handler, and set `onFailure: "block"`. Prompt and agent handlers block every matching command because Claude Code cannot run them for this event.
 - `PreToolUse` hooks that exit non-zero **block** the tool call. A slow or flaky hook (network call, lock contention) becomes a DoS against Claude's own workflow. Keep Pre hooks to pure-bash checks of local state.
 - Hook output (stdout) is injected verbatim into the model's context. A hook that runs `git log --all` prints hundreds of lines the model then has to wade through — be surgical, print only what matters.
 - The path in `hooks.json` is resolved relative to the user's machine, not the ai-toolkit repo. Use `$HOME/.softspark/ai-toolkit/hooks/<name>.sh` as the canonical location (installer symlinks there).

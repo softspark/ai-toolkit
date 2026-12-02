@@ -223,6 +223,7 @@
     "Notification",
     "PostToolUse",
     "PreCompact",
+    "PreSkillShellCommand",
     "PreToolUse",
     "SessionEnd",
     "SessionStart",

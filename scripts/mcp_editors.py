@@ -18,6 +18,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from jsonc_edit import JsoncDocument
+
 try:
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover - Python 3.11+ should have tomllib
@@ -95,10 +97,10 @@ EDITOR_SPECS: dict[str, dict[str, str | None]] = {
     },
     "augment": {
         "label": "Augment",
-        "project_path": None,
+        "project_path": ".augment/settings.json",
         "global_path": ".augment/settings.json",
-        "format": "json",
-        "doc_scope": "global",
+        "format": "jsonc",
+        "doc_scope": "project + global",
     },
     "codex": {
         "label": "Codex CLI",
@@ -482,7 +484,7 @@ def prepare_remove_servers(
             if EDITOR_SPECS[editor]["format"] == "toml":
                 updates.append(_prepare_remove_toml_servers(path, server_names))
             else:
-                updates.append(_prepare_remove_json_servers(path, server_names))
+                updates.append(_prepare_remove_json_servers(path, editor, server_names))
     return updates
 
 
@@ -567,7 +569,14 @@ def _template_removal(
             del managed[name]
         rendered = _compose_codex_toml(base, managed)
         return ConfigUpdate(path, original, rendered.encode("utf-8")), len(owned)
-    original, data = _load_json_document(path)
+    is_jsonc = EDITOR_SPECS[editors[0]]["format"] == "jsonc"
+    if is_jsonc:
+        original, document = _load_jsonc_document(path)
+        data = document.value
+    else:
+        original, data = _load_json_document(path)
+    if not isinstance(data, dict):  # pragma: no cover - loaders enforce this
+        return None
     bucket = data.get("mcpServers")
     if original is None or not isinstance(bucket, dict):
         return None
@@ -578,9 +587,14 @@ def _template_removal(
     ]
     if not owned:
         return None
-    for name in owned:
-        del bucket[name]
-    content = (json.dumps(data, indent=2) + "\n").encode("utf-8")
+    if is_jsonc:
+        for name in owned:
+            document.remove_member(("mcpServers",), name)
+        content = document.to_bytes()
+    else:
+        for name in owned:
+            del bucket[name]
+        content = (json.dumps(data, indent=2) + "\n").encode("utf-8")
     return ConfigUpdate(path, original, content), len(owned)
 
 
@@ -669,6 +683,19 @@ def _load_json_document(path: Path) -> tuple[bytes | None, dict]:
     if not isinstance(data, dict):
         raise ValueError(f"{path} must contain a JSON object")
     return original, data
+
+
+def _load_jsonc_document(path: Path) -> tuple[bytes | None, JsoncDocument]:
+    original = _read_optional_file(path)
+    if original is None:
+        return None, JsoncDocument("{}")
+    try:
+        document = JsoncDocument.from_bytes(original)
+    except ValueError as error:
+        raise ValueError(f"{path} contains invalid JSONC: {error}") from error
+    if not isinstance(document.value, dict):
+        raise ValueError(f"{path} must contain a JSON object")
+    return original, document
 
 
 def load_json_config(path: Path) -> dict:
@@ -955,6 +982,8 @@ def _prepare_merge_json_servers(
     editor: str,
     servers: dict,
 ) -> ConfigUpdate:
+    if EDITOR_SPECS[editor]["format"] == "jsonc":
+        return _prepare_merge_jsonc_servers(path, editor, servers)
     original, data = _load_json_document(path)
     bucket = data.setdefault("mcpServers", {})
     if not isinstance(bucket, dict):
@@ -970,10 +999,32 @@ def _prepare_merge_json_servers(
     return ConfigUpdate(path=path, original=original, content=content)
 
 
+def _prepare_merge_jsonc_servers(
+    path: Path,
+    editor: str,
+    servers: dict,
+) -> ConfigUpdate:
+    original, document = _load_jsonc_document(path)
+    if not document.has_member((), "mcpServers"):
+        document.set_member((), "mcpServers", {})
+    bucket = document.get(("mcpServers",))
+    if not isinstance(bucket, dict):
+        raise ValueError(f"{path} has invalid mcpServers data")
+    for key, value in servers.items():
+        document.set_member(("mcpServers",), key, _normalize_server(editor, value))
+    content = document.to_bytes()
+    if original is None:
+        content = (json.dumps(document.value, indent=2) + "\n").encode("utf-8")
+    return ConfigUpdate(path=path, original=original, content=content)
+
+
 def _prepare_remove_json_servers(
     path: Path,
+    editor: str,
     server_names: list[str],
 ) -> ConfigUpdate:
+    if EDITOR_SPECS[editor]["format"] == "jsonc":
+        return _prepare_remove_jsonc_servers(path, server_names)
     original, data = _load_json_document(path)
     if original is None:
         return ConfigUpdate(path=path, original=None, content=None)
@@ -990,6 +1041,28 @@ def _prepare_remove_json_servers(
     data["mcpServers"] = bucket
     content = (json.dumps(data, indent=2) + "\n").encode("utf-8")
     return ConfigUpdate(path=path, original=original, content=content)
+
+
+def _prepare_remove_jsonc_servers(
+    path: Path,
+    server_names: list[str],
+) -> ConfigUpdate:
+    original, document = _load_jsonc_document(path)
+    if original is None:
+        return ConfigUpdate(path=path, original=None, content=None)
+    if not document.has_member((), "mcpServers"):
+        return ConfigUpdate(path=path, original=original, content=original)
+    bucket = document.get(("mcpServers",))
+    if not isinstance(bucket, dict):
+        raise ValueError(f"{path} has invalid mcpServers data")
+    changed = False
+    for name in server_names:
+        changed = document.remove_member(("mcpServers",), name) or changed
+    return ConfigUpdate(
+        path=path,
+        original=original,
+        content=document.to_bytes() if changed else original,
+    )
 
 
 def _prepare_merge_toml_servers(path: Path, servers: dict) -> ConfigUpdate:

@@ -1,4 +1,5 @@
 {
+    "requiredMinimumVersion": "2.1.332",
     "hooks": {
         "SessionStart": [
             {
@@ -85,6 +86,19 @@
                     {
                         "type": "command",
                         "command": "\"$HOME/.softspark/ai-toolkit/hooks/revert-guard.sh\""
+                    }
+                ]
+            }
+        ],
+        "PreSkillShellCommand": [
+            {
+                "_source": "ai-toolkit",
+                "matcher": "Bash|PowerShell",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "\"$HOME/.softspark/ai-toolkit/hooks/guard-destructive.sh\"",
+                        "onFailure": "block"
                     }
                 ]
             }

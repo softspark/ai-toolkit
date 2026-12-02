@@ -83,10 +83,10 @@ teardown_file() {
         grep -q '^description: "'    "$f" || { echo "no description in $f"; return 1; }
         grep -q '^tools: \['         "$f" || { echo "no tools list in $f"; return 1; }
         ! grep -q '^disabled_tools:' "$f" || { echo "allowlist overridden in $f"; return 1; }
+        ! grep -q '^extensions:'     "$f" || { echo "undocumented extensions field in $f"; return 1; }
         grep -q '<!-- ai-toolkit-managed: augment-agent -->' "$f" || return 1
     done
     grep -q '^tools: \[read, grep, find\]$' "$NS_DIR/.augment/agents/ai-toolkit-explorer-agent.md"
-    grep -q '^extensions: false$' "$NS_DIR/.augment/agents/ai-toolkit-explorer-agent.md"
 }
 
 @test "augment_agents: ai-engineer body includes expertise heading" {

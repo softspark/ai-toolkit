@@ -10,6 +10,39 @@
 
 TOOLKIT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 MERGE="python3 $TOOLKIT_DIR/scripts/merge-hooks.py"
+
+@test "merge-hooks: injects toolkit minimum version and preserves a higher user floor" {
+    source="$TEST_TMP/source.json"
+    target="$TEST_TMP/settings.json"
+    printf '%s\n' '{"requiredMinimumVersion":"2.1.332","hooks":{}}' > "$source"
+    printf '%s\n' '{"requiredMinimumVersion":"2.1.400","userSetting":true}' > "$target"
+
+    run $MERGE inject "$source" "$target"
+    [ "$status" -eq 0 ]
+    run python3 -c "import json; d=json.load(open('$target')); assert d['requiredMinimumVersion']=='2.1.400'; assert d['userSetting'] is True"
+    [ "$status" -eq 0 ]
+
+    printf '%s\n' '{"requiredMinimumVersion":"2.1.100"}' > "$target"
+    run $MERGE inject "$source" "$target"
+    [ "$status" -eq 0 ]
+    run python3 -c "import json; d=json.load(open('$target')); assert d['requiredMinimumVersion']=='2.1.332'"
+    [ "$status" -eq 0 ]
+}
+
+@test "merge-hooks: strip preserves equal and higher user minimum versions" {
+    target="$TEST_TMP/settings.json"
+    printf '%s\n' '{"requiredMinimumVersion":"2.1.332","hooks":{}}' > "$target"
+    run $MERGE strip "$target"
+    [ "$status" -eq 0 ]
+    run python3 -c "import json; d=json.load(open('$target')); assert d['requiredMinimumVersion']=='2.1.332'"
+    [ "$status" -eq 0 ]
+
+    printf '%s\n' '{"requiredMinimumVersion":"2.1.400","hooks":{}}' > "$target"
+    run $MERGE strip "$target"
+    [ "$status" -eq 0 ]
+    run python3 -c "import json; d=json.load(open('$target')); assert d['requiredMinimumVersion']=='2.1.400'"
+    [ "$status" -eq 0 ]
+}
 TOOLKIT_HOOKS="$TOOLKIT_DIR/app/hooks.json"
 
 setup() {

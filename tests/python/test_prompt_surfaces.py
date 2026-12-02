@@ -276,6 +276,59 @@ def test_claude_routing_flags_stay_in_defensive_host_scoped_block() -> None:
     assert not re.search(r"--(?:model|effort)(?:[=\s])", strip_claude_code_only(body))
 
 
+def test_claude_routing_defines_audited_antigravity_executor_contract() -> None:
+    source = ROOT / "app/skills/model-routing-patterns/SKILL.md"
+    body = source.read_text(encoding="utf-8")
+    scoped = body.split(START, 1)[1].split(END, 1)[0]
+    for required in (
+        "external harness executor",
+        "antigravity_harness.py",
+        '"runtime": "antigravity"',
+        '"model": "gemini-4-neon-high"',
+        '"agent": "security-auditor"',
+        '"owned_paths"',
+        '"acceptance_criteria"',
+        "clean isolated worktree",
+        "--dangerously-skip-permissions",
+        "raw model proxy",
+        "credential",
+    ):
+        assert required in scoped
+    assert "runtime, model and agent are separate" in scoped
+    assert "status == SUCCESS" in scoped
+
+
+@pytest.mark.parametrize("name", [
+    "orchestrate", "workflow", "swarm", "agent-creator", "subagent-development",
+    "autonomous-dev",
+])
+def test_claude_orchestration_skills_name_all_executor_kinds(name: str) -> None:
+    source = ROOT / "app" / "skills" / name / "SKILL.md"
+    body = source.read_text(encoding="utf-8")
+    scoped = body.split(START, 1)[1].split(END, 1)[0]
+    assert re.search(r"native\s+Claude\s+agents", scoped)
+    assert "codex:codex-rescue" in scoped
+    assert re.search(r"Antigravity\s+external\s+harness\s+executor", scoped)
+    assert "antigravity_harness.py" in scoped
+    portable = strip_claude_code_only(body)
+    for forbidden in (
+        "codex:codex-rescue", "antigravity_harness.py", "gemini-4-neon",
+    ):
+        assert forbidden not in portable
+    assert not re.search(r"Antigravity\s+external\s+harness\s+executor", portable)
+
+
+def test_claude_orchestrator_agent_routes_external_harness_as_non_teammate() -> None:
+    source = ROOT / "app/agents/orchestrator.md"
+    body = source.read_text(encoding="utf-8")
+    scoped = body.split(START, 1)[1].split(END, 1)[0]
+    assert re.search(r"Antigravity\s+external\s+harness\s+executor", scoped)
+    assert "not a native Agent teammate" in scoped
+    assert "disjoint owned paths" in scoped
+    assert "antigravity_harness.py" in scoped
+    assert "antigravity_harness.py" not in strip_claude_code_only(body)
+
+
 def test_native_worker_and_supervisor_defaults_follow_approved_roles() -> None:
     from frontmatter import frontmatter_field
 

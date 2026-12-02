@@ -28,6 +28,9 @@ import generate_cursor_mdc  # noqa: E402
 import generate_cursor_rules  # noqa: E402
 import generate_cursor_skills  # noqa: E402
 import generate_devin_hooks  # noqa: E402
+import generate_grok_agents  # noqa: E402
+import generate_grok_hooks  # noqa: E402
+import generate_grok_skills  # noqa: E402
 import generate_windsurf  # noqa: E402
 import generate_windsurf_rules  # noqa: E402
 import generate_windsurf_skills  # noqa: E402
@@ -72,6 +75,9 @@ ALL_MODULES = (
     generate_cursor_agents,
     generate_cursor_skills,
     generate_cursor_hooks,
+    generate_grok_agents,
+    generate_grok_hooks,
+    generate_grok_skills,
     generate_windsurf_rules,
     generate_devin_hooks,
     generate_windsurf_skills,

@@ -4,9 +4,9 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.22.0"
+version: "1.23.0"
 created: "2026-03-27"
-last_updated: "2026-11-18"
+last_updated: "2026-12-02"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
 ---
 
@@ -14,15 +14,17 @@ description: "Complete reference of all ai-toolkit hooks: events, scripts, insta
 
 ## Overview
 
-Reviewed 2026-11-06 against the versions recorded in the supported-tools registry.
+Reviewed 2026-12-02 against the versions recorded in the supported-tools registry.
 Claude's destructive-command, home-path and configuration guards now set
 `onFailure: "block"`, so command startup failures, crashes and timeouts block the
-protected action on Claude Code 2.1.295 and later. Older clients do not have this
-guarantee. The exported Claude app manifest carries the same policy; its native
+protected action on Claude Code 2.1.295 and later. Claude Code 2.1.332 adds
+`PreSkillShellCommand`; the toolkit applies the same destructive-command guard
+with `onFailure: "block"` and publishes `requiredMinimumVersion: "2.1.332"`.
+The exported Claude app manifest carries the same policy; its native
 schema is validated locally, but the hosted Cowork runtime version and live
 enforcement are not independently verified.
 
-ai-toolkit provides 28 global hook entries across 14 lifecycle events that enforce quality, safety, and workflow rules across all Claude Code sessions, plus a separate `statusLine` command. Hooks are merged into `~/.claude/settings.json` on install, with logic in standalone scripts at `~/.softspark/ai-toolkit/hooks/`.
+ai-toolkit provides 29 global hook entries across 15 lifecycle events that enforce quality, safety, and workflow rules across all Claude Code sessions, plus a separate `statusLine` command. Hooks are merged into `~/.claude/settings.json` on install, with logic in standalone scripts at `~/.softspark/ai-toolkit/hooks/`.
 
 The toolkit status line only renders its input; it does not collect or write
 subscription quota snapshots. `ai-toolkit claude-switch status` and `ai-toolkit llm-status` fetch
@@ -81,13 +83,14 @@ for updates without printing informational stdout. Set
 `AI_TOOLKIT_HOOK_VERBOSE=1` to print the startup reminders and loaded context
 for debugging; `AI_TOOLKIT_HOOK_QUIET=1` keeps it silent explicitly.
 
-In Claude Code, normal verbosity additionally emits a short Codex-delegation
-hint. `scripts/claude_codex_capability.py` reads installed plugin metadata and
-local enablement, including project/local overrides, without launching Codex.
-An installed and enabled `codex@openai-codex` is only a candidate: the supervisor
-must still confirm `codex:codex-rescue` is callable in the current session.
-Missing, disabled or malformed metadata selects native-agent guidance. The
-hint does not change models, install plugins or establish account/model access.
+In Claude Code, normal verbosity additionally emits short external-executor
+hints. `scripts/claude_codex_capability.py` reads installed plugin metadata and
+local enablement without launching Codex. `scripts/claude_antigravity_capability.py`
+checks only the trusted `agy` executable and installed bridge locations; it
+never launches Antigravity or reads credentials. Either hint identifies only a
+candidate. The supervisor must still confirm the runtime agent/model inventory
+and task authorization. Missing or malformed metadata selects native-agent
+guidance. The hints do not change models, install plugins or authenticate.
 Quiet/minimal profiles and recognized non-Claude hook contexts suppress it.
 The deployed hook prefers its adjacent runtime helper, so an older npm-global
 package does not hide the detector after a hook update. Positive hints point to
@@ -114,6 +117,23 @@ package does not hide the detector after a hook update. Positive hints point to
 - macOS: `osascript` (native)
 - Linux: `notify-send` (libnotify)
 - Windows/WSL: `powershell.exe` WScript popup (5s auto-close)
+
+### PreSkillShellCommand — `guard-destructive.sh`
+
+| Field | Value |
+|-------|-------|
+| Event | `PreSkillShellCommand` |
+| Matcher | `Bash\|PowerShell` |
+| Script | `~/.softspark/ai-toolkit/hooks/guard-destructive.sh` |
+| Failure policy | `onFailure: "block"` |
+
+Runs before an injected shell command in a loading skill or command. The hook
+uses the same `tool_input.command` contract and deny response as `PreToolUse`.
+Claude Code versions older than 2.1.332 do not recognize this event, so the
+merged settings and Claude app export carry `requiredMinimumVersion: "2.1.332"`.
+Global installation records ownership outside settings, so uninstall removes
+only a minimum the toolkit can prove it introduced and preserves an identical
+user-authored value.
 
 ### PreToolUse (Bash) — `guard-destructive.sh`
 
@@ -639,6 +659,8 @@ Non-blocking (exit 0). Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | Component | Purpose |
 |-----------|---------|
 | `scripts/claude_codex_capability.py` | Read-only Claude plugin metadata hint; runtime agent availability remains authoritative. |
+| `scripts/claude_antigravity_capability.py` | Read-only Claude Antigravity bridge hint; never launches `agy` or reads credentials. |
+| `scripts/antigravity_harness.py` | Audited one-task stream-json bridge to the unmodified Antigravity CLI. |
 | `scripts/session_state.py` | Isolated edit state keyed by a hash of the normalized native session ID. Reset on SessionStart and cleaned on SessionEnd. Read by revert-guard and quality-gate. |
 | `scripts/test_cohesion.py` | Resolves changed paths → test commands via cohesion map. First-match-wins. Stdlib-only. |
 | `app/hooks/test-cohesion-map.json` | Toolkit-default path → tests mapping (used when no project map exists). |
@@ -717,6 +739,7 @@ commands explicitly silent, and Codex-generated hooks plus Claude's bundled
 └── hooks:          # Hook definitions referencing ~/.softspark/ai-toolkit/hooks/
     ├── SessionStart       → session-start.sh, mcp-health.sh
     ├── Notification       → notify-waiting.sh
+    ├── PreSkillShellCommand → guard-destructive.sh
     ├── PreToolUse         → guard-destructive.sh, guard-path.sh, guard-config.sh, commit-quality.sh, revert-guard.sh
     ├── UserPromptSubmit   → user-prompt-submit.sh, track-usage.sh
     ├── PostToolUse        → post-tool-use.sh, governance-capture.sh, loop-guard.sh, test-cohesion.sh, secret-column-check.sh, search-tracker.sh
@@ -744,6 +767,7 @@ Beyond the global Claude Code hooks above, editor profiles emit native hook file
 | Editor | File | Generator | Format |
 |--------|------|-----------|--------|
 | Cursor | `.cursor/hooks.json` | `generate_cursor_hooks.py` | Cursor hooks schema |
+| Grok Build Terminal UI | `.grok/hooks/ai-toolkit.json` | `generate_grok_hooks.py` | Native PascalCase event schema with `failClosed: true` |
 | Devin CLI | `.devin/hooks.v1.json` | `generate_devin_hooks.py` | Claude-compatible (the replacement for Cascade) |
 | Gemini CLI | `.gemini/settings.json` (hooks block) | `generate_gemini_hooks.py` | Native 11-event contract: `BeforeTool`, `AfterTool`, `BeforeToolSelection`, `BeforeAgent`, `AfterAgent`, `BeforeModel`, `AfterModel`, `Notification`, `PreCompress`, `SessionStart`, `SessionEnd`; toolkit handlers use the applicable subset and never emit `Stop` |
 | Augment | `.augment/settings.json` (hooks block) | `generate_augment_hooks.py` | Claude-style events |
@@ -838,6 +862,23 @@ Cursor hooks follow the native [version-1 hooks contract](https://cursor.com/doc
 - **Schema:** managed entries use only documented `command`, `timeout`, and `loop_limit` fields. Regeneration recognizes the runtime command as its ownership marker and removes legacy `_source: ai-toolkit` entries without emitting that non-standard key again.
 - **Safety:** destructive shell commands return Cursor's native `permission: deny` response and exit 2. All six permission hooks return explicit `permission: allow` for accepted requests, because invalid or empty JSON can block a permitted action. A failed detected quality gate returns a bounded `followup_message`; `stop` and `subagentStop` declare `loop_limit: 5`, with an earlier three-failure circuit breaker in the runtime.
 - **Preservation:** unrelated top-level settings and user hook entries survive regeneration. Config and runtime replacement is staged and rejects symlinked destinations or a user-owned runtime collision.
+
+### Grok Build Terminal UI hooks (`.grok/hooks/ai-toolkit.json`)
+
+The Terminal UI contract is separate from the Agents Window contract above:
+
+- **Layout:** native hook manifests are independent JSON files under project or
+  user `.grok/hooks/` directories.
+- **Events:** the toolkit emits only `PreToolUse`; passive Cursor hooks are not
+  duplicated when the Terminal UI also reads `.cursor/hooks.json`.
+- **Safety:** the handler runs a self-contained adjacent Python runtime, checks
+  shell input for destructive commands, exits 2 on denial, and sets
+  `failClosed: true` with a five-second timeout.
+- **Ownership:** `ai-toolkit.json` and its runtime are replaced or removed only
+  when their managed signatures match. User hook files and foreign runtimes are
+  preserved.
+- **Models:** generated `.grok/agents/*.md` files omit model metadata and inherit
+  the Terminal UI selection.
 
 ### GitHub Copilot hooks (`.github/hooks/ai-toolkit.json`)
 

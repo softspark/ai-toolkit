@@ -17,6 +17,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from generate_devin_hooks import generate  # noqa: E402
 
 
+def test_devin_current_lifecycle_hooks_include_session_boundaries(tmp_path: Path) -> None:
+    events = json.loads(generate(tmp_path).read_text(encoding="utf-8"))
+    assert set(events) == {
+        "SessionStart",
+        "PreToolUse",
+        "PostToolUse",
+        "UserPromptSubmit",
+        "Stop",
+        "SessionEnd",
+    }
+    start_commands = [
+        handler["command"]
+        for group in events["SessionStart"]
+        for handler in group["hooks"]
+    ]
+    end_commands = [
+        handler["command"]
+        for group in events["SessionEnd"]
+        for handler in group["hooks"]
+    ]
+    assert all("matcher" in group and group["matcher"] == "" for group in events["SessionStart"])
+    assert all("matcher" in group and group["matcher"] == "" for group in events["SessionEnd"])
+    assert any("session-start.sh" in command for command in start_commands)
+    assert any("mcp-health.sh" in command for command in start_commands)
+    assert end_commands == ['"$HOME/.softspark/ai-toolkit/hooks/session-end.sh"']
+
+
 @pytest.fixture
 def invoke(tmp_path: Path):
     destination = tmp_path / ".softspark/ai-toolkit/hooks"

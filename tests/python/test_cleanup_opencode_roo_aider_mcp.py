@@ -9,6 +9,7 @@ is a no-op, ``discover`` matches ``cleanup``, and symlinks are never followed.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -31,6 +32,49 @@ import mcp_editors  # noqa: E402
 from injection import markers_end, markers_start  # noqa: E402
 
 SECTION = f"{markers_start()}toolkit text{markers_end()}\n"
+LEGACY_V6_LOCAL_SHA256 = "f0b9ad851a745eea89de59023c606144cbf1ac5f0e16d0c630a954909a8fcc88"
+
+
+def _legacy_v6_local_config() -> str:
+    body = generate_aider_conf.render_local_config().split("\n", 2)[2]
+    body = body.replace(
+        "# Architect Mode is disabled for fresh configurations while aider-chat <=0.86.2\n"
+        "# has no patched release for CVE-2026-10175 / GHSA-7w7m-v5vp-w699.\n"
+        "# Existing user configuration is preserved on reinstall and update.\n"
+        "architect: false\n"
+        "auto-accept-architect: false",
+        "# Use the architect mode for complex tasks, aligned with our 2-phase workflow\n"
+        "architect: true\n"
+        "# Auto-accept architect proposals (default: true in aider >=0.82). Set to false\n"
+        "# if you want to approve every architect-mode edit manually.\n"
+        "auto-accept-architect: true",
+    )
+    body = body.replace(
+        body.splitlines()[0], "# Regenerate using: ai-toolkit install --local", 1
+    )
+    legacy = generate_aider_conf.GENERATED_HEADER + "\n" + body
+    assert hashlib.sha256(legacy.encode()).hexdigest() == LEGACY_V6_LOCAL_SHA256
+    return legacy
+
+
+def _legacy_v6_global_config(conventions: Path) -> str:
+    quoted_path = json.dumps(str(conventions), ensure_ascii=False)
+    return generate_aider_conf.GENERATED_HEADER + "\n" + f"""# Aider docs: https://aider.chat/docs/config/aider_conf.html
+
+architect: true
+auto-accept-architect: true
+
+read:
+  - {quoted_path}
+
+model: claude-sonnet-5-5
+editor-model: claude-sonnet-5-5
+
+commit-prompt: "Write a short, concise commit message following Conventional Commits (feat/fix/chore/docs/test/refactor)."
+attribute-co-authored-by: false
+attribute-commit-message-author: false
+attribute-commit-message-committer: false
+"""
 
 
 def _roots(tmp_path: Path, scope: str) -> tuple[Path, Path | None, Path]:
@@ -302,13 +346,10 @@ def test_aider_uninstall_only_removes_unchanged_installed_template(tmp_path, sco
 @pytest.mark.parametrize("edit", [True, False])
 def test_aider_legacy_uninstall_requires_complete_known_template(tmp_path, scope, edit):
     if scope == "local":
-        # Reconstruct the v6.0.0 local template before install-preservation guidance.
-        body = generate_aider_conf.render_local_config().split("\n", 2)[2]
-        body = body.replace(body.splitlines()[0], "# Regenerate using: ai-toolkit install --local", 1)
+        legacy = _legacy_v6_local_config()
     else:
         conventions = tmp_path / ".aider-ai-toolkit-CONVENTIONS.md"
-        body = generate_aider_conf.render_global_config(conventions).split("\n", 2)[2]
-    legacy = generate_aider_conf.GENERATED_HEADER + "\n" + body
+        legacy = _legacy_v6_global_config(conventions)
     if edit:
         legacy = legacy.replace("editor-model: claude-sonnet-5-5", "editor-model: my-picker")
     path = tmp_path / ".aider.conf.yml"

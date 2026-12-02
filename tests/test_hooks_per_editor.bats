@@ -416,3 +416,15 @@ assert not any('Bash' in (m or '') for m in matchers), 'must not use Claude Bash
 @test "hooks: augment wires PreToolUse" {
     grep -q '"PreToolUse"' "$HPE_DIR/.augment/settings.json"
 }
+
+@test "hooks: augment wires PromptSubmit usage tracking" {
+    python3 -c "
+import json
+data = json.load(open('$HPE_DIR/.augment/settings.json'))
+groups = data['hooks']['PromptSubmit']
+commands = [hook['command'] for group in groups for hook in group['hooks']]
+assert len(commands) == 1, commands
+assert 'track-usage.sh' in commands[0], commands
+assert all('matcher' not in group for group in groups), groups
+"
+}

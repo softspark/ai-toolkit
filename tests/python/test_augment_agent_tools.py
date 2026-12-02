@@ -60,7 +60,7 @@ def test_read_only_explorer_has_no_shell_or_write_tools(tmp_path: Path, monkeypa
     result = (tmp_path / ".augment/agents/ai-toolkit-explorer-agent.md").read_text()
 
     assert parse_frontmatter(result)["tools"] == ["read", "grep", "find"]
-    assert parse_frontmatter(result)["extensions"] == "false"
+    assert "extensions" not in parse_frontmatter(result)
 
 
 def test_installed_client_selects_and_migrates_agent_tools(tmp_path, monkeypatch):
@@ -69,14 +69,14 @@ def test_installed_client_selects_and_migrates_agent_tools(tmp_path, monkeypatch
     monkeypatch.setenv("PATH", str(client.parent))
     agent = tmp_path / ".augment/agents/ai-toolkit-explorer-agent.md"
     for version, expected in (("0.37.1", ["view", "codebase-retrieval"]),
-                              ("1.2.2", ["read", "grep", "find"])):
+                              ("1.2.3", ["read", "grep", "find"])):
         client.write_text(f'#!/bin/sh\n[ "$1" = "--version" ] || exit 64\necho "auggie {version}"\n')
         client.chmod(0o755)
         augment.generate(tmp_path)
         installed = agent.read_text()
         metadata = parse_frontmatter(installed)
         assert metadata["tools"] == expected
-        assert "model" not in metadata and "thinking" not in metadata
+        assert not {"model", "thinking", "extensions"} & set(metadata)
         client.unlink()
         augment.generate(tmp_path)
         assert agent.read_text() == installed

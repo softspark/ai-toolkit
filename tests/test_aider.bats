@@ -9,7 +9,7 @@
 # Reviewed release and dated sources live in scripts/ecosystem_tools.json.
 #
 # Config surface we track in .aider.conf.yml:
-#   - architect + auto-accept-architect (architect mode, 2-phase workflow)
+#   - architect + auto-accept-architect (disabled while CVE-2026-10175 is unpatched)
 #   - read (read-only context files: CONVENTIONS.md, AGENTS.md, .claude/*)
 #   - lint-cmd / test-cmd (quality gates, aider >=0.80)
 #   - model / editor-model
@@ -41,14 +41,13 @@ teardown_file() {
     head -3 "$AIDER_OUT" | grep -qiE 'ai.?toolkit'
 }
 
-@test "aider conf enables architect mode" {
-    grep -qE '^architect:\s*true' "$AIDER_OUT"
+@test "aider conf disables vulnerable architect mode for fresh configurations" {
+    grep -qE '^architect:\s*false' "$AIDER_OUT"
+    grep -q 'CVE-2026-10175' "$AIDER_OUT"
 }
 
-@test "aider conf sets auto-accept-architect (Class B patch, 2026-04-23)" {
-    # aider >=0.82 default is true, but we emit it explicitly so the user sees
-    # the behavior without reading upstream docs.
-    grep -qE '^auto-accept-architect:\s*(true|false)' "$AIDER_OUT"
+@test "aider conf disables automatic architect proposal acceptance" {
+    grep -qE '^auto-accept-architect:\s*false' "$AIDER_OUT"
 }
 
 @test "aider conf supplies a read-only context list" {

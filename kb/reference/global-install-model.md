@@ -30,9 +30,11 @@ left alone. With no registered project on disk nothing is disabled.
 (`language_skill_scope` in `state.json`); `ai-toolkit doctor` reports the
 resulting listing size and zero-use skills.
 
-Other editor targets are opt-in and only use documented file surfaces. Cursor
-rules stay project-local because Cursor's global user rules are managed through
-the settings UI, not a stable merge-safe file. Codex supports both project and
+Other editor targets are opt-in and only use documented file surfaces. Grok
+Build keeps Agents Window files under `.cursor` and Terminal UI files under
+`.grok`; the existing `cursor` selection installs both adapters. Cursor rules
+stay project-local because the global user rules are managed through the
+settings UI, not a stable merge-safe file. Codex supports both project and
 user installs: project files stay in the repository, while user files use the
 active `CODEX_HOME` (default `~/.codex`) and shared user skills use
 `$HOME/.agents/skills/`. Experimental plugin packs can add a layer to the same
@@ -77,7 +79,7 @@ The `--profile` flag controls how much of each editor's native surface is activa
 | `minimal` | Smallest editor surface. Copilot still receives its root instructions, native agents, and self-contained skills; Codex still receives instructions, agents, skills, and native safety hooks. | You want the smallest supported footprint. |
 | `standard` (default) | Claude Code + editor rule files. Includes Gemini and Antigravity hooks plus native Copilot instructions, agents, portable skills, and hooks. | Day-to-day installs. Most users. |
 | `strict` | Everything in `standard` plus git-hook wiring for commit-time safety checks and the `git-team` common rule (feature branches, PR size, required approval, review SLA). | Tight team with zero tolerance for drift. A solo maintainer releasing straight to `main` wants `standard`, which keeps the solo-safe `git-workflow` core only. |
-| `full` | Every native surface across every editor: hooks, sub-agents, custom commands, skill pointers for Cursor / Windsurf / Gemini / Augment / Antigravity. | You want maximum coverage and understand that each editor will carry generated files under its own layout. |
+| `full` | Every native surface across every editor: hooks, sub-agents, custom commands, and skill pointers for Cursor/Grok Build, Windsurf, Gemini, Augment and Antigravity. | You want maximum coverage and understand that each editor will carry generated files under its own layout. |
 
 Codex installs materialize the full skill catalog under `.agents/skills/`
 regardless of profile. The legacy `--codex-skills` flag only requests an
@@ -161,9 +163,9 @@ with documented, file-based config surfaces:
 Cursor, GitHub Copilot, and Google Antigravity now have partial global support,
 scoped to whatever documented HOME file surface each exposes:
 
-- `cursor`: `~/.cursor/hooks.json` (safety/quality hooks; profile ≥ standard). Cursor RULES stay project-local — their only global surface is the Settings UI.
+- `cursor`: Agents Window `~/.cursor/hooks.json` plus Terminal UI `~/.grok/hooks/ai-toolkit.json`; full profile also writes `~/.grok/agents/` and `~/.grok/skills/`. Cursor rules stay project-local because their only global surface is the Settings UI.
 - `copilot`: instructions, native agents, portable skills, and native hooks under `$COPILOT_HOME` when set or `~/.copilot` otherwise. The hook config is `hooks/ai-toolkit.json`; its self-contained runtime is `hooks/ai-toolkit/copilot_hook.py`. VS Code and GitHub.com still use repo `.github/` files, which local install emits.
-- `antigravity`: current canonical skill pointers at `~/.gemini/antigravity-cli/skills/` for CLI and `~/.gemini/config/skills/` for the IDE/shared product; native hooks at `~/.gemini/config/hooks.json` for standard/strict/full; native agents at `~/.gemini/config/agents/` for full. Only workspace `.agent/skills/` is legacy. Antigravity rules stay project-local; its always-on global rule is the shared `~/.gemini/GEMINI.md`, which therefore carries no inline agent or skill catalogue (Antigravity truncates rule files above 24,000 bytes), and a pre-marker copy of the toolkit section there is removed on reinstall after a backup to `~/.softspark/ai-toolkit/backups/`. Registered MCP rules reach `GEMINI.md` only when Gemini CLI or Antigravity has the server configured. Native plugins are opt-in exports installed manually under `~/.gemini/antigravity-cli/plugins/<name>/` for CLI or `~/.gemini/config/plugins/<name>/` for the IDE/shared product.
+- `antigravity`: current canonical skill pointers at `~/.gemini/antigravity-cli/skills/` for CLI and `~/.gemini/config/skills/` for the IDE/shared product; native hooks at `~/.gemini/config/hooks.json` for standard/strict/full; native agents at `~/.gemini/config/agents/` for full. The global hook-runtime copy also installs the audited Claude bridge and read-only capability detector under `~/.softspark/ai-toolkit/scripts/`. Only workspace `.agent/skills/` is legacy. Antigravity rules stay project-local; its always-on global rule is the shared `~/.gemini/GEMINI.md`. Registered MCP rules reach it only when Gemini CLI or Antigravity has the server configured. Native plugins are opt-in exports installed manually under `~/.gemini/antigravity-cli/plugins/<name>/` for CLI or `~/.gemini/config/plugins/<name>/` for the IDE/shared product.
 
 Their global MCP support, where available, is handled by `ai-toolkit mcp
 install`, not by the rule installer.

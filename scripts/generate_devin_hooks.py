@@ -55,6 +55,9 @@ FILE_EDITS = "^(edit|write|notebook_edit|apply_patch)$"
 # Matchers target Devin tool names: read, edit, exec, mcp__<server>__<tool>.
 # An empty matcher fires for every tool name (Devin: omitted/empty = match all).
 DEVIN_HOOKS: dict[str, list[tuple[str, list[str]]]] = {
+    "SessionStart": [
+        ("", ["session-start.sh", "mcp-health.sh"]),
+    ],
     "PreToolUse": [
         (FILE_READS, ["guard-path.sh"]),
         (FILE_EDITS, ["guard-path.sh", "guard-config.sh"]),
@@ -72,6 +75,9 @@ DEVIN_HOOKS: dict[str, list[tuple[str, list[str]]]] = {
     ],
     "Stop": [
         ("", ["quality-check.sh", "save-session.sh", "stop-search-check.sh"]),
+    ],
+    "SessionEnd": [
+        ("", ["session-end.sh"]),
     ],
 }
 

@@ -151,7 +151,7 @@ ai-toolkit status
       output and README badges, not a number copied from an older release
 - [ ] Dry-run describes the planned hook merge; the isolated installed copy
       contains the expected hooks in settings.json
-- [ ] "Other AI Tools" lists documented global targets (with `--editors`): aider, antigravity, augment, cline, codex, copilot, cursor, gemini, opencode, roo, windsurf. Scope varies: Codex uses `$CODEX_HOME` (default `~/.codex`) plus `$HOME/.agents/skills`; Copilot uses `$COPILOT_HOME` (default `~/.copilot`); cursor has only `~/.cursor/hooks.json`; antigravity has the `~/.gemini/*/skills` pointer. Cursor and Antigravity rules remain project-only.
+- [ ] "Other AI Tools" lists documented global targets (with `--editors`): aider, antigravity, augment, cline, codex, copilot, cursor, gemini, opencode, roo, windsurf. Scope varies: Codex uses `$CODEX_HOME` (default `~/.codex`) plus `$HOME/.agents/skills`; Copilot uses `$COPILOT_HOME` (default `~/.copilot`); cursor writes Agents Window `~/.cursor/hooks.json` plus Terminal UI `~/.grok/{hooks,agents,skills}` according to profile; Antigravity uses the `~/.gemini/*/skills` pointer. Cursor and Antigravity rules remain project-only.
 
 **Verify `status`:**
 - [ ] Version matches expected
@@ -375,7 +375,7 @@ ai-toolkit install --local --editors cursor,windsurf,gemini,augment,codex,copilo
 ```
 
 **Verify** — at least the following lines appear:
-- [ ] `.cursor/hooks.json` and `.cursor/agents/`
+- [ ] `.cursor/hooks.json`, `.cursor/agents/`, `.grok/hooks/`, `.grok/agents/`, and `.grok/skills/`
 - [ ] `.devin/hooks.v1.json`
 - [ ] `.gemini/settings.json` hooks AND `.gemini/commands/`
 - [ ] `.augment/agents/` + `.augment/commands/` + `$HOME/.augment/settings.json`
@@ -439,7 +439,7 @@ The bats suite validates JSON shape at generation time. This re-checks that what
 ```bash
 D=/tmp/aitk-json-${RANDOM} && mkdir -p "$D" && cd "$D" && git init -q
 ai-toolkit install --local --editors cursor,windsurf,gemini,augment,codex,copilot --profile full >/dev/null 2>&1
-for f in .cursor/hooks.json .devin/hooks.v1.json .gemini/settings.json .codex/hooks.json .github/hooks/ai-toolkit.json "$HOME/.augment/settings.json"; do
+for f in .cursor/hooks.json .grok/hooks/ai-toolkit.json .devin/hooks.v1.json .gemini/settings.json .codex/hooks.json .github/hooks/ai-toolkit.json "$HOME/.augment/settings.json"; do
   [ -f "$f" ] || { echo "MISSING: $f"; exit 1; }
   python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$f" || exit 1
   echo "OK: $f"

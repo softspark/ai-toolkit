@@ -584,3 +584,33 @@ EOF
     [ "$status" -ne 0 ]
     echo "$output" | grep -qi "overclaim"
 }
+
+@test "validate.py maps Grok hook generator to the combined Cursor platform row" {
+    touch "$TEST_DIR/scripts/generate_grok_hooks.py"
+    cat > "$TEST_DIR/README.md" <<'EOF'
+# Test
+
+| Platform | Config Files | Hooks | Scope |
+|----------|-------------|:-----:|-------|
+| Claude Code | `~/.claude/` | ✅ | global |
+| Cursor / Grok Build | `.cursor/` + `.grok/` | ✅ | project + user |
+| opencode | `.opencode/` | ✅ | project + user |
+EOF
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    ! echo "$output" | grep -q "Hooks column understates enforcement"
+    ! echo "$output" | grep -q "Hooks column overclaims enforcement"
+}
+
+@test "validate.py rejects duplicate keys in the ecosystem registry" {
+    cat > "$TEST_DIR/scripts/ecosystem_tools.json" <<'EOF'
+{
+  "schema_version": 1,
+  "tools": [
+    {"id": "gemini-cli", "reviewed_version": "old", "reviewed_version": "new"}
+  ]
+}
+EOF
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    [ "$status" -ne 0 ]
+    echo "$output" | grep -q "duplicate JSON key: reviewed_version"
+}

@@ -799,3 +799,29 @@ PY
         --exclude='ai-toolkit-backup-*.tar.gz' --exclude-dir=.git || true)"
     [ -z "$mentions" ] || { echo "$mentions"; false; }
 }
+
+@test "global uninstall restores every user-authored minimum version changed by install" {
+    for pair in equal:2.1.332 higher:2.1.400 lower:2.1.100 invalid:legacy; do
+        local name="${pair%%:*}"
+        local value="${pair#*:}"
+        local home="$TEST_ROOT/minimum-$name"
+        mkdir -p "$home/.claude"
+        printf '%s\n' "{\"requiredMinimumVersion\":\"$value\",\"userSetting\":true}" > \
+            "$home/.claude/settings.json"
+
+        HOME="$home" run python3 "$TOOLKIT_DIR/scripts/install.py" --only hooks
+        [ "$status" -eq 0 ]
+        run python3 -c "import json; d=json.load(open('$home/.claude/settings.json')); assert d['requiredMinimumVersion'] in {'2.1.332','2.1.400'}"
+        [ "$status" -eq 0 ]
+        if [[ "$name" == "lower" || "$name" == "invalid" ]]; then
+            [ -f "$home/.softspark/ai-toolkit/.required-minimum-version-owned" ]
+        else
+            [ ! -e "$home/.softspark/ai-toolkit/.required-minimum-version-owned" ]
+        fi
+
+        HOME="$home" run python3 "$TOOLKIT_DIR/scripts/uninstall.py" --global --yes
+        [ "$status" -eq 0 ]
+        run python3 -c "import json; d=json.load(open('$home/.claude/settings.json')); assert d == {'requiredMinimumVersion':'$value','userSetting':True}"
+        [ "$status" -eq 0 ]
+    done
+}

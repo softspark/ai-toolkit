@@ -14,7 +14,6 @@ See https://docs.augmentcode.com/cli/subagents and its versioned 0.x reference.
     description: "<single-line description>"
     color: <color-name>       # optional UI hint
     tools: [read, grep, find]
-    extensions: false        # 1.x only: keep permissions within the allowlist
     ---
 
     <body from agent file>
@@ -44,8 +43,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from emission import agents_dir
 from doctor import _probe_version
+from emission import agents_dir
 from frontmatter import frontmatter_field
 from mcp_editors import ConfigUpdate, apply_config_updates
 from prompt_surfaces import strip_claude_code_only
@@ -125,8 +124,6 @@ def _render_augment_agent(agent_file: Path, major: int = 1) -> str:
         lines.append(f"color: {color}")
     tools_flow = ", ".join(tools)
     lines.append(f"tools: [{tools_flow}]")
-    if major == 1:
-        lines.append("extensions: false")
     lines.append("---")
     lines.append("")
     lines.extend([MANAGED_MARKER, ""])
@@ -180,8 +177,17 @@ def _target_major(agents_out: Path) -> int:
             continue
         content = path.read_bytes()
         if _is_managed_agent(content):
+            if _is_legacy_agent(content):
+                return 0
             header = content.partition(b"\n---\n")[0]
-            return 1 if b"\nextensions: false" in header else 0
+            if b"\nextensions: false" in header:
+                return 1
+            tools = header.partition(b"\ntools: [")[2].partition(b"]")[0]
+            return 0 if any(
+                name in {part.strip() for part in tools.split(b",")}
+                for name in (b"view", b"codebase-retrieval", b"str-replace-editor",
+                             b"save-file", b"launch-process")
+            ) else 1
     return 1
 
 
@@ -230,14 +236,18 @@ def _is_managed_agent(content: bytes) -> bool:
     """Recognize current ownership markers and the previous generated shape."""
     if not content.startswith(b"---\nname: "):
         return False
-    header, separator, body = content.partition(b"\n---\n")
+    _header, separator, body = content.partition(b"\n---\n")
     marked = bool(separator) and body.lstrip(b"\n").startswith(MANAGED_MARKER.encode() + b"\n")
-    legacy = bool(separator) and re.fullmatch(
+    return marked or _is_legacy_agent(content)
+
+
+def _is_legacy_agent(content: bytes) -> bool:
+    header, separator, _body = content.partition(b"\n---\n")
+    return bool(separator) and re.fullmatch(
         rb'---\nname: [^\n]+\ndescription: "[^"\n]*"\n'
         rb'(?:color: [^\n]+\n)?tools: \[[^\n]*\]\ndisabled_tools: \[\]',
         header,
     ) is not None
-    return marked or legacy
 
 
 def _owned_agent_edit(content: bytes) -> bytes | None:

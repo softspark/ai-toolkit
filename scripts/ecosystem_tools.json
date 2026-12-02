@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "description": "Authoritative registry of tools ai-toolkit integrates with. Consumed by scripts/ecosystem_doctor.py to detect upstream doc/version drift.",
-  "last_updated": "2026-11-18",
+  "last_updated": "2026-12-02",
   "tools": [
     {
       "id": "claude-code",
       "display_name": "Claude Code",
       "kind": "primary",
-      "reviewed_version": "2.1.327",
-      "release_review_note": "2026-11-18: GitHub and npm latest report 2.1.327. The conservative npm stable channel is 2.1.311.",
+      "reviewed_version": "2.1.334",
+      "release_review_note": "2026-12-02: GitHub and npm latest report 2.1.334. The conservative npm stable channel reports 2.1.331.",
       "urls": {
         "docs": "https://code.claude.com/docs",
         "release_notes": "https://github.com/anthropics/claude-code/releases",
@@ -93,6 +93,7 @@
         "hook handler: http",
         "PreModelSwitch",
         "PostModelSwitch",
+        "PreSkillShellCommand",
         "onFailure"
       ],
       "version_probe": {
@@ -100,14 +101,16 @@
         "command": "claude --version"
       },
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
           "A",
+          "B",
           "C"
         ],
-        "note": "The release adds /status diagnostics for malformed customization files and unmatched hook matchers. Local diagnostics and the optional MCP stdin input do not change the generated agent or hook format.",
+        "note": "Claude Code 2.1.332 adds PreSkillShellCommand for injected shell commands while a skill loads. Toolkit settings reuse the fail-closed destructive-command guard on Bash and PowerShell; REVIEW.md, mods and gateway diagnostics remain class C surfaces.",
         "sources": [
-          "https://github.com/anthropics/claude-code/releases/tag/v2.1.327",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.334",
+          "https://code.claude.com/docs/en/hooks#preskillshellcommand",
           "https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags"
         ]
       }
@@ -148,19 +151,19 @@
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
           "A",
           "C"
         ],
-        "note": "Desktop users can check their channel in application settings. Plugin ZIP distribution, Cowork hooks and subagents are tracked separately from the Desktop update channel.",
+        "note": "No new hosted-runtime contract changes the plugin ZIP, Cowork hooks or subagents. Desktop users check their channel in application settings; the hosted product still has no shared public semver.",
         "sources": [
-          "https://support.claude.com/en/articles/10065433-install-claude-desktop",
+          "https://support.claude.com/en/articles/12138966-release-notes",
           "https://support.claude.com/en/articles/13837440-use-plugins-in-claude"
         ]
       },
       "reviewed_version": null,
-      "release_review_note": "2026-11-18: Desktop offers Stable and Latest release channels. The hosted Chat and Cowork runtimes do not share a published Desktop semver."
+      "release_review_note": "2026-12-02: Desktop offers Stable and Latest release channels. The hosted Chat and Cowork runtimes do not share a published Desktop semver."
     },
     {
       "id": "cursor",
@@ -192,16 +195,25 @@
         ".codex/agents/*.md",
         "~/.codex/agents/*.md",
         ".cursor/hooks.json",
-        ".cursor/hooks/ai-toolkit/cursor_hook.py"
+        ".cursor/hooks/ai-toolkit/cursor_hook.py",
+        ".grok/hooks/*.json",
+        "~/.grok/hooks/*.json",
+        ".grok/agents/*.md",
+        "~/.grok/agents/*.md",
+        ".grok/skills/*/SKILL.md",
+        "~/.grok/skills/*/SKILL.md"
       ],
       "our_generators": [
         "scripts/generate_cursor_rules.py",
         "scripts/generate_cursor_mdc.py",
         "scripts/generate_cursor_hooks.py",
         "scripts/generate_cursor_agents.py",
-        "scripts/generate_cursor_skills.py"
+        "scripts/generate_cursor_skills.py",
+        "scripts/generate_grok_hooks.py",
+        "scripts/generate_grok_agents.py",
+        "scripts/generate_grok_skills.py"
       ],
-      "status_note": "Cursor 3.11 adds cloud-agent conversation hooks. ai-toolkit emits the complete documented version-1 event set and a self-contained repository runtime under .cursor/hooks/ai-toolkit/; project hook commands do not depend on user-level ~/.cursor or ~/.softspark paths. User entries are preserved and legacy _source-tagged toolkit entries are migrated to schema-valid command ownership markers.",
+      "status_note": "Grok Build keeps the Agents Window contract under .cursor and adds a distinct Terminal UI contract under .grok. ai-toolkit keeps both surfaces under the existing cursor selection, with separate adapters because event names, fail-closed behavior and file layouts differ. User-owned entries remain preserved.",
       "capability_markers": [
         "cursorrules",
         ".cursor/rules",
@@ -212,24 +224,32 @@
         "hooks.json",
         "subagents",
         "skills",
-        "plugins"
+        "plugins",
+        "Grok Build Terminal UI",
+        ".grok/hooks",
+        ".grok/agents",
+        ".grok/skills"
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
           "A",
-          "C"
+          "B",
+          "F"
         ],
-        "note": "Cursor documents project hooks and native subagents. Generated agents use model: inherit. Release-note coverage and the current downloadable binary are recorded separately.",
+        "note": "Cursor is now Grok Build. Agents Window retains .cursor files while Terminal UI uses separate .grok hooks, agents and skills. Toolkit preserves model inheritance and uses distinct adapters rather than copying the Agents Window schema.",
         "sources": [
           "https://api2.cursor.sh/updates/api/download/stable/darwin-arm64/cursor",
           "https://cursor.com/docs/release-notes/ide.md",
-          "https://cursor.com/docs/hooks"
+          "https://docs.grok.com/build/agents-window/hooks.md",
+          "https://docs.grok.com/build/features/hooks",
+          "https://docs.grok.com/build/features/skills-plugins-marketplaces",
+          "https://docs.grok.com/build/features/subagents"
         ]
       },
-      "reviewed_version": "3.30.14",
-      "release_review_note": "2026-11-18: The stable desktop download manifest reports 3.30.14. The published IDE notes document changes through 3.27."
+      "reviewed_version": "3.32.24",
+      "release_review_note": "2026-12-02: The stable desktop manifest reports Grok Build 3.32.24 after the Cursor rebrand. Published IDE notes cover 3.31."
     },
     {
       "id": "windsurf",
@@ -257,7 +277,10 @@
         "~/.codeium/windsurf/mcp_config.json",
         "~/.codeium/windsurf/global_workflows/*.md",
         ".devin/skills/*/SKILL.md",
-        "~/.config/devin/skills/*/SKILL.md"
+        "~/.config/devin/skills/*/SKILL.md",
+        "/Library/Application Support/Devin/",
+        "C:\\ProgramData\\Devin\\",
+        "/etc/devin/"
       ],
       "our_generators": [
         "scripts/generate_windsurf.py",
@@ -282,20 +305,21 @@
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
           "A",
-          "B"
+          "B",
+          "C"
         ],
-        "note": "Flat hooks.v1.json matchers cover native read, grep, glob, write, edit, notebook tools and apply_patch alongside supported legacy names. File guards inspect each patch source and move destination. Both rule trees can load on current Devin.",
+        "note": "Devin now documents eight lifecycle events and system-level Devin directories with per-surface fallback to legacy Windsurf paths. Toolkit adds safe SessionStart and SessionEnd behavior while retaining existing tool, prompt and stop guards; PermissionRequest and PostCompaction remain recorded class C surfaces without invented handlers.",
         "sources": [
           "https://docs.devin.ai/desktop/changelog.md",
           "https://static.devin.ai/cli/current/manifest.json",
           "https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md"
         ]
       },
-      "reviewed_version": "3.14.30819",
-      "release_review_note": "2026-11-18: The Desktop changelog lists 3.14.30819. The independent Devin CLI manifest reports 3000.14.30821."
+      "reviewed_version": "3.16.11",
+      "release_review_note": "2026-12-02: The Desktop changelog lists 3.16.11. The independent Devin CLI manifest reports 3000.16.11."
     },
     {
       "id": "github-copilot",
@@ -320,7 +344,10 @@
         "~/.copilot/skills/*/SKILL.md",
         "~/.copilot/hooks/*.json",
         "~/.copilot/settings.json",
-        "~/.copilot/mcp-config.json"
+        "~/.copilot/mcp-config.json",
+        ".github/copilot/settings.json",
+        ".github/copilot/settings.local.json",
+        "/etc/github-copilot/policy.d/*.json"
       ],
       "our_generators": [
         "scripts/generate_copilot.py",
@@ -345,27 +372,26 @@
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
           "A",
+          "B",
           "C"
         ],
-        "note": "Native exports use GitHub's CLI and editor hook/skill contracts. Model availability and browser permissions depend on the host and organization policy.",
+        "note": "Existing .github/hooks output remains compatible. The registry now records project settings, local overrides and administrator policy hooks. Model availability and browser permissions remain host and organization choices.",
         "sources": [
-          "https://github.com/github/copilot-cli/releases/tag/v1.0.113",
+          "https://github.com/github/copilot-cli/releases/tag/v1.0.118",
           "https://docs.github.com/en/copilot/reference/hooks-reference",
           "https://docs.github.com/en/copilot/reference/ai-models/supported-models"
         ]
       },
-      "reviewed_version": "1.0.113",
-      "release_review_note": "2026-11-18: Copilot CLI 1.0.113 adds an administrator switch for built-in Browser Use. The CLI has its own release stream."
+      "reviewed_version": "1.0.118",
+      "release_review_note": "2026-12-02: Copilot CLI 1.0.118 is the stable release; 1.0.119-2 is prerelease. CLI, IDE and cloud agents keep separate release streams."
     },
     {
       "id": "gemini-cli",
       "display_name": "Gemini CLI",
       "kind": "editor",
-      "reviewed_version": "0.68.0",
-      "release_review_note": "2026-11-18: GitHub lists Gemini CLI 0.68.0 as stable.",
       "urls": {
         "docs": "https://github.com/google-gemini/gemini-cli/tree/main/docs",
         "release_notes": "https://github.com/google-gemini/gemini-cli/releases",
@@ -420,24 +446,27 @@
         "command": "gemini --version"
       },
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
-          "A"
+          "A",
+          "C"
         ],
-        "note": "The tagged hook enumeration retains eleven events. Generated agents omit Claude model aliases. Existing Gemini hook output uses the host's documented JSON shapes.",
+        "note": "The stable hook enumeration retains eleven events. Browser and remote subagents plus model steering are host surfaces, so generated agents keep kind: local and omit model overrides.",
         "sources": [
-          "https://github.com/google-gemini/gemini-cli/releases/tag/v0.68.0",
-          "https://github.com/google-gemini/gemini-cli/blob/v0.68.0/packages/core/src/hooks/types.ts",
+          "https://github.com/google-gemini/gemini-cli/releases/tag/v0.72.0",
+          "https://github.com/google-gemini/gemini-cli/blob/v0.72.0/packages/core/src/hooks/types.ts",
           "https://geminicli.com/docs/hooks/reference/"
         ]
-      }
+      },
+      "reviewed_version": "0.72.0",
+      "release_review_note": "2026-12-02: GitHub lists Gemini CLI 0.72.0 as stable; 0.73.0 is preview/nightly."
     },
     {
       "id": "cline",
       "display_name": "Cline",
       "kind": "editor",
-      "reviewed_version": "4.1.26",
-      "release_review_note": "2026-11-18: Cline's extension release is 4.1.26. The standalone CLI has separate distribution metadata.",
+      "reviewed_version": "4.1.28",
+      "release_review_note": "2026-12-02: Cline extension 4.1.28, CLI 3.0.76 and Desktop 0.0.51 have separate release streams.",
       "urls": {
         "docs": "https://docs.cline.bot",
         "release_notes": "https://github.com/cline/cline/releases",
@@ -487,14 +516,14 @@
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
           "A",
           "C"
         ],
-        "note": "The extension exposes separate local and cloud task model picks. The toolkit emits rules, hooks and a skill pointer, leaving those picks to Cline.",
+        "note": "The release updates Cline's model catalog but not its skill, rule or hook file contracts. Toolkit output continues to inherit provider and model selection from the host.",
         "sources": [
-          "https://github.com/cline/cline/releases/tag/v4.1.26",
+          "https://github.com/cline/cline/releases/tag/v4.1.28",
           "https://docs.cline.bot/customization/skills"
         ]
       }
@@ -503,15 +532,15 @@
       "id": "roo-code",
       "display_name": "Roo Code",
       "kind": "editor",
-      "reviewed_version": "3.98.0",
-      "release_review_note": "2026-11-18: Zoo Code 3.98.0 is the successor release. Original Roo Code remains archived at 3.54.0.",
+      "reviewed_version": "3.98.3",
+      "release_review_note": "2026-12-02: Zoo Code 3.98.3 is the successor release. Original Roo Code remains archived at 3.54.0.",
       "urls": {
         "docs": "https://docs.zoocode.dev",
         "release_notes": "https://github.com/Zoo-Code-Org/Zoo-Code/releases",
         "changelog": null
       },
       "status": "succeeded-by-fork",
-      "status_note": "Upstream RooCodeInc/Roo-Code archived/read-only 2026-05-15, frozen at v3.54.0. Review the successor Zoo-Code-Org/Zoo-Code (marketplace ZooCodeOrganization.zoo-code, docs.zoocode.dev); release 3.98.0 was reviewed on 2026-11-18. Current custom-mode docs explicitly retain JSON .roomodes, and the documented Roo-to-Zoo import accepts exported settings. Emitted .roomodes and .roo/rules contracts remain compatible; this does not establish parity for every product feature. Use Zoo GitHub releases as the authoritative release feed. Global skills use native ~/.agents/skills discovery.",
+      "status_note": "Upstream RooCodeInc/Roo-Code archived/read-only 2026-05-15, frozen at v3.54.0. Review the successor Zoo-Code-Org/Zoo-Code (marketplace ZooCodeOrganization.zoo-code, docs.zoocode.dev); release 3.98.3 was reviewed on 2026-12-02. Current custom-mode docs explicitly retain JSON .roomodes, and the documented Roo-to-Zoo import accepts exported settings. Emitted .roomodes and .roo/rules contracts remain compatible; this does not establish parity for every product feature. Use Zoo GitHub releases as the authoritative release feed. Global skills use native ~/.agents/skills discovery.",
       "config_paths": [
         ".roomodes",
         ".roo/rules/*.md",
@@ -543,14 +572,14 @@
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
           "A",
           "C"
         ],
-        "note": "Zoo retains project .roomodes and offers experimental dynamic thinking effort. Generated modes preserve the host model selection.",
+        "note": "Zoo retains project .roomodes. The release fixes rules and AGENTS.md behavior after compaction and removes a provider option, neither of which changes generated modes; host model selection remains preserved.",
         "sources": [
-          "https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.98.0",
+          "https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.98.3",
           "https://docs.zoocode.dev/features/custom-modes",
           "https://docs.zoocode.dev/roo-to-zoo-migration"
         ]
@@ -594,20 +623,22 @@
         "command": "aider --version"
       },
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
           "A",
           "B"
         ],
-        "note": "Toolkit installation preserves existing local and global Aider configuration, including model and editor-model. Fresh toolkit-generated files supply the documented Sonnet default.",
+        "note": "GHSA-7w7m-v5vp-w699 and PYSEC-2026-2335 affect Architect Mode through 0.86.2 with no patched version. Fresh toolkit configuration disables architect and auto-accept-architect; existing YAML and model selections remain preserved.",
         "sources": [
           "https://pypi.org/project/aider-chat/0.86.2/",
           "https://github.com/Aider-AI/aider/tree/v0.86.2",
-          "https://aider.chat/docs/config/options.html"
+          "https://aider.chat/docs/config/options.html",
+          "https://github.com/advisories/GHSA-7w7m-v5vp-w699",
+          "https://github.com/pypa/advisory-database/blob/main/vulns/aider-chat/PYSEC-2026-2335.yaml"
         ]
       },
       "reviewed_version": "0.86.2",
-      "release_review_note": "2026-11-18: PyPI publishes aider-chat 0.86.2 and the source repository has the matching v0.86.2 tag. Its GitHub latest-release feed still reports 0.86.0."
+      "release_review_note": "2026-12-02: aider-chat 0.86.2 remains the latest stable release and is affected by CVE-2026-10175; no patched stable version is listed."
     },
     {
       "id": "augment",
@@ -661,16 +692,20 @@
         "SessionEnd",
         "Stop",
         "Notification",
-        "ACP Mode"
+        "ACP Mode",
+        "PromptSubmit",
+        "project mcpServers",
+        "JSONC settings"
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
           "B",
-          "E"
+          "D",
+          "F"
         ],
-        "note": "Auggie 1.x uses native read, grep, find, edit, write and bash with extensions: false. Version 0.x retains its separate tool vocabulary. Hooks recognize both families. Agent output omits model: 1.x uses the current model and 0.x uses the CLI default.",
+        "note": "Auggie 1.x no longer documents extensions in subagent frontmatter; tools remains a strict allowlist and model stays inherited. Toolkit adds PromptSubmit usage tracking, project MCP settings and lossless JSONC updates while retaining the separate 0.x vocabulary.",
         "sources": [
           "https://registry.npmjs.org/-/package/@augmentcode/auggie/dist-tags",
           "https://docs.augmentcode.com/cli/subagents.md",
@@ -680,19 +715,19 @@
           "https://docs.augmentcode.com/cli/whats-new.md"
         ],
         "access_notes": [
-          "The 1.x overview still describes an earlier release channel. npm latest and v0-release identify the packages available on the review date."
+          "The 1.x documentation labels the line prerelease while npm latest selects 1.2.3. npm dist-tags remain the distribution authority and this disagreement is recorded."
         ]
       },
-      "reviewed_version": "1.2.2",
-      "release_review_note": "2026-11-18: npm latest selects Auggie 1.2.2 and v0-release selects 0.37.1. npm tags identify the current distribution channels.",
+      "reviewed_version": "1.2.3",
+      "release_review_note": "2026-12-02: npm latest selects Auggie 1.2.3 and v0-release selects 0.37.1; 1.3.0 remains prerelease.",
       "status_note": "Auggie 1.x and 0.x share file locations but use different tool names. Use the installed major version. With no local CLI, retain the owned agent files' family or default to 1.x for a new installation. Both omit model overrides. Unknown installed majors are reported before agent writes."
     },
     {
       "id": "google-antigravity",
       "display_name": "Google Antigravity",
       "kind": "editor",
-      "reviewed_version": "2.33.0",
-      "release_review_note": "2026-11-18: Google lists Antigravity App 2.33.0 and CLI 1.5.9 in separate release channels with gradual rollout.",
+      "reviewed_version": "2.37.0",
+      "release_review_note": "2026-12-02: Google lists Antigravity App 2.37.0; local CLI inventory updated to 1.5.22 and exposes headless stream-json, exact model and agent selection, including Gemini 4 Neon.",
       "urls": {
         "docs": "https://antigravity.google/docs",
         "release_notes": "https://antigravity.google/docs/changelog",
@@ -718,6 +753,7 @@
         ".agent/skills/*/SKILL.md",
         "~/.gemini/antigravity-cli/skills/*/SKILL.md",
         "~/.gemini/antigravity-cli/plugins/*/plugin.json",
+        "~/.agents/skills/*/SKILL.md",
         "AGENTS.md",
         "GEMINI.md"
       ],
@@ -726,9 +762,11 @@
         "scripts/generate_antigravity_hooks.py",
         "scripts/generate_antigravity_agents.py",
         "scripts/antigravity_plugin.py",
-        "scripts/mcp_editors.py"
+        "scripts/mcp_editors.py",
+        "scripts/antigravity_harness.py",
+        "scripts/claude_antigravity_capability.py"
       ],
-      "status_note": "Reviewed App 2.33.0 and CLI 1.5.9. The shared ~/.gemini/config/skills surface is now canonical for App and CLI; legacy CLI skill locations remain supported. Optional PreInvocation terminationBehavior/errorMessage and remote-agent/ACP features are not enabled by toolkit defaults.",
+      "status_note": "Reviewed App 2.37.0 and CLI 1.5.22. The unmodified CLI may be called as a bounded tool or subagent from another harness through supported headless interfaces; credentials stay inside Antigravity and the harness must not become a raw model proxy. The shared ~/.gemini/config/skills surface remains canonical. Host model, agent, permission and effort selections remain independent runtime choices.",
       "capability_markers": [
         "agent manager",
         "artifacts",
@@ -751,21 +789,28 @@
         "global skills",
         "global hooks",
         "global agents",
-        "serverUrl"
+        "serverUrl",
+        "headless mode",
+        "stream-json",
+        "--model",
+        "--agent",
+        "Gemini 4 Neon",
+        "third-party harness"
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
-          "A",
+          "B",
           "C"
         ],
-        "note": "The App adds SSH project connections and GitHub status. The CLI adds run_workflow and administrator plugin controls. Keep workspace workflows and same-named native skills per decision #34.",
+        "note": "CLI 1.5.22 documents one-turn and streaming headless execution with exact model and agent selection. Current Terms permit the unmodified harness as a tool/subagent from Claude while prohibiting credential export and raw-proxy use. Toolkit adds an audited task-level bridge; model and agent remain separate exact runtime fields.",
         "sources": [
-          "https://antigravity.google/docs/changelog.md",
-          "https://antigravity.google/docs/migration/workflows-to-skills/",
-          "https://antigravity.google/docs/hooks",
-          "https://antigravity.google/docs/skills/"
+          "https://antigravity.google/terms",
+          "https://antigravity.google/docs/faq",
+          "https://antigravity.google/docs/cli/headless/",
+          "https://antigravity.google/docs/models",
+          "https://antigravity.google/docs/subagents/"
         ]
       }
     },
@@ -773,8 +818,8 @@
       "id": "codex-cli",
       "display_name": "Codex CLI",
       "kind": "editor",
-      "reviewed_version": "0.169.1",
-      "release_review_note": "2026-11-18: GitHub lists 0.169.1. The earlier local 0.169.0 probe describes the workstation only.",
+      "reviewed_version": "0.172.0",
+      "release_review_note": "2026-12-02: GitHub lists 0.172.0 as stable; 0.174.0-alpha is prerelease. The local 0.172.0 probe describes only this workstation.",
       "urls": {
         "docs": "https://learn.chatgpt.com/docs/codex/cli",
         "release_notes": "https://github.com/openai/codex/releases",
@@ -840,14 +885,15 @@
         "command": "codex --version"
       },
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
           "A",
-          "C"
+          "C",
+          "D"
         ],
-        "note": "The current Codex model catalog lists GPT-6.2 Astra and Sol. Native agent TOML leaves model and reasoning effort to the session. Project trust and account entitlements remain host settings.",
+        "note": "Codex 0.172.0 adds connected-app approval review, lazy optional MCP startup and Bedrock app-server selection. The deprecated code_mode_host_grpc setting is absent from toolkit output. Native agent TOML continues to inherit model and reasoning effort.",
         "sources": [
-          "https://github.com/openai/codex/releases/tag/rust-v0.169.1",
+          "https://github.com/openai/codex/releases/tag/rust-v0.172.0",
           "https://learn.chatgpt.com/docs/models",
           "https://learn.chatgpt.com/docs/hooks",
           "https://learn.chatgpt.com/docs/config-file/config-reference"
@@ -858,8 +904,8 @@
       "id": "opencode",
       "display_name": "opencode",
       "kind": "editor",
-      "reviewed_version": "2.3.1",
-      "release_review_note": "2026-11-18: npm latest reports @opencode/cli 2.3.1 and opencode-ai 1.19.6. The V1 package and V2 package have independent release tags.",
+      "reviewed_version": "2.4.3",
+      "release_review_note": "2026-12-02: npm latest reports @opencode/cli 2.4.3 while opencode-ai V1 remains 1.19.6. The two packages have independent release tags.",
       "urls": {
         "docs": "https://opencode.ai/docs/",
         "release_notes": "https://github.com/anomalyco/opencode/releases",
@@ -876,12 +922,13 @@
         ".claude/skills/*/SKILL.md",
         ".agents/skills/*/SKILL.md",
         "~/.config/opencode/skills/*/SKILL.md",
+        "~/.config/opencode/agents/**/*.md",
         "~/.claude/skills/*/SKILL.md",
         "~/.agents/skills/*/SKILL.md",
         "skills/*.md",
         "skills/**/SKILL.md"
       ],
-      "status_note": "OpenCode V2 2.3.1 is the current @opencode/cli release; the separately maintained opencode-ai V1 package remains at 1.19.6. V2 uses the opencode binary and introduces a new plugin/server API. The toolkit emits a documented dual-version plugin object (id/setup/server), supporting V2 and V1 >=1.18.29 without changing the auto-discovered .opencode/plugins/ai-toolkit-hooks.js path. Older V1 clients must upgrade before using this plugin. User plugin declarations, agents, commands, skills, models and permissions are preserved. Optional GUI plugin and model-generation features remain unconfigured. Global/project plugin IDs are scoped; one runtime executor per location avoids duplicate hooks.",
+      "status_note": "OpenCode V2 2.4.3 is the current @opencode/cli release; the separately maintained opencode-ai V1 package remains at 1.19.6. The toolkit dual id/setup/server plugin remains compatible with V2 and V1 >=1.18.29. V2 now documents nested global agents and automatic MCP protocol negotiation. User plugin declarations, agents, commands, skills, models and permissions remain preserved.",
       "our_generators": [
         "scripts/generate_opencode.py",
         "scripts/generate_opencode_agents.py",
@@ -923,16 +970,19 @@
         "command": "opencode --version"
       },
       "documentation_review": {
-        "date": "2026-11-18",
+        "date": "2026-12-02",
         "classes": [
-          "A",
-          "B"
+          "B",
+          "C",
+          "D"
         ],
-        "note": "V2 accepts a six-digit hex agent color and drops unsupported names. Generated subagents use hex colors, omit model overrides and retain the native tool policy. The dual id/setup/server plugin supports V2 and V1 from 1.18.29.",
+        "note": "V2 documents nested ~/.config/opencode/agents/**/*.md, optional agent names, automations and MCP protocol auto-negotiation. Generated flat agents and the dual id/setup/server plugin remain compatible. Deprecated ctx.generate.text is not used.",
         "sources": [
           "https://registry.npmjs.org/-/package/@opencode/cli/dist-tags",
           "https://registry.npmjs.org/-/package/opencode-ai/dist-tags",
-          "https://github.com/anomalyco/opencode/blob/v2.3.1/packages/schema/src/config/agent.ts",
+          "https://github.com/anomalyco/opencode/releases/tag/v2.4.3",
+          "https://opencode.ai/docs/agents/",
+          "https://opencode.ai/docs/mcp-servers/",
           "https://opencode.ai/docs/build/plugins/server/"
         ]
       }

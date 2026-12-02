@@ -37,12 +37,14 @@
 - [Autonomous software development](kb/howto/autonomous-development.md)
 - [Claude Code Account Profiles by Project](kb/howto/claude-account-profiles.md)
 - [Codex account profiles](kb/howto/codex-account-profiles.md)
+- [Claude to Antigravity harness routing](kb/planning/antigravity-harness-routing-20261202.md)
 - [Plan: Cloud Security Pack — Multi-Cloud Audit](kb/planning/cloud-security-pack-plan.md)
 - [Ecosystem sync, 2026-09-23](kb/planning/ecosystem-sync-20260923.md)
 - [Ecosystem review for 5.1.0](kb/planning/ecosystem-sync-20261002.md)
 - [Ecosystem review for 5.2.0](kb/planning/ecosystem-sync-20261005.md)
 - [Ecosystem sync and Claude teammate diagnostics](kb/planning/ecosystem-sync-20261027.md)
 - [Ecosystem sync: 2026-11-06](kb/planning/ecosystem-sync-20261106.md)
+- [Ecosystem sync: 2026-12-02](kb/planning/ecosystem-sync-20261202.md)
 - [Editor support and delegation refresh](kb/planning/editor-and-delegation-refresh-20261001.md)
 - [Model compatibility refresh](kb/planning/model-compatibility-refresh-20260923.md)
 - [SOP: Ecosystem Sync](kb/procedures/sop-ecosystem-sync.md)
@@ -6845,6 +6847,126 @@ and [official app-server rate limits](https://learn.chatgpt.com/docs/app-server#
 
 ---
 
+## kb/planning/antigravity-harness-routing-20261202.md
+
+---
+title: "Claude to Antigravity harness routing"
+category: planning
+service: ai-toolkit
+tags: [antigravity, claude, delegation, routing, neon, security]
+version: "1.0.0"
+created: "2026-12-02"
+last_updated: "2026-12-02"
+description: "Approved plan for bounded task delegation from Claude Code to the unmodified Antigravity CLI alongside Codex."
+---
+
+# Claude to Antigravity harness routing
+
+## Context
+
+Google's current Antigravity terms permit running the unmodified harness through
+supported interfaces, including calling it as a tool or subagent from another
+harness. They still prohibit exporting Antigravity credentials, modifying or
+bypassing the runtime, sharing entitlements, or repurposing the harness as a raw
+model proxy.
+
+The user approved an audited task-level bridge before the pending 6.3.0 release.
+The existing Claude-to-Codex route remains available and independent.
+
+## Success criteria
+
+- Claude can delegate one bounded task to unmodified `agy` through a stdlib-only
+  wrapper without a shell or prompt text in the `agy` argument vector.
+- Requests separate `runtime`, `model`, `agent`, access mode, owned paths,
+  acceptance criteria and timeout. Provider aliases are never translated.
+- Only supported Neon or Orchestrator-Neon slugs are accepted and must appear in
+  the current account's `agy models` inventory.
+- A requested agent must be a canonical toolkit role and either appear in the
+  runtime inventory or have a trusted, toolkit-managed user-level Antigravity
+  definition. Unknown agents fail closed.
+- `agy` runs with streaming JSON input/output, sandbox enabled, bounded output,
+  no dangerous permission bypass and a fixed structured-result schema.
+- The wrapper rejects dirty worktrees, malformed output, non-success status,
+  soft permission denial, timeout, changes outside owned paths, and read-only
+  changes. Result text and stderr remain untrusted data and are redacted/bounded.
+- The bridge runs only on POSIX or WSL process isolation, rejects hidden Git
+  index flags and ignored content, fingerprints the runtime by content, and
+  enforces one ordered init-to-result event stream.
+- Orchestration skills can split independent tasks between native agents, Codex
+  and Antigravity, while identifying Antigravity as an external harness executor.
+- Current Antigravity terms, CLI version, models and limitations are documented;
+  all generated surfaces, counts and release artifacts remain synchronized.
+
+## Pre-mortem
+
+| Risk | Probability | Impact | Mitigation |
+|------|-------------|--------|------------|
+| Harness is accidentally used as a raw inference proxy | Medium | High | Accept complete bounded tasks only; document the Terms boundary in code and skills. |
+| Project plants a fake `agy` executable | Medium | High | Resolve an absolute executable, reject project-contained and writable binaries, execute without a shell. |
+| Model output injects supervisor instructions | High | High | Closed JSON result, output treated as data, independent diff/test verification. |
+| Headless soft-denies a tool but exits zero | Medium | High | Require terminal `SUCCESS`, structured completion, no denial diagnostics, and acceptance evidence. |
+| Agent/model availability changes by account | High | Medium | Live inventory, exact slugs, no silent fallback. |
+| Parallel workers overwrite each other | Medium | High | Isolated clean worktrees and disjoint owned paths. |
+| Credentials or PII leak through stderr | Medium | High | Bounded redaction and no raw diagnostic forwarding. |
+| Retry loops spend quota | Medium | Medium | One attempt by default, hard timeout, no automatic model substitution. |
+
+## Phases
+
+### Phase 1: Harness boundary
+
+- Add failing public-contract tests for validation, exact argv, inventory,
+  timeout, bounded output, redaction, status parsing and path ownership.
+- Implement the stdlib-only `antigravity_harness.py` wrapper and install it with
+  the existing hook runtime assets.
+- Scope cut: ship inventory-only diagnostics if the run contract cannot remain
+  fail-closed.
+
+### Phase 2: Claude routing policy
+
+- Extend model routing and orchestration Claude-only blocks with the external
+  Antigravity executor contract and role/model separation.
+- Add a read-only SessionStart capability hint without launching Antigravity or
+  reading credentials.
+- Scope cut: keep explicit manual dispatch only; do not auto-route by heuristics.
+
+### Phase 3: Documentation and release integration
+
+- Refresh Antigravity 1.5.22, Terms, headless, Neon and agent-selection records.
+- Synchronize README, AGENTS, architecture, package/plugin metadata, skill
+  catalog, generated llms files and the ecosystem snapshot.
+- Resume the 6.3.0 release only after full gates and packed install smoke pass.
+
+## Dependencies
+
+```text
+Phase 1 -> Phase 2 -> Phase 3 -> release 6.3.0
+```
+
+## Verification
+
+```bash
+python3 scripts/validate.py --strict
+python3 scripts/audit_skills.py --ci
+npm run lint:py
+.venv/bin/python -m mypy
+shellcheck --severity=warning app/hooks/*.sh
+npm run test:py
+npm test
+python3 scripts/ecosystem_doctor.py --check
+npm pack --dry-run
+git diff --check
+```
+
+## Primary sources
+
+- [Antigravity Terms](https://antigravity.google/terms)
+- [Antigravity FAQ](https://antigravity.google/docs/faq)
+- [Headless CLI](https://antigravity.google/docs/cli/headless/)
+- [Models and Neon](https://antigravity.google/docs/models)
+- [Custom subagents](https://antigravity.google/docs/subagents/)
+
+---
+
 ## kb/planning/cloud-security-pack-plan.md
 
 ---
@@ -8606,6 +8728,202 @@ Local evidence uses the `/private/tmp/eco-20261106-` prefix: `bats-verified.log`
 `pytest-final-source.log`, `validate-final.log`, `audit.log`, `check.json`,
 `smoke-final.log`, `native-final.log`, and the copied smoke evidence directory.
 The operator's live editor installation and account settings were not modified.
+
+---
+
+## kb/planning/ecosystem-sync-20261202.md
+
+---
+title: "Ecosystem sync: 2026-12-02"
+category: planning
+service: ai-toolkit
+tags: [ecosystem, editors, compatibility, hooks, models, security]
+version: "1.0.0"
+created: "2026-12-02"
+last_updated: "2026-12-02"
+description: "Approved full compatibility refresh for all 13 registry tools, Grok Build Terminal UI, current model contracts, and the aider Architect Mode advisory."
+---
+
+# Ecosystem sync: 2026-12-02
+
+Executed under [SOP: Ecosystem Sync](../procedures/sop-ecosystem-sync.md).
+The user approved the full sync, including the Grok Build Terminal UI under the
+existing `cursor` integration. This work does not publish a release, commit, push,
+or change the operator's active editor configuration.
+
+## Baseline
+
+The initial online doctor checked 13 tools: 10 reported drift, 3 were clean, and
+none failed to fetch. The repository worktree was clean. The last registry review
+was dated 2026-11-18.
+
+The review separates latest vendor releases from local version probes. Hosted
+products without a public runtime version retain a dated documentation review.
+
+## Success criteria
+
+- All 13 registry entries have a 2026-12-02 disposition with official sources,
+  reviewed versions where the vendor publishes them, and explicit source gaps.
+- Claude Code 2.1.332+ runs the destructive-command guard for injected skill shell
+  commands with fail-closed handling, while the minimum-version contract prevents
+  an invalid event on older clients.
+- The existing `cursor` editor selection supports both Grok Build Agents Window
+  `.cursor/*` files and the distinct Terminal UI `.grok/*` contracts without
+  overwriting user-owned files.
+- Fresh aider configuration disables Architect Mode while CVE-2026-10175 has no
+  patched stable release. Existing user configuration remains untouched.
+- Augment project settings support JSONC without removing comments or trailing
+  commas, project MCP configuration, the current 1.x agent schema, and
+  `PromptSubmit` usage tracking.
+- Generated clients inherit the host model unless an existing product-specific
+  contract explicitly requires a model. No user model, tier, permission, or
+  budget is changed.
+- Generated artifacts, all affected documentation, strict validation, security
+  audit, ShellCheck, Python gates, the full Bats suite, build, ecosystem doctor,
+  and isolated package smoke tests pass.
+
+## Pre-mortem
+
+| Risk | Probability | Impact | Mitigation |
+|------|-------------|--------|------------|
+| Grok Build rollout changes names while `.cursor` remains active | High | High | Treat `.cursor` and `.grok` as separate adapters under one editor selection; remove neither surface. |
+| A JSONC merge destroys comments or user formatting | Medium | High | Use span-based managed edits, golden byte-preservation tests, symlink checks, and compare-before-replace. |
+| `PreSkillShellCommand` breaks Claude Code older than 2.1.332 | Medium | High | Set and test the required minimum version before emitting the hook. |
+| Fail-closed hooks block safe commands after a parser error | Medium | High | Reuse the reviewed `tool_input.command` contract, add benign and destructive integration fixtures, and keep bounded timeouts. |
+| Disabling aider Architect Mode surprises fresh-install users | Medium | Medium | Document the advisory and scope the mitigation to newly generated files; preserve existing YAML. |
+| Provider labels are copied into another client's model namespace | Medium | High | Preserve host inheritance and keep API IDs, picker labels, and aliases in separate dated tables. |
+| Regenerated documentation counts drift | Medium | High | Run the standard generators and strict count validation after every agent, skill, hook, or editor change. |
+
+## Tasks
+
+### Phase 1: Safety and current hook contracts
+
+- Add and test Claude Code `PreSkillShellCommand` validation, documentation,
+  minimum version, and fail-closed destructive-command wiring.
+- Change only newly generated aider defaults to disable Architect Mode and record
+  the two independent advisory sources.
+- Rollback or scope cut: revert this isolated slice without changing editor
+  metadata; existing user configuration remains preserved either way.
+
+### Phase 2: Editor adapters
+
+- Extend the existing cursor integration with distinct `.grok/hooks/*.json`,
+  `.grok/agents/`, and `.grok/skills/` outputs, ownership-safe install/update,
+  cleanup, MCP handling, and tests.
+- Update Devin hooks and documented system paths for the current stable contract.
+- Update Augment agent schema, `PromptSubmit`, project MCP, and lossless JSONC
+  handling with unit and integration coverage.
+- Rollback or scope cut: each editor adapter is an independent patch; `.cursor`
+  remains supported even if the Terminal UI adapter is reverted.
+
+### Phase 3: Registry, models, and documentation
+
+- Refresh versions, source notes, classifications, paths, and capability markers
+  for all 13 tools and update the human-readable registry.
+- Refresh model compatibility sources without changing active model choices.
+- Synchronize README, AGENTS, `app/ARCHITECTURE.md`, package metadata, plugin
+  metadata, skill catalog, architecture overview, compatibility references, and
+  generated `llms.txt` files.
+- Rollback or scope cut: retain dated findings in this plan even if a class C
+  surface is not generated; never claim an unverified feature as supported.
+
+### Phase 4: Verification and evidence
+
+- Regenerate artifacts and the ecosystem snapshot.
+- Run all repository gates and re-read the complete diff for orphaned references,
+  missing behavior coverage, stale docs, and dead code.
+- Pack and install the candidate with all editors in an isolated home, reinstall,
+  and prove user-owned configuration remains unchanged.
+- Rollback or scope cut: stop before publication on any red gate. No release action
+  is part of this task.
+
+## Dependencies
+
+```text
+Phase 1 -> Phase 2 -> Phase 3 -> Phase 4
+```
+
+Claude/aider, Augment, and Grok/Devin implementation slices may run in parallel
+inside Phases 1 and 2. Registry and generated documentation wait for their merged
+results.
+
+## Verification
+
+```bash
+npm run generate:all
+python3 scripts/validate.py --strict
+python3 scripts/audit_skills.py --ci
+shellcheck --severity=warning app/hooks/*.sh
+npm run lint:py
+.venv/bin/python -m mypy
+npm run test:py
+npm test
+python3 scripts/ecosystem_doctor.py --update
+python3 scripts/ecosystem_doctor.py --check
+npm pack --dry-run
+```
+
+The final smoke test uses a disposable home and the packed npm artifact. It must
+install all editors, pass `doctor`, preserve selected user files across reinstall,
+and leave the operator's live editor installations untouched.
+
+## Agent assignments
+
+| Slice | Owner | Role | Owned paths |
+|-------|-------|------|-------------|
+| Claude Code and aider safety | worker | security-auditor | Claude hook validation/tests, aider generator/tests, directly affected references |
+| Augment current contract | worker | backend-specialist | Augment generators, JSONC support, MCP editor integration, Augment tests |
+| Grok Build and Devin | worker | backend-specialist | Cursor/Grok and Devin generators, installer integration, cleanup and tests |
+| Registry, models, synthesis, gates | root | tech-lead | ecosystem registry/snapshot, cross-cutting docs, generated artifacts, final verification |
+
+## Primary sources
+
+- [Claude Code hooks](https://code.claude.com/docs/en/hooks)
+- [Grok Build Agents Window hooks](https://docs.grok.com/build/agents-window/hooks.md)
+- [Grok Build Terminal UI hooks](https://docs.grok.com/build/features/hooks)
+- [Augment subagents](https://docs.augmentcode.com/cli/subagents.md)
+- [Augment hooks](https://docs.augmentcode.com/cli/hooks.md)
+- [Augment settings](https://docs.augmentcode.com/cli/settings.md)
+- [GitHub advisory GHSA-7w7m-v5vp-w699](https://github.com/advisories/GHSA-7w7m-v5vp-w699)
+- [PyPA advisory PYSEC-2026-2335](https://github.com/pypa/advisory-database/blob/main/vulns/aider-chat/PYSEC-2026-2335.yaml)
+- [OpenAI model catalog](https://learn.chatgpt.com/docs/models)
+- [Anthropic model overview](https://platform.claude.com/docs/en/models/overview)
+
+## Execution result
+
+The approved full sync was implemented without a commit, push, tag or release.
+
+Adopted behavior:
+
+- Claude Code uses the fail-closed destructive-command guard for
+  `PreSkillShellCommand`, with `requiredMinimumVersion: "2.1.332"` preserved in
+  merged settings and the Claude app export.
+- The `cursor` selection keeps Agents Window output and adds separate Grok Build
+  Terminal UI hooks, agents and skills. Global hooks execute only HOME-owned
+  runtimes; project hooks use repository-owned runtimes. Read-only source agents
+  remain read-only and model selection stays inherited.
+- Fresh aider configurations disable Architect Mode while existing YAML remains
+  untouched.
+- Augment updates JSONC losslessly, supports project MCP settings, tracks
+  `PromptSubmit`, and emits the current 1.x agent schema without `extensions`.
+- Devin adds `SessionStart` and `SessionEnd`; unsupported lifecycle events remain
+  documented class C surfaces rather than receiving invented handlers.
+
+Verification evidence:
+
+- 1173 Python tests passed.
+- 2047 Bats tests passed.
+- Strict validation passed with 44 agents, 116 skills, zero errors and zero
+  warnings. Security audit reported zero HIGH and zero WARN findings.
+- Ruff, mypy strict over 26 files, ShellCheck and `git diff --check` passed.
+- Online ecosystem doctor refreshed all 13 baselines; `--check` passed with no
+  structural drift or fetch errors.
+- The packed 6.2.0 candidate installed globally and locally with profile `full`
+  and every editor in `/private/tmp/ai-toolkit-ecosync-smoke-final-20261202/`.
+  Reinstall preserved the SHA-1 hashes of a user Augment JSONC file, Grok agent
+  and Grok hook file. Installed `doctor` reported zero errors and warnings.
+  Packaged uninstall restored a preexisting lower Claude minimum version and
+  preserved those user files.
 
 ---
 
@@ -10540,7 +10858,7 @@ ai-toolkit status
       output and README badges, not a number copied from an older release
 - [ ] Dry-run describes the planned hook merge; the isolated installed copy
       contains the expected hooks in settings.json
-- [ ] "Other AI Tools" lists documented global targets (with `--editors`): aider, antigravity, augment, cline, codex, copilot, cursor, gemini, opencode, roo, windsurf. Scope varies: Codex uses `$CODEX_HOME` (default `~/.codex`) plus `$HOME/.agents/skills`; Copilot uses `$COPILOT_HOME` (default `~/.copilot`); cursor has only `~/.cursor/hooks.json`; antigravity has the `~/.gemini/*/skills` pointer. Cursor and Antigravity rules remain project-only.
+- [ ] "Other AI Tools" lists documented global targets (with `--editors`): aider, antigravity, augment, cline, codex, copilot, cursor, gemini, opencode, roo, windsurf. Scope varies: Codex uses `$CODEX_HOME` (default `~/.codex`) plus `$HOME/.agents/skills`; Copilot uses `$COPILOT_HOME` (default `~/.copilot`); cursor writes Agents Window `~/.cursor/hooks.json` plus Terminal UI `~/.grok/{hooks,agents,skills}` according to profile; Antigravity uses the `~/.gemini/*/skills` pointer. Cursor and Antigravity rules remain project-only.
 
 **Verify `status`:**
 - [ ] Version matches expected
@@ -10764,7 +11082,7 @@ ai-toolkit install --local --editors cursor,windsurf,gemini,augment,codex,copilo
 ```
 
 **Verify** — at least the following lines appear:
-- [ ] `.cursor/hooks.json` and `.cursor/agents/`
+- [ ] `.cursor/hooks.json`, `.cursor/agents/`, `.grok/hooks/`, `.grok/agents/`, and `.grok/skills/`
 - [ ] `.devin/hooks.v1.json`
 - [ ] `.gemini/settings.json` hooks AND `.gemini/commands/`
 - [ ] `.augment/agents/` + `.augment/commands/` + `$HOME/.augment/settings.json`
@@ -10828,7 +11146,7 @@ The bats suite validates JSON shape at generation time. This re-checks that what
 ```bash
 D=/tmp/aitk-json-${RANDOM} && mkdir -p "$D" && cd "$D" && git init -q
 ai-toolkit install --local --editors cursor,windsurf,gemini,augment,codex,copilot --profile full >/dev/null 2>&1
-for f in .cursor/hooks.json .devin/hooks.v1.json .gemini/settings.json .codex/hooks.json .github/hooks/ai-toolkit.json "$HOME/.augment/settings.json"; do
+for f in .cursor/hooks.json .grok/hooks/ai-toolkit.json .devin/hooks.v1.json .gemini/settings.json .codex/hooks.json .github/hooks/ai-toolkit.json "$HOME/.augment/settings.json"; do
   [ -f "$f" ] || { echo "MISSING: $f"; exit 1; }
   python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$f" || exit 1
   echo "OK: $f"
@@ -11791,9 +12109,9 @@ title: "AI Toolkit - Architecture Overview"
 category: reference
 service: ai-toolkit
 tags: [architecture, overview, design, structure]
-version: "1.15.2"
+version: "1.16.0"
 created: "2026-03-23"
-last_updated: "2026-11-18"
+last_updated: "2026-12-02"
 description: "Architecture of ai-toolkit: install ownership, runtime adapters, skill tiers, and project integration."
 ---
 
@@ -11817,6 +12135,10 @@ panel/pane, and use native shutdown after reporting. The diagnostic procedure
 is [Claude teammate startup](../troubleshooting/claude-teammate-startup.md).
 MCP refresh preserves omitted local Codex tool policies only for an unchanged
 connection; a different transport or authentication context does not inherit trust.
+Claude can also supervise bounded external executors. Codex remains an Agent
+plugin route; Antigravity runs through the installed stdlib bridge and the
+unmodified headless CLI. External results are untrusted data and never count as
+completion until the supervisor checks their status, diff and verification.
 
 ## Directory Structure
 
@@ -11845,6 +12167,8 @@ ai-toolkit/
     inject_section_cli.py    # Marker-based content injection (canonical implementation)
     _common.py               # Shared helper for generators (frontmatter, agents/skills emission)
     merge-hooks.py           # JSON merge for hooks into settings.json (inject/strip modes)
+    antigravity_harness.py   # Audited Claude task bridge to unmodified agy headless runtime
+    claude_antigravity_capability.py # Read-only SessionStart bridge candidate hint
     validate.py              # Toolkit integrity check (+ skill body budget, script-invocation gate)
     surface_manifest.py      # Public-surface snapshot vs app/surface.json; removals fail the build
     check_split.py           # Split gate: proves a SKILL.md -> reference/ refactor lost nothing
@@ -11852,6 +12176,9 @@ ai-toolkit/
     evaluate_skills.py       # Skill quality report
     generate_agents_md.py    # Prints the shared instruction core (ai-toolkit agents-md, global Codex/OpenCode files)
     generate_cursor_rules.py # Generates .cursorrules (sources _common.py)
+    generate_grok_hooks.py # Generates fail-closed Grok Build Terminal UI hooks
+    generate_grok_agents.py # Generates native .grok/agents without model overrides
+    generate_grok_skills.py # Generates the .grok skill catalogue pointer
     generate_windsurf.py     # Generates .windsurfrules (sources _common.py)
     generate_copilot.py      # Generates Copilot instructions, agents, and portable skills
     generate_copilot_hooks.py # Generates native Copilot hooks + self-contained runtime
@@ -11912,7 +12239,7 @@ Claude Code loads `~/.claude/rules/` in every project and `.claude/rules/` from 
 **`ai-toolkit update`** — re-apply after `npm install -g @softspark/ai-toolkit@latest` or after `add-rule` / `remove-rule`. Same as `install` but semantically correct for update flows.
 
 **`ai-toolkit install --local`** — run per project. Always installs Claude Code configs (CLAUDE.md, settings.local.json, the language rules index); common rules and the constitution only when the global install does not provide them. Editor configs are opt-in via `--editors`:
-- `--editors all` — install all 11 editors (Cursor, Windsurf, Cline, Roo, Aider, Augment, Copilot, Antigravity, Codex, Gemini, opencode)
+- `--editors all` — install all 11 editors (Cursor/Grok Build, Windsurf, Cline, Roo, Aider, Augment, Copilot, Antigravity, Codex, Gemini, opencode)
 - `--editors cursor,aider` — install only selected editors
 - (no flag) — auto-detect from existing project files; `update --local` picks up whatever editors already have configs
 
@@ -11924,8 +12251,10 @@ self-contained `.github/skills` in every profile. Profile `standard` and above
 also emits `.github/instructions`, `.github/prompts`, and native
 `.github/hooks`. The user target writes the supported personal surfaces below
 `$COPILOT_HOME` (default `~/.copilot`) and does not generate prompt files there.
-Full-profile installs also emit native skill pointer catalogues for Cursor,
-Windsurf, and Cline. Cline rules dual-emit to `.cline/rules/` and `.clinerules/`;
+Full-profile installs also emit native skill pointer catalogues for Cursor's
+Agents Window, Grok Build Terminal UI, Windsurf, and Cline. The `cursor`
+selection keeps `.cursor/*` and `.grok/*` adapters separate. Cline rules
+dual-emit to `.cline/rules/` and `.clinerules/`;
 profiles `standard`, `strict`, and `full` add executable hooks under both
 `.cline/hooks/<Event>` and `.clinerules/hooks/<Event>`. Gemini receives
 commands, a skill pointer, and native
@@ -12110,13 +12439,14 @@ Agents (code-reviewer, debugger, devops-implementer, ...)
 
 ## Quality Hooks
 
-28 entries across 14 lifecycle events. See [hooks-catalog.md](hooks-catalog.md) for full details.
+29 entries across 15 lifecycle events. See [hooks-catalog.md](hooks-catalog.md) for full details.
 
 | Hook | Trigger | Script | Action |
 |------|---------|--------|--------|
 | SessionStart | Session start + compact | `session-start.sh` | MANDATORY rules reminder + session context + instincts |
 | SessionStart | Session start | `mcp-health.sh` | Check MCP runtime availability |
 | Notification | Claude waiting for input | *(inline)* | macOS desktop notification |
+| PreSkillShellCommand | Before an injected skill command | `guard-destructive.sh` | Block destructive inline shell with fail-closed handling |
 | PreToolUse | Before Bash | `guard-destructive.sh` | Block destructive commands |
 | PreToolUse | Before file ops (Bash, Read, Edit, Write, MultiEdit, Glob, Grep, NotebookEdit, mcp\_filesystem) | `guard-path.sh` | Block wrong-user path hallucination |
 | PreToolUse | Before Edit/Write/MultiEdit | `guard-config.sh` | Always block protected config edits; remove the hook deliberately when a change is authorized |
@@ -12593,7 +12923,7 @@ category: reference
 service: ai-toolkit
 tags: [cli, commands, reference, install, update, plugin, mcp, telemetry]
 created: "2026-04-13"
-last_updated: "2026-10-08"
+last_updated: "2026-12-02"
 description: "Complete CLI reference for all ai-toolkit commands, options, and flags."
 ---
 
@@ -12607,7 +12937,7 @@ Usage: ai-toolkit <command> [options]
 
 | Command | Description |
 |---------|-------------|
-| `install` | First-time global install into `~/.claude/` + Cursor, Windsurf, Gemini |
+| `install` | First-time global install into `~/.claude/` plus selected editor surfaces; `cursor` covers both `.cursor` Agents Window and `.grok` Terminal UI adapters |
 | `install --language-skills detected\|all` | `detected` (default): turn off `<lang>-rules`/`<lang>-patterns` skills for languages no registered project uses, via `skillOverrides` in `~/.claude/settings.json` (entries are tracked in `state.json` and restored when a project brings the language back; a user's own override is never touched); `all`: keep every language skill on. The choice persists across `install`/`update` |
 | `install --opt-in-rules <list>` | Enable opt-in registered rules (`rag-mcp-legal-rules` is opt-in by default; `add-rule --opt-in` marks others). Stored per project with `--local`, otherwise in `state.json`; `none` clears the list. Without the flag the stored list applies |
 | `install --local` | Global layer first (the same pass `update` runs: recorded profile/modules, recorded global editors plus every selected editor with a global surface), then project-local configs: Claude Code project files, and with `--editors all` or `--editors cursor,aider` the per-project editor configs. `--no-global` skips the global layer (`update` passes it to every registered project after its own global pass). Keeps an `@AGENTS.md` import in `CLAUDE.md`, creates `AGENTS.md` from the template only in a project without instructions, and removes toolkit sections an older release put in `AGENTS.md` |
@@ -15004,9 +15334,11 @@ left alone. With no registered project on disk nothing is disabled.
 (`language_skill_scope` in `state.json`); `ai-toolkit doctor` reports the
 resulting listing size and zero-use skills.
 
-Other editor targets are opt-in and only use documented file surfaces. Cursor
-rules stay project-local because Cursor's global user rules are managed through
-the settings UI, not a stable merge-safe file. Codex supports both project and
+Other editor targets are opt-in and only use documented file surfaces. Grok
+Build keeps Agents Window files under `.cursor` and Terminal UI files under
+`.grok`; the existing `cursor` selection installs both adapters. Cursor rules
+stay project-local because the global user rules are managed through the
+settings UI, not a stable merge-safe file. Codex supports both project and
 user installs: project files stay in the repository, while user files use the
 active `CODEX_HOME` (default `~/.codex`) and shared user skills use
 `$HOME/.agents/skills/`. Experimental plugin packs can add a layer to the same
@@ -15051,7 +15383,7 @@ The `--profile` flag controls how much of each editor's native surface is activa
 | `minimal` | Smallest editor surface. Copilot still receives its root instructions, native agents, and self-contained skills; Codex still receives instructions, agents, skills, and native safety hooks. | You want the smallest supported footprint. |
 | `standard` (default) | Claude Code + editor rule files. Includes Gemini and Antigravity hooks plus native Copilot instructions, agents, portable skills, and hooks. | Day-to-day installs. Most users. |
 | `strict` | Everything in `standard` plus git-hook wiring for commit-time safety checks and the `git-team` common rule (feature branches, PR size, required approval, review SLA). | Tight team with zero tolerance for drift. A solo maintainer releasing straight to `main` wants `standard`, which keeps the solo-safe `git-workflow` core only. |
-| `full` | Every native surface across every editor: hooks, sub-agents, custom commands, skill pointers for Cursor / Windsurf / Gemini / Augment / Antigravity. | You want maximum coverage and understand that each editor will carry generated files under its own layout. |
+| `full` | Every native surface across every editor: hooks, sub-agents, custom commands, and skill pointers for Cursor/Grok Build, Windsurf, Gemini, Augment and Antigravity. | You want maximum coverage and understand that each editor will carry generated files under its own layout. |
 
 Codex installs materialize the full skill catalog under `.agents/skills/`
 regardless of profile. The legacy `--codex-skills` flag only requests an
@@ -15135,9 +15467,9 @@ with documented, file-based config surfaces:
 Cursor, GitHub Copilot, and Google Antigravity now have partial global support,
 scoped to whatever documented HOME file surface each exposes:
 
-- `cursor`: `~/.cursor/hooks.json` (safety/quality hooks; profile ≥ standard). Cursor RULES stay project-local — their only global surface is the Settings UI.
+- `cursor`: Agents Window `~/.cursor/hooks.json` plus Terminal UI `~/.grok/hooks/ai-toolkit.json`; full profile also writes `~/.grok/agents/` and `~/.grok/skills/`. Cursor rules stay project-local because their only global surface is the Settings UI.
 - `copilot`: instructions, native agents, portable skills, and native hooks under `$COPILOT_HOME` when set or `~/.copilot` otherwise. The hook config is `hooks/ai-toolkit.json`; its self-contained runtime is `hooks/ai-toolkit/copilot_hook.py`. VS Code and GitHub.com still use repo `.github/` files, which local install emits.
-- `antigravity`: current canonical skill pointers at `~/.gemini/antigravity-cli/skills/` for CLI and `~/.gemini/config/skills/` for the IDE/shared product; native hooks at `~/.gemini/config/hooks.json` for standard/strict/full; native agents at `~/.gemini/config/agents/` for full. Only workspace `.agent/skills/` is legacy. Antigravity rules stay project-local; its always-on global rule is the shared `~/.gemini/GEMINI.md`, which therefore carries no inline agent or skill catalogue (Antigravity truncates rule files above 24,000 bytes), and a pre-marker copy of the toolkit section there is removed on reinstall after a backup to `~/.softspark/ai-toolkit/backups/`. Registered MCP rules reach `GEMINI.md` only when Gemini CLI or Antigravity has the server configured. Native plugins are opt-in exports installed manually under `~/.gemini/antigravity-cli/plugins/<name>/` for CLI or `~/.gemini/config/plugins/<name>/` for the IDE/shared product.
+- `antigravity`: current canonical skill pointers at `~/.gemini/antigravity-cli/skills/` for CLI and `~/.gemini/config/skills/` for the IDE/shared product; native hooks at `~/.gemini/config/hooks.json` for standard/strict/full; native agents at `~/.gemini/config/agents/` for full. The global hook-runtime copy also installs the audited Claude bridge and read-only capability detector under `~/.softspark/ai-toolkit/scripts/`. Only workspace `.agent/skills/` is legacy. Antigravity rules stay project-local; its always-on global rule is the shared `~/.gemini/GEMINI.md`. Registered MCP rules reach it only when Gemini CLI or Antigravity has the server configured. Native plugins are opt-in exports installed manually under `~/.gemini/antigravity-cli/plugins/<name>/` for CLI or `~/.gemini/config/plugins/<name>/` for the IDE/shared product.
 
 Their global MCP support, where available, is handled by `ai-toolkit mcp
 install`, not by the rule installer.
@@ -15505,9 +15837,9 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.22.0"
+version: "1.23.0"
 created: "2026-03-27"
-last_updated: "2026-11-18"
+last_updated: "2026-12-02"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
 ---
 
@@ -15515,15 +15847,17 @@ description: "Complete reference of all ai-toolkit hooks: events, scripts, insta
 
 ## Overview
 
-Reviewed 2026-11-06 against the versions recorded in the supported-tools registry.
+Reviewed 2026-12-02 against the versions recorded in the supported-tools registry.
 Claude's destructive-command, home-path and configuration guards now set
 `onFailure: "block"`, so command startup failures, crashes and timeouts block the
-protected action on Claude Code 2.1.295 and later. Older clients do not have this
-guarantee. The exported Claude app manifest carries the same policy; its native
+protected action on Claude Code 2.1.295 and later. Claude Code 2.1.332 adds
+`PreSkillShellCommand`; the toolkit applies the same destructive-command guard
+with `onFailure: "block"` and publishes `requiredMinimumVersion: "2.1.332"`.
+The exported Claude app manifest carries the same policy; its native
 schema is validated locally, but the hosted Cowork runtime version and live
 enforcement are not independently verified.
 
-ai-toolkit provides 28 global hook entries across 14 lifecycle events that enforce quality, safety, and workflow rules across all Claude Code sessions, plus a separate `statusLine` command. Hooks are merged into `~/.claude/settings.json` on install, with logic in standalone scripts at `~/.softspark/ai-toolkit/hooks/`.
+ai-toolkit provides 29 global hook entries across 15 lifecycle events that enforce quality, safety, and workflow rules across all Claude Code sessions, plus a separate `statusLine` command. Hooks are merged into `~/.claude/settings.json` on install, with logic in standalone scripts at `~/.softspark/ai-toolkit/hooks/`.
 
 The toolkit status line only renders its input; it does not collect or write
 subscription quota snapshots. `ai-toolkit claude-switch status` and `ai-toolkit llm-status` fetch
@@ -15582,13 +15916,14 @@ for updates without printing informational stdout. Set
 `AI_TOOLKIT_HOOK_VERBOSE=1` to print the startup reminders and loaded context
 for debugging; `AI_TOOLKIT_HOOK_QUIET=1` keeps it silent explicitly.
 
-In Claude Code, normal verbosity additionally emits a short Codex-delegation
-hint. `scripts/claude_codex_capability.py` reads installed plugin metadata and
-local enablement, including project/local overrides, without launching Codex.
-An installed and enabled `codex@openai-codex` is only a candidate: the supervisor
-must still confirm `codex:codex-rescue` is callable in the current session.
-Missing, disabled or malformed metadata selects native-agent guidance. The
-hint does not change models, install plugins or establish account/model access.
+In Claude Code, normal verbosity additionally emits short external-executor
+hints. `scripts/claude_codex_capability.py` reads installed plugin metadata and
+local enablement without launching Codex. `scripts/claude_antigravity_capability.py`
+checks only the trusted `agy` executable and installed bridge locations; it
+never launches Antigravity or reads credentials. Either hint identifies only a
+candidate. The supervisor must still confirm the runtime agent/model inventory
+and task authorization. Missing or malformed metadata selects native-agent
+guidance. The hints do not change models, install plugins or authenticate.
 Quiet/minimal profiles and recognized non-Claude hook contexts suppress it.
 The deployed hook prefers its adjacent runtime helper, so an older npm-global
 package does not hide the detector after a hook update. Positive hints point to
@@ -15615,6 +15950,23 @@ package does not hide the detector after a hook update. Positive hints point to
 - macOS: `osascript` (native)
 - Linux: `notify-send` (libnotify)
 - Windows/WSL: `powershell.exe` WScript popup (5s auto-close)
+
+### PreSkillShellCommand — `guard-destructive.sh`
+
+| Field | Value |
+|-------|-------|
+| Event | `PreSkillShellCommand` |
+| Matcher | `Bash\|PowerShell` |
+| Script | `~/.softspark/ai-toolkit/hooks/guard-destructive.sh` |
+| Failure policy | `onFailure: "block"` |
+
+Runs before an injected shell command in a loading skill or command. The hook
+uses the same `tool_input.command` contract and deny response as `PreToolUse`.
+Claude Code versions older than 2.1.332 do not recognize this event, so the
+merged settings and Claude app export carry `requiredMinimumVersion: "2.1.332"`.
+Global installation records ownership outside settings, so uninstall removes
+only a minimum the toolkit can prove it introduced and preserves an identical
+user-authored value.
 
 ### PreToolUse (Bash) — `guard-destructive.sh`
 
@@ -16140,6 +16492,8 @@ Non-blocking (exit 0). Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | Component | Purpose |
 |-----------|---------|
 | `scripts/claude_codex_capability.py` | Read-only Claude plugin metadata hint; runtime agent availability remains authoritative. |
+| `scripts/claude_antigravity_capability.py` | Read-only Claude Antigravity bridge hint; never launches `agy` or reads credentials. |
+| `scripts/antigravity_harness.py` | Audited one-task stream-json bridge to the unmodified Antigravity CLI. |
 | `scripts/session_state.py` | Isolated edit state keyed by a hash of the normalized native session ID. Reset on SessionStart and cleaned on SessionEnd. Read by revert-guard and quality-gate. |
 | `scripts/test_cohesion.py` | Resolves changed paths → test commands via cohesion map. First-match-wins. Stdlib-only. |
 | `app/hooks/test-cohesion-map.json` | Toolkit-default path → tests mapping (used when no project map exists). |
@@ -16218,6 +16572,7 @@ commands explicitly silent, and Codex-generated hooks plus Claude's bundled
 └── hooks:          # Hook definitions referencing ~/.softspark/ai-toolkit/hooks/
     ├── SessionStart       → session-start.sh, mcp-health.sh
     ├── Notification       → notify-waiting.sh
+    ├── PreSkillShellCommand → guard-destructive.sh
     ├── PreToolUse         → guard-destructive.sh, guard-path.sh, guard-config.sh, commit-quality.sh, revert-guard.sh
     ├── UserPromptSubmit   → user-prompt-submit.sh, track-usage.sh
     ├── PostToolUse        → post-tool-use.sh, governance-capture.sh, loop-guard.sh, test-cohesion.sh, secret-column-check.sh, search-tracker.sh
@@ -16245,6 +16600,7 @@ Beyond the global Claude Code hooks above, editor profiles emit native hook file
 | Editor | File | Generator | Format |
 |--------|------|-----------|--------|
 | Cursor | `.cursor/hooks.json` | `generate_cursor_hooks.py` | Cursor hooks schema |
+| Grok Build Terminal UI | `.grok/hooks/ai-toolkit.json` | `generate_grok_hooks.py` | Native PascalCase event schema with `failClosed: true` |
 | Devin CLI | `.devin/hooks.v1.json` | `generate_devin_hooks.py` | Claude-compatible (the replacement for Cascade) |
 | Gemini CLI | `.gemini/settings.json` (hooks block) | `generate_gemini_hooks.py` | Native 11-event contract: `BeforeTool`, `AfterTool`, `BeforeToolSelection`, `BeforeAgent`, `AfterAgent`, `BeforeModel`, `AfterModel`, `Notification`, `PreCompress`, `SessionStart`, `SessionEnd`; toolkit handlers use the applicable subset and never emit `Stop` |
 | Augment | `.augment/settings.json` (hooks block) | `generate_augment_hooks.py` | Claude-style events |
@@ -16339,6 +16695,23 @@ Cursor hooks follow the native [version-1 hooks contract](https://cursor.com/doc
 - **Schema:** managed entries use only documented `command`, `timeout`, and `loop_limit` fields. Regeneration recognizes the runtime command as its ownership marker and removes legacy `_source: ai-toolkit` entries without emitting that non-standard key again.
 - **Safety:** destructive shell commands return Cursor's native `permission: deny` response and exit 2. All six permission hooks return explicit `permission: allow` for accepted requests, because invalid or empty JSON can block a permitted action. A failed detected quality gate returns a bounded `followup_message`; `stop` and `subagentStop` declare `loop_limit: 5`, with an earlier three-failure circuit breaker in the runtime.
 - **Preservation:** unrelated top-level settings and user hook entries survive regeneration. Config and runtime replacement is staged and rejects symlinked destinations or a user-owned runtime collision.
+
+### Grok Build Terminal UI hooks (`.grok/hooks/ai-toolkit.json`)
+
+The Terminal UI contract is separate from the Agents Window contract above:
+
+- **Layout:** native hook manifests are independent JSON files under project or
+  user `.grok/hooks/` directories.
+- **Events:** the toolkit emits only `PreToolUse`; passive Cursor hooks are not
+  duplicated when the Terminal UI also reads `.cursor/hooks.json`.
+- **Safety:** the handler runs a self-contained adjacent Python runtime, checks
+  shell input for destructive commands, exits 2 on denial, and sets
+  `failClosed: true` with a five-second timeout.
+- **Ownership:** `ai-toolkit.json` and its runtime are replaced or removed only
+  when their managed signatures match. User hook files and foreign runtimes are
+  preserved.
+- **Models:** generated `.grok/agents/*.md` files omit model metadata and inherit
+  the Terminal UI selection.
 
 ### GitHub Copilot hooks (`.github/hooks/ai-toolkit.json`)
 
@@ -17131,9 +17504,9 @@ title: "AI Toolkit - MCP Editor Compatibility"
 category: reference
 service: ai-toolkit
 tags: [mcp, editors, compatibility, codex, cursor, antigravity]
-version: "1.5.0"
+version: "1.6.0"
 created: "2026-04-12"
-last_updated: "2026-10-08"
+last_updated: "2026-12-02"
 description: "Official MCP support matrix and native config targets for editors supported by ai-toolkit."
 ---
 
@@ -17156,7 +17529,7 @@ ai-toolkit keeps `.mcp.json` as the project-level canonical template format and 
 | Roo Code | project | `.roo/mcp.json` | Mirrors `mcpServers` into the documented project-level MCP file |
 | Windsurf | global | `~/.codeium/windsurf/mcp_config.json` | Global-only JSON config |
 | Cline | global | `~/.cline/data/settings/cline_mcp_settings.json` | Global-only JSON config |
-| Augment | global | `~/.augment/settings.json` | Global-only JSON settings file |
+| Augment | project + global | `.augment/settings.json`, `~/.augment/settings.json` | Merges `mcpServers` into JSON or JSONC while preserving comments, trailing commas, unrelated bytes, and user-owned servers |
 | Codex CLI | project + global | `.codex/config.toml`, `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`) | Renders validated TOML `mcp_servers` tables inside a managed block while preserving unrelated bytes and comments |
 
 ## Unsupported for Automatic Install
@@ -17209,6 +17582,7 @@ When `.mcp.json` exists in a project, `ai-toolkit install --local` mirrors its s
 - `.github/mcp.json` when `--editors copilot` is selected
 - `.agents/mcp_config.json` when `--editors antigravity` is selected
 - `.roo/mcp.json` when `--editors roo` is selected
+- `.augment/settings.json` when `--editors augment` is selected
 - `.codex/config.toml` when `--editors codex` is selected; project config is
   active only after the repository `.codex` layer is trusted
 
@@ -17228,7 +17602,10 @@ unsupported legacy `httpUrl` field before any file in the transaction changes.
 `CODEX_HOME` and `COPILOT_HOME` replace their editors' default user config
 roots. They never relocate project files.
 
-Global-only clients are configured explicitly via `ai-toolkit mcp install --editor ...`.
+Augment project and global settings accept JSONC. The adapter updates only the
+managed `mcpServers` entries and preserves comments, trailing commas and
+unrelated formatting. Global-only clients are configured explicitly via
+`ai-toolkit mcp install --editor ...`.
 
 ## Uninstall
 
@@ -18049,15 +18426,15 @@ title: "Model compatibility for skills and agents"
 category: reference
 service: ai-toolkit
 tags: [models, skills, agents, codex, copilot, claude, effort]
-version: "1.4.0"
+version: "1.6.0"
 created: "2026-09-23"
-last_updated: "2026-11-18"
+last_updated: "2026-12-02"
 description: "Dated model snapshot and rules separating runtime selection, API parameters and prompt guidance."
 ---
 
 # Model compatibility for skills and agents
 
-Reviewed 2026-11-18. Check the active client's picker, project policy and user
+Reviewed 2026-12-02. Check the active client's picker, project policy and user
 selection before choosing a model. Account access varies by provider and client.
 
 ## Runtime selection and API examples are different surfaces
@@ -18074,6 +18451,7 @@ configured role in delegation examples unless the user requests an override.
 | Codex | Client model picker/configuration and native custom-agent configuration | Generated agents omit model overrides, preserving the host's selection; Claude skill `effort` is not a Codex reasoning setting |
 | Copilot | Account/client model availability, picker and supported custom-agent configuration | Generated agents omit provider-specific model defaults; Claude aliases are not portable Copilot model IDs |
 | Other editor agents | Cursor and Antigravity emit `model: inherit`. Augment, Gemini and OpenCode omit the model field. | Each host resolves its own model selection. |
+| Antigravity headless executor | Exact `agy --model` slug and optional exact `--agent`, independent of generated agent frontmatter | Claude may delegate only through the audited task bridge; no alias translation, credential export or raw-proxy use |
 | Aider | New toolkit configuration files set `model` and `editor-model` to `claude-sonnet-5-5` | The global installer preserves an existing configuration file. |
 | API examples | Explicit provider model ID plus that model's endpoint and capability contract | Receive configured models, budgets and rates; application fallback must use an approved compatible set |
 
@@ -18093,6 +18471,7 @@ later, Sonnet 5.5 requires 2.1.284 and Haiku 5.5 requires 2.1.293. See
 | Codex | `gpt-6.2-sol` for everyday coding, `gpt-6.2-astra` for demanding work, `gpt-6.1-terra` for visual and writing tasks, `gpt-6-luna` for focused work | Earlier Astra and Sol IDs remain in the model catalog. Preserve configured choices within the account's available models. |
 | Claude API | `claude-opus-5-5`, `claude-fable-5-2`, `claude-sonnet-5-5`, `claude-haiku-5-5` | Opus and Haiku default to `medium`. Fable and Sonnet default to `high`. All four support `low`, `medium`, `high`, `xhigh` and `max`. Fable 5.1 remains selectable by ID. |
 | GitHub Copilot | Offers models from multiple providers, including current GPT-6 and Claude families | Plan, organization policy and client determine the actual list; utility models are not selectable session models |
+| Antigravity CLI 1.5.22 | `gemini-4-neon-low`, `medium`, `high`, `xhigh`, plus `gemini-pro-orchestrator-neon` when available | Availability depends on account/plan. The unmodified harness is a task executor, not a Gemini API or Claude model override. |
 
 Sources: [OpenAI latest model guide](https://developers.openai.com/api/docs/guides/latest-model),
 [Codex models](https://learn.chatgpt.com/docs/models),
@@ -18132,14 +18511,16 @@ full request/response contract is migrated.
   model only within an approved routing policy; uncertainty scores alone do not
   establish which output is correct.
 
-## Conditional Claude-to-Codex delegation
+## Conditional Claude external executors
 
 The Claude orchestrator and authoring/workflow skills apply
 `model-routing-patterns`. The native defaults are Opus `high` for coordination,
 Sonnet `high` for bounded implementation and tests, and Opus `xhigh` for hard
-debugging. The plugin route is optional and requires an installed, effectively
-enabled `codex@openai-codex` plus a callable `codex:codex-rescue` in the current
-Claude session. A cache directory or SessionStart hint alone is not enough.
+debugging. External executors never become Claude models or teammates.
+
+The Codex plugin route requires an installed, effectively enabled
+`codex@openai-codex` plus a callable `codex:codex-rescue` in the current Claude
+session. A cache directory or SessionStart hint alone is not enough.
 
 When the plugin is missing, disabled or unavailable, use installed native agents
 with their configured models and effort. Never install/enable a plugin, change
@@ -18158,6 +18539,25 @@ The supervisor supplies working directory, owned paths, acceptance criteria and
 checks; it collects final results, reviews changes and validates tests. A job ID,
 empty output or a partial result is not completion. Each delegated review
 retains the caller's scope and permissions.
+
+The Antigravity route invokes the unmodified `agy` runtime through
+`scripts/antigravity_harness.py`. It accepts a complete bounded task in a clean
+isolated worktree, selects an exact available Neon or Orchestrator-Neon slug and
+optional canonical agent independently, and uses sandboxed stream-json without
+dangerous permission bypass. The bridge validates the terminal status,
+structured result, bounded/redacted diagnostics, changed paths and access mode.
+Codex and Antigravity may work in parallel only on disjoint owned paths.
+This route requires Linux, macOS or WSL process-group isolation. Native Windows
+fails closed. Hidden Git index flags and ignored worktree content are rejected
+so ownership checks cannot be bypassed through Git visibility controls.
+
+Antigravity credentials and entitlements stay inside the official runtime. The
+bridge must not expose tokens, call an internal model endpoint, create a reusable
+inference proxy or silently switch model/account. For raw Gemini calls use an
+approved Gemini API or Enterprise Agent Platform route instead. See the
+[Antigravity Terms](https://antigravity.google/terms),
+[FAQ](https://antigravity.google/docs/faq) and
+[headless contract](https://antigravity.google/docs/cli/headless/).
 
 Claude-only instruction blocks are omitted from generated native agents,
 commands and materialized skills for other clients. Marker-only skills preserve
@@ -18191,7 +18591,7 @@ service: ai-toolkit
 tags: [opencode, compatibility, install, skills, hooks, mcp, plugins]
 version: "1.4.0"
 created: "2026-04-16"
-last_updated: "2026-11-18"
+last_updated: "2026-12-02"
 description: "Reference for how ai-toolkit integrates with opencode — AGENTS.md, Agent Skills, subagents, slash commands, JS plugin hooks, and MCP config."
 ---
 
@@ -18199,7 +18599,7 @@ description: "Reference for how ai-toolkit integrates with opencode — AGENTS.m
 
 ## Summary
 
-Reviewed against OpenCode V2 2.3.1 and the V1 1.19.6 compatibility line.
+Reviewed against OpenCode V2 2.4.3 and the V1 1.19.6 compatibility line.
 The generated plugin requires V2 or V1 1.18.29 and later. V2 is published as
 `@opencode/cli`; the older `opencode-ai` package and GitHub latest-release
 endpoint still identify V1, so they are not the latest-product authority.
@@ -18259,11 +18659,14 @@ Each file in `app/agents/*.md` emits a corresponding `.opencode/agents/ai-toolki
 - `mode: subagent` (required)
 - `color` uses a quoted six-digit hex value. The generator translates toolkit
   color names, preserves valid hex colors and omits unrecognized values.
-  [OpenCode 2.3.1 agent schema](https://github.com/anomalyco/opencode/blob/v2.3.1/packages/schema/src/config/agent.ts)
+  [OpenCode 2.4.3 agent documentation](https://opencode.ai/docs/agents/)
 
 The `model` field is deliberately omitted. opencode requires the `provider/model-id` form; ai-toolkit only stores a short alias (`opus`/`sonnet`/`haiku`) which cannot be mapped without assuming a provider. opencode falls back to the user's `default_agent` / top-level `model` config.
 
 Opencode treats these files as auto-completable with `@` and can delegate to them from the primary agent.
+V2 also discovers nested global agents from
+`~/.config/opencode/agents/**/*.md`; the toolkit's flat generated names remain
+valid and keep stable subagent identifiers.
 
 ## Slash Command Translation Model
 
@@ -19082,9 +19485,9 @@ title: "AI Toolkit - Skills Catalog"
 category: reference
 service: ai-toolkit
 tags: [skills, domain-knowledge, catalog, task-skills, hybrid-skills]
-version: "1.9.0"
+version: "1.9.1"
 created: "2026-03-23"
-last_updated: "2026-11-18"
+last_updated: "2026-12-02"
 description: "Complete skills catalog with task, hybrid, and knowledge skills. Includes Codex adaptation notes, effort levels, skill-scoped hooks, executable scripts, security auditor, and persona presets."
 ---
 
@@ -19094,7 +19497,8 @@ Model-specific guidance and client/API boundaries are recorded in
 [Model Compatibility](model-compatibility.md). Claude skill `model` and `effort`
 fields do not automatically configure Codex or Copilot. Preserve the active
 selection and verify available capabilities before applying an override.
-The November 18 review covers GPT-6.2 Astra, GPT-6.2 Sol and Claude Fable 5.2.
+The December 2 review covers GPT-6.2 Astra/Sol, Claude Fable 5.2 and the
+separate Antigravity Gemini 4 Neon headless executor contract.
 Delegation examples use each role's configured model and reasoning effort.
 
 All functionality is unified under skills. Task and hybrid skills are user-invocable as slash commands. Knowledge skills provide domain patterns auto-loaded by agents.
@@ -19136,7 +19540,7 @@ Task skills execute a specific action. Invoked via slash commands. `disable-mode
 | **briefing** | `/briefing` | medium | Generate daily executive summary of system status |
 | **evaluate** | `/evaluate` | medium | Evaluate RAG quality using LLM-as-a-Judge methodology |
 | **skill-creator** | `/skill-creator` | high | Create new skills following Agent Skills standard |
-| **hook-creator** | `/hook-creator` | high | Create new Claude Code hooks with conventions and validation |
+| **hook-creator** | `/hook-creator` | high | Create Claude Code hooks, including fail-closed `PreSkillShellCommand`, with conventions and validation |
 | **command-creator** | `/command-creator` | high | Create new slash commands with frontmatter and workflow guidance |
 | **agent-creator** | `/agent-creator` | high | Create new specialized agents with trigger and tool selection guidance |
 | **plugin-creator** | `/plugin-creator` | high | Create experimental opt-in plugin packs with manifests, conventions, and optional modules |
@@ -19244,7 +19648,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | **prompt-caching-patterns** | `skills/prompt-caching-patterns/` | Anthropic prompt caching: TTL, breakpoints, hit rate, anti-patterns |
 | **json-mode-patterns** | `skills/json-mode-patterns/` | Structured JSON output via tool-use; schema design; partial recovery |
 | **content-moderation-patterns** | `skills/content-moderation-patterns/` | Two-stage moderation: pre-filter + LLM classifier; categories; thresholds |
-| **model-routing-patterns** | `skills/model-routing-patterns/` | Approved model routing; dated capabilities; effort/cache boundaries; validated escalation and fallback |
+| **model-routing-patterns** | `skills/model-routing-patterns/` | Approved native, Codex and Antigravity executor routing; dated capabilities; effort/cache boundaries; validated escalation and fallback |
 
 ## Knowledge Skills - Process
 | Skill | Directory | Domain |
@@ -19553,9 +19957,9 @@ title: "Supported Tools Registry"
 category: reference
 service: ai-toolkit
 tags: [editors, platforms, generators, integration, ecosystem]
-version: "1.23.0"
+version: "1.24.0"
 created: "2026-04-23"
-last_updated: "2026-11-18"
+last_updated: "2026-12-02"
 description: "Human-readable view of scripts/ecosystem_tools.json: Claude Code, Claude Chat/Cowork, and 11 editors."
 ---
 
@@ -19565,13 +19969,15 @@ The canonical data lives in **`scripts/ecosystem_tools.json`** and is consumed b
 
 ## Tool Count: 13
 
-The 2026-11-18 review compares each integration with its publisher's release
-feed and configuration reference. The toolkit adapts Auggie permissions by CLI
-generation, checks each file touched by a Devin patch, and emits V2-compatible
-OpenCode agent colors. Existing Aider configuration keeps its selected models.
-The review rows link to the evidence for each distribution channel. Local
-version probes in the doctor snapshot describe the workstation where it ran.
+The 2026-12-02 review compares each integration with its publisher's release
+feed and configuration reference. It adds the Grok Build Terminal UI beside the
+Agents Window, closes current Claude Code and Augment hook gaps, and mitigates
+the aider Architect Mode advisory in newly generated configuration. Existing
+user configuration and host model choices remain preserved. The review rows
+link to each distribution channel; local doctor probes describe only the
+workstation where they ran.
 
+The current execution plan is [December 2](../planning/ecosystem-sync-20261202.md).
 Earlier reviews are available for [November 6](../planning/ecosystem-sync-20261106.md)
 and [October 2](../planning/ecosystem-sync-20261002.md).
 
@@ -19592,13 +19998,13 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `claude-code` |
-| Review 2026-11-18 | Classes A/C. GitHub and npm `latest` report 2.1.327. npm `stable` is 2.1.311. `/status` now lists broken customizations and unmatched hook matchers. [Release](https://github.com/anthropics/claude-code/releases/tag/v2.1.327) · [npm channels](https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags) |
+| Review 2026-12-02 | Classes A/B/C. GitHub and npm `latest` report 2.1.334; npm `stable` reports 2.1.331. Claude Code 2.1.332 adds `PreSkillShellCommand`, which the toolkit now guards fail-closed with a 2.1.332 minimum version. [Release](https://github.com/anthropics/claude-code/releases/tag/v2.1.334) · [hook contract](https://code.claude.com/docs/en/hooks#preskillshellcommand) · [npm channels](https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags) |
 | Docs | https://code.claude.com/docs (platform.claude.com/docs 307-redirects here) |
 | Release notes | https://github.com/anthropics/claude-code/releases |
 | Changelog | https://code.claude.com/docs/en/changelog; GitHub release feed is authoritative when the generated page lags (local version observed 2026-09-23: 2.1.280; documentation contracts were reviewed independently of the local version) |
 | Config paths | Settings and direct content: `~/.claude/settings.json`, `.claude/settings.json` (project, committed), `.claude/settings.local.json`, `CLAUDE.md`, `.claude/rules/*.md`, `.claude/agents/*.md`, `.claude/skills/*/SKILL.md`, `~/.claude/themes/*.json` (v2.1.118+). Native plugin root: `.claude-plugin/plugin.json`, `skills/*/SKILL.md`, `commands/*.md`, `agents/*.md`, `workflows/`, `output-styles/`, `themes/`, `hooks/hooks.json`, `.mcp.json`, `.lsp.json`, `monitors/monitors.json`, `bin/*`, `settings.json` |
 | Our generators | — (Claude Code is the primary target; toolkit content ships directly as `.md` files and `settings.json` merges) |
-| Tracked hook events | Core: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `Notification`, `MessageDisplay`. Tool: `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`. Turn: `Stop`, `StopFailure`, `UserPromptExpansion`. Subagent: `SubagentStart`, `SubagentStop`. Compaction: `PreCompact`, `PostCompact`. Permissions: `PermissionRequest`, `PermissionDenied`. Elicitation: `Elicitation`, `ElicitationResult`. Teams: `TaskCreated`, `TaskCompleted`, `TeammateIdle`. Worktrees/env: `WorktreeCreate`, `WorktreeRemove`, `CwdChanged`, `DirectoryAdded`, `FileChanged`, `ConfigChange`. Setup: `Setup`, `InstructionsLoaded`. Model changes: `PreModelSwitch`, `PostModelSwitch` |
+| Tracked hook events | Core: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `Notification`, `MessageDisplay`. Skill loading: `PreSkillShellCommand`. Tool: `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PostToolBatch`. Turn: `Stop`, `StopFailure`, `UserPromptExpansion`. Subagent: `SubagentStart`, `SubagentStop`. Compaction: `PreCompact`, `PostCompact`. Permissions: `PermissionRequest`, `PermissionDenied`. Elicitation: `Elicitation`, `ElicitationResult`. Teams: `TaskCreated`, `TaskCompleted`, `TeammateIdle`. Worktrees/env: `WorktreeCreate`, `WorktreeRemove`, `CwdChanged`, `DirectoryAdded`, `FileChanged`, `ConfigChange`. Setup: `Setup`, `InstructionsLoaded`. Model changes: `PreModelSwitch`, `PostModelSwitch` |
 | Tracked handler types | `command`, `prompt`, `agent`, `mcp_tool`, `http` (POST event JSON to allowlisted URLs via `allowedHttpHookUrls`) |
 | Other capabilities | slash commands, MCP server/client, sub-agent, output style, `SKILL.md` (≥500 lines warn) |
 | Plugin component coverage | Existing plugin packaging uses skills and hooks. Native workflows, output styles, LSP servers, experimental themes and monitors, MCP-backed channels, and root plugin `settings.json` are recognized class C surfaces and are not generated. Claude Code accepts only `agent` and `subagentStatusLine` in root plugin settings. |
@@ -19614,7 +20020,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `claude-app` |
-| Review 2026-11-18 | Classes A/C. Desktop has Stable and Latest release channels. Hosted Chat and Cowork have no single published runtime version. Skills work in both, while hooks and subagents run in Cowork. [Desktop channels](https://support.claude.com/en/articles/10065433-install-claude-desktop) · [Plugin distribution](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) |
+| Review 2026-12-02 | Classes A/C. Hosted Chat and Cowork still have no single public runtime version, and no new contract changes the plugin ZIP, Cowork hooks or subagents. [Release notes](https://support.claude.com/en/articles/12138966-release-notes) · [Plugin distribution](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) |
 | Docs | https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork |
 | Release notes | [Claude app releases](https://support.claude.com/en/articles/12138966-release-notes) |
 | Plugin docs | https://support.claude.com/en/articles/13837440-use-plugins-in-claude |
@@ -19634,15 +20040,15 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `cursor` |
-| Review 2026-11-18 | Classes A/C. The stable desktop download reports 3.30.14. Published IDE release notes currently cover releases through 3.27. Generated subagents set `model: inherit`. [Stable manifest](https://api2.cursor.sh/updates/api/download/stable/darwin-arm64/cursor) · [IDE notes](https://cursor.com/docs/release-notes/ide.md) |
+| Review 2026-12-02 | Classes A/B/F. The stable desktop manifest reports Grok Build 3.32.24. Agents Window retains `.cursor/*`; Terminal UI uses distinct `.grok/*` hooks, agents and skills. Both preserve host model selection. [Stable manifest](https://api2.cursor.sh/updates/api/download/stable/darwin-arm64/cursor) · [Agents Window hooks](https://docs.grok.com/build/agents-window/hooks.md) · [Terminal UI hooks](https://docs.grok.com/build/features/hooks) |
 | Docs | https://cursor.com/docs |
 | Changelog | https://cursor.com/changelog |
 | Stable docs mirror | https://cursor.com/llms.txt (all doc pages have .md twins) |
-| Config paths | `.cursorrules` (**legacy** — no longer in cursor.com/docs/rules; deprecated ~0.43–0.45 in favor of `.cursor/rules/*.mdc`, still read, no removal deadline; we keep emitting for back-compat), `.cursor/rules/*.mdc` (plain `.md` files in `.cursor/rules/` are **ignored** by the rules system), `AGENTS.md`, `.cursor/mcp.json`, `~/.cursor/mcp.json`, `.cursor/hooks.json`, `~/.cursor/hooks.json` (user-level hooks scope; enterprise system paths + dashboard team hooks not adopted, class C), `.cursor/skills/*/SKILL.md`, `~/.cursor/skills/*/SKILL.md`, `.cursor/agents/*.md`, `~/.cursor/agents/*.md` |
+| Config paths | **Agents Window:** `.cursorrules` (legacy), `.cursor/rules/*.mdc`, `AGENTS.md`, `.cursor/mcp.json`, `~/.cursor/mcp.json`, `.cursor/hooks.json`, `~/.cursor/hooks.json`, `.cursor/skills/*/SKILL.md`, `~/.cursor/skills/*/SKILL.md`, `.cursor/agents/*.md`, `~/.cursor/agents/*.md`. **Terminal UI:** `.grok/hooks/*.json`, `~/.grok/hooks/*.json`, `.grok/skills/*/SKILL.md`, `~/.grok/skills/*/SKILL.md`, `.grok/agents/*.md`, `~/.grok/agents/*.md`. The two hook schemas are not interchangeable. |
 | Compat read paths | skills: `.agents/skills/`, `~/.agents/skills/`, `.claude/skills/`, `~/.claude/skills/`, `.codex/skills/`, `~/.codex/skills/`; subagents: `.claude/agents/`, `~/.claude/agents/`, `.codex/agents/`, `~/.codex/agents/` (`.cursor/` wins on name conflicts) |
-| Our generators | `scripts/generate_cursor_rules.py`, `scripts/generate_cursor_mdc.py`, `scripts/generate_cursor_hooks.py` (complete version-1 event set plus self-contained `.cursor/hooks/ai-toolkit/cursor_hook.py`; profile=full local **and** global `~/.cursor/hooks.json`), `scripts/generate_cursor_agents.py` (profile=full), `scripts/generate_cursor_skills.py` (profile=full pointer) |
-| Global install | Cursor is in `GLOBAL_CAPABLE_EDITORS` for **hooks only**: `ai-toolkit install --editors cursor` writes `~/.cursor/hooks.json` (profile ≥ standard). RULES stay project-local (Cursor's only global rules surface is the Settings UI). |
-| Tracked capabilities | `cursorrules`, `.cursor/rules`, `AGENTS.md`, `mcp.json`, Composer, Agent Mode, hooks.json, subagents, skills, plugins |
+| Our generators | Agents Window: `scripts/generate_cursor_rules.py`, `scripts/generate_cursor_mdc.py`, `scripts/generate_cursor_hooks.py`, `scripts/generate_cursor_agents.py`, `scripts/generate_cursor_skills.py`. Terminal UI: `scripts/generate_grok_hooks.py` (native fail-closed guard), `scripts/generate_grok_agents.py`, `scripts/generate_grok_skills.py`. Full profile installs both surfaces through the existing `cursor` selection. |
+| Global install | The `cursor` selection writes Agents Window `~/.cursor/hooks.json` and Terminal UI `~/.grok/hooks`, with Grok agents and skills in the full profile. Rules stay project-local. |
+| Tracked capabilities | `cursorrules`, `.cursor/rules`, `AGENTS.md`, `mcp.json`, Agents Window hooks/subagents/skills/plugins, and Terminal UI `.grok/hooks`, `.grok/agents`, `.grok/skills` |
 | Hook compatibility | Cursor 3.27 project hooks run locally and in cloud agents from repository `.cursor/hooks.json`; cloud VMs do not load `~/.cursor/hooks.json`. The generated project manifest uses only documented command-entry keys, calls a repo-relative runtime, covers conversation hooks including `afterAgentResponse` and `afterAgentThought`, preserves user entries, returns explicit `permission: allow` on successful permission checks, and caps `stop`/`subagentStop` follow-up loops at 5. |
 
 ### Windsurf
@@ -19650,7 +20056,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `windsurf` |
-| Review 2026-11-18 | Classes A/B. Desktop is 3.14.30819. The independent CLI manifest reports 3000.14.30821. File hooks match native read, write, notebook and patch tools. Guard checks include both source and destination for a move. [Desktop notes](https://docs.devin.ai/desktop/changelog.md) · [CLI manifest](https://static.devin.ai/cli/current/manifest.json) · [Hook API](https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md) |
+| Review 2026-12-02 | Classes A/B/C. Devin Desktop is 3.16.11 and the independent CLI manifest reports 3000.16.11. Toolkit adds safe `SessionStart` and `SessionEnd` handlers; `PermissionRequest` and `PostCompaction` remain recorded without invented behavior. [Desktop notes](https://docs.devin.ai/desktop/changelog.md) · [CLI manifest](https://static.devin.ai/cli/current/manifest.json) · [Hook API](https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md) |
 | Docs | https://docs.devin.ai/desktop (Windsurf rebranded to Devin Desktop ~2026-06-02; docs.windsurf.com resolves here) |
 | Changelog | https://docs.devin.ai/desktop/changelog (windsurf.com/changelog 308-permanent-redirects here) |
 | Stable docs mirror | https://docs.devin.ai/desktop/... per-page .md twins. Current Devin loads both `.devin/rules/` and `.windsurf/rules/`; only the global rule file has native-over-legacy precedence. Dual emission supports older clients and may repeat rules on current clients. |
@@ -19668,11 +20074,11 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `github-copilot` |
-| Review 2026-11-18 | Classes A/C. CLI 1.0.113 supports a managed setting for Browser Use. CLI versions cover the command-line client only. Toolkit custom agents omit model overrides so each host applies its own selection and policy. [CLI release](https://github.com/github/copilot-cli/releases/tag/v1.0.113) |
+| Review 2026-12-02 | Classes A/B/C. CLI 1.0.118 is stable; 1.0.119-2 is prerelease. Existing hook output remains compatible, while project settings, local overrides and administrator policy hook paths are now tracked. Toolkit agents omit model overrides. [CLI release](https://github.com/github/copilot-cli/releases/tag/v1.0.118) |
 | Docs | https://docs.github.com/en/copilot |
 | Release notes | https://github.blog/changelog/label/copilot/ |
 | Native docs | [VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks), [VS Code skills](https://code.visualstudio.com/docs/agent-customization/agent-skills), [Hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference), [skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [CLI config directory](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference) |
-| Config paths | **Repo (`.github/`):** `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.github/prompts/*.prompt.md`, `.github/agents/*.agent.md`, `.github/skills/<name>/SKILL.md`, `.github/hooks/*.json`, `AGENTS.md`. **Copilot CLI user-level (`~/.copilot/`, `COPILOT_HOME` override):** `copilot-instructions.md`, `instructions/*.instructions.md`, `agents/*.agent.md`, `skills/<name>/SKILL.md`, `hooks/*.json`, `settings.json`, `mcp-config.json` below the active config root. |
+| Config paths | **Repo (`.github/`):** `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`, `.github/prompts/*.prompt.md`, `.github/agents/*.agent.md`, `.github/skills/<name>/SKILL.md`, `.github/hooks/*.json`, `.github/copilot/settings.json`, `.github/copilot/settings.local.json`, `AGENTS.md`. **Copilot CLI user-level (`~/.copilot/`, `COPILOT_HOME` override):** `copilot-instructions.md`, `instructions/*.instructions.md`, `agents/*.agent.md`, `skills/<name>/SKILL.md`, `hooks/*.json`, `settings.json`, `mcp-config.json`. Administrator policy hooks use `/etc/github-copilot/policy.d/*.json` on Unix or the documented Windows policy store. |
 | Compat read paths | Copilot also discovers project `.claude/skills` and `.agents/skills`, and personal `~/.agents/skills`. ai-toolkit nevertheless materializes self-contained native skills under `.github/skills` and the active Copilot config root so assets and helper scripts remain available and `COPILOT_HOME` sessions do not depend on fallback discovery. |
 | Our generators | `scripts/generate_copilot.py` (instructions, prompts, agents, and portable skill directories), `scripts/generate_copilot_hooks.py` (native version-1 hook config plus self-contained runtime) |
 | Global install | `ai-toolkit install --editors copilot` writes instructions, agents, skills, and, for profile ≥ `standard`, native hooks below `$COPILOT_HOME` when set or `~/.copilot` otherwise. VS Code Copilot and GitHub.com use repo `.github/` files, so local emission remains required. |
@@ -19684,7 +20090,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `gemini-cli` |
-| Review 2026-11-18 | Class A. Stable CLI 0.68.0 retains eleven hook events. Generated native agents omit the Claude model setting. [Release](https://github.com/google-gemini/gemini-cli/releases/tag/v0.68.0) · [Tagged hook contract](https://github.com/google-gemini/gemini-cli/blob/v0.68.0/packages/core/src/hooks/types.ts) |
+| Review 2026-12-02 | Classes A/C. Stable CLI 0.72.0 retains eleven hook events. Browser/remote subagents and model steering remain host surfaces; generated native agents use `kind: local` and omit model overrides. [Release](https://github.com/google-gemini/gemini-cli/releases/tag/v0.72.0) · [Tagged hook contract](https://github.com/google-gemini/gemini-cli/blob/v0.72.0/packages/core/src/hooks/types.ts) |
 | Docs | https://github.com/google-gemini/gemini-cli/tree/main/docs |
 | Release notes | https://github.com/google-gemini/gemini-cli/releases |
 | Config paths | `GEMINI.md`, `.gemini/settings.json`, `~/.gemini/settings.json`, `.gemini/commands/*.toml`, `.gemini/skills/*/SKILL.md`, `.gemini/agents/*.md`, `.agents/skills/*/SKILL.md`, `~/.gemini/skills/*/SKILL.md`, `~/.gemini/agents/*.md`, `~/.agents/skills/*/SKILL.md` (the `.agents/skills` alias wins over `.gemini/skills` within the same tier). Extension packages keep `gemini-extension.json` at the package root and install below `~/.gemini/extensions/<name>/`. |
@@ -19700,7 +20106,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `cline` |
-| Review 2026-11-18 | Classes A/C. The extension is 4.1.26. It supports separate local and cloud task model settings. The standalone CLI has its own release stream. [Extension release](https://github.com/cline/cline/releases/tag/v4.1.26) |
+| Review 2026-12-02 | Classes A/C. Extension 4.1.28, CLI 3.0.76 and Desktop 0.0.51 have separate streams. The model catalog changed, but skill, rule and hook contracts remain compatible; toolkit output inherits the host provider and model. [Extension release](https://github.com/cline/cline/releases/tag/v4.1.28) |
 | Docs | https://docs.cline.bot |
 | Release notes | https://github.com/cline/cline/releases |
 | Config paths | **Extension compatibility:** `.clinerules/*.md`, `.clinerules/workflows/*.md`, `.clinerules/skills/*/SKILL.md`, `.clinerules/hooks/` (project), `~/Documents/Cline/Rules/` (global rules), `~/Documents/Cline/Hooks/` (global hooks), `~/.cline/data/settings/cline_mcp_settings.json`. **CLI/SDK primary layout:** `.cline/{rules,hooks,agents,plugins,skills}/`, `~/.cline/{rules,hooks,agents,plugins,skills}/`; CLI `--hooks-dir` defaults to `~/.cline/hooks`. **Cross-tool:** `AGENTS.md` + `~/.agents/AGENTS.md` (rules sources), `.claude/skills/*/SKILL.md` (native skill discovery). |
@@ -19715,7 +20121,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `roo-code` |
-| Review 2026-11-18 | Classes A/C. Zoo Code 3.98.0 adds an optional dynamic effort setting and retains project `.roomodes`. Roo Code's archived repository remains at 3.54.0. [Successor release](https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.98.0) · [Custom modes](https://docs.zoocode.dev/features/custom-modes) |
+| Review 2026-12-02 | Classes A/C. Zoo Code 3.98.3 retains project `.roomodes` and fixes rules plus `AGENTS.md` handling after compaction. Provider changes do not alter toolkit mode output. Roo Code's archived repository remains at 3.54.0. [Successor release](https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.98.3) · [Custom modes](https://docs.zoocode.dev/features/custom-modes) |
 | Docs | https://roocodeinc.github.io/Roo-Code (frozen; docs.roocode.com 301-redirects here). Successor docs: https://docs.zoocode.dev |
 | Release notes | https://github.com/Zoo-Code-Org/Zoo-Code/releases (authoritative). Original RooCodeInc/Roo-Code is archived/read-only since 2026-05-15, frozen at v3.54.0. Follow the successor **Zoo-Code-Org/Zoo-Code** (marketplace `ZooCodeOrganization.zoo-code`); the reviewed release is recorded above. |
 | Config paths | `.roomodes` (JSON still fully supported), `.roo/rules/*.md`, `.roo/rules-{slug}/*.md`, `.roo/skills/*/SKILL.md`, `~/.roo/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md`, `~/.agents/skills/*`, `.roo/commands/*.md`, `~/.roo/commands/*.md`, `.roo/mcp.json`, `~/.roo/rules/`, `mcp_settings.json` + global custom modes live in VS Code globalStorage (`<globalStorage>/rooveterinaryinc.roo-cline/settings/custom_modes.yaml`), NOT `~/.roo/custom_modes.yaml` |
@@ -19728,7 +20134,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `aider` |
-| Review 2026-11-18 | Classes A/B. PyPI and the source tag identify 0.86.2. The GitHub latest-release feed still lists 0.86.0. Fresh toolkit configuration supplies `model` and `editor-model`. Existing project and user YAML retain their selections during install and update. [PyPI](https://pypi.org/project/aider-chat/0.86.2/) · [Source tag](https://github.com/Aider-AI/aider/tree/v0.86.2) |
+| Review 2026-12-02 | Classes A/B. Aider 0.86.2 remains current and is affected by CVE-2026-10175 in Architect Mode, with no patched version listed. Fresh toolkit files set `architect: false` and `auto-accept-architect: false`; existing YAML and model selections remain untouched. [PyPI](https://pypi.org/project/aider-chat/0.86.2/) · [GitHub advisory](https://github.com/advisories/GHSA-7w7m-v5vp-w699) · [PyPA advisory](https://github.com/pypa/advisory-database/blob/main/vulns/aider-chat/PYSEC-2026-2335.yaml) |
 | Docs | https://aider.chat/docs |
 | Changelog | https://aider.chat/HISTORY.html |
 | Config paths | `.aider.conf.yml`, `CONVENTIONS.md`, `~/.aider.conf.yml` |
@@ -19743,14 +20149,14 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `augment` |
-| Review 2026-11-18 | Classes B/E. npm `latest` is Auggie 1.2.2 and `v0-release` is 0.37.1. Toolkit agent and hook generation supports both families. The documentation banner lags the package channel. [npm channels](https://registry.npmjs.org/-/package/@augmentcode/auggie/dist-tags) · [1.x subagents](https://docs.augmentcode.com/cli/subagents.md) · [0.x subagents](https://docs.augmentcode.com/cli/v0/subagents.md) |
+| Review 2026-12-02 | Classes B/D/F. npm `latest` is Auggie 1.2.3 and `v0-release` is 0.37.1. Toolkit removes the undocumented 1.x `extensions` field, adds `PromptSubmit`, project MCP, and lossless JSONC updates while retaining the 0.x vocabulary. [npm channels](https://registry.npmjs.org/-/package/@augmentcode/auggie/dist-tags) · [1.x subagents](https://docs.augmentcode.com/cli/subagents.md) · [hooks](https://docs.augmentcode.com/cli/hooks.md) · [settings](https://docs.augmentcode.com/cli/settings.md) |
 | Docs | [Auggie CLI 1.x](https://docs.augmentcode.com/cli/overview.md) · [Auggie CLI 0.x](https://docs.augmentcode.com/cli/v0/overview.md) |
 | Changelog | https://www.augmentcode.com/changelog |
 | Config paths | `.augment/rules/*.md`, `.augment-guidelines` (workspace root, legacy single-file), `~/.augment/user-guidelines.md`, `.augment/agents/*.md`, `.augment/commands/*.md`, `.augment/skills/*/SKILL.md`, `.augment/settings.json`, `.augment/settings.local.json`, `~/.augment/rules/*.md`, `~/.augment/settings.json`, `/etc/augment/settings.json`. Auggie CLI also discovers skills/commands from `.claude/` and `.agents/` (`.augment/` wins on precedence). |
 | Our generators | `scripts/generate_augment.py`, `scripts/generate_augment_rules.py`, `scripts/generate_augment_agents.py` (profile=full), `scripts/generate_augment_commands.py` (profile=full), `scripts/generate_augment_hooks.py` (profile=full, HOME-scoped), `scripts/generate_augment_skills.py` (profile=full) |
-| Agent permissions | In 1.x the allowlist uses `read`, `grep`, `find`, `edit`, `write` and `bash`, and `extensions: false` prevents extra extension tools. The 0.x generator retains `view`, `codebase-retrieval`, `str-replace-editor`, `save-file` and `launch-process`. Both omit `model`: 1.x inherits the current model and 0.x uses the CLI default. With no local CLI, existing owned files determine the format, and fresh installations use 1.x. Unknown installed major versions fail before agent writes. [1.x contract](https://docs.augmentcode.com/cli/subagents.md) · [0.x contract](https://docs.augmentcode.com/cli/v0/subagents.md) |
+| Agent permissions | In 1.x the `tools` allowlist uses `read`, `grep`, `find`, `edit`, `write` and `bash`; the current schema does not document the former `extensions` field. The 0.x generator retains `view`, `codebase-retrieval`, `str-replace-editor`, `save-file` and `launch-process`. Both omit `model`: 1.x inherits the current model and 0.x uses the CLI default. With no local CLI, existing owned files determine the format, and fresh installations use 1.x. Unknown installed major versions fail before agent writes. [1.x contract](https://docs.augmentcode.com/cli/subagents.md) · [0.x contract](https://docs.augmentcode.com/cli/v0/subagents.md) |
 | Global install | `ai-toolkit install --editors augment` writes `~/.augment/rules/ai-toolkit.md` **plus** (profile=full) `~/.augment/agents/`, `~/.augment/commands/`, and hooks in `~/.augment/settings.json` — all documented user-tier surfaces. A global-only Augment user previously got no hooks/agents/commands. Skills need no global emission: Auggie natively reads `~/.claude/skills/`. |
-| Tracked capabilities | `.augment`, Agent mode, Next Edit, MCP, context engine, Auggie CLI, `always_apply`, `agent_requested`, subagents, custom commands, `SKILL.md`, `PreToolUse`, `PostToolUse`, `SessionStart`, `SessionEnd`, `Stop`, `Notification`, ACP Mode, plugins/marketplace |
+| Tracked capabilities | `.augment`, Agent mode, Next Edit, MCP, project `mcpServers`, JSONC settings, context engine, Auggie CLI, `always_apply`, `agent_requested`, subagents, custom commands, `SKILL.md`, `PreToolUse`, `PostToolUse`, `SessionStart`, `SessionEnd`, `Stop`, `PromptSubmit`, `Notification`, ACP Mode, plugins/marketplace |
 | Hook compatibility | Matchers support native tool names from both families. The shared adapter reads Augment's `conversation_id` to isolate session state. Version 1.x documents `PromptSubmit` and `Notification`. [Hooks](https://docs.augmentcode.com/cli/hooks.md) · [1.x changes](https://docs.augmentcode.com/cli/whats-new.md) |
 | SPA caveat | Mintlify Next.js SPA; use `https://docs.augmentcode.com/<path>.md` siblings (discoverable via `/llms.txt`) for machine reads |
 
@@ -19771,16 +20177,16 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `google-antigravity` |
-| Review 2026-11-18 | Classes A/C. App 2.33.0 adds SSH project connections and GitHub status. CLI 1.5.9 adds a workflow tool and administrator plugin controls. Generated agents inherit the model, and workspace workflows remain available alongside their skill replacements. [App and CLI notes](https://antigravity.google/docs/changelog.md) |
+| Review 2026-12-02 | Classes B/C. App 2.37.0 and CLI 1.5.22 support bounded headless stream-json execution, exact `--model`/`--agent` selection and Gemini 4 Neon. Current Terms permit the unmodified harness as a tool/subagent from Claude while forbidding credential export and raw-proxy use. [Terms](https://antigravity.google/terms) · [FAQ](https://antigravity.google/docs/faq) · [headless](https://antigravity.google/docs/cli/headless/) |
 | Docs | https://antigravity.google/docs (official hook and configuration pages are now readable through the web index; use feature pages to verify) |
 | Changelog | https://antigravity.google/docs/changelog |
 | Config paths | Rules/workflows: `.agents/rules/*.md` (each needs `trigger:` frontmatter or Antigravity silently discards it; 24,000-byte per-file cap; always-on and global rules share a 20,000-token budget), `.agents/workflows/*.md`. Skills: canonical `.agents/skills/*/SKILL.md`; `.agent/skills/*/SKILL.md` is legacy, no longer written, and the old pointer copy is removed on reinstall. Agents: `.agents/agents/ai-toolkit-*/agent.md`. Hooks: `.agents/hooks.json` plus `.agents/hooks/ai-toolkit-antigravity-hook.py`, invoked as `python3 hooks/…` because handlers run from the `hooks.json` directory. Plugins: `.agents/plugins/<plugin>/plugin.json`. MCP: `.agents/mcp_config.json`. Cross-tool instructions: `AGENTS.md`, `GEMINI.md`. |
-| Global config paths | Shared App/CLI skills use `~/.gemini/config/skills/*/SKILL.md`; CLI also accepts legacy `~/.gemini/antigravity-cli/skills/*/SKILL.md` and `~/.gemini/skills/*/SKILL.md`. Existing compatibility pointers remain. CLI plugins use `~/.gemini/antigravity-cli/plugins/<plugin>/plugin.json`; shared plugins use `~/.gemini/config/plugins/<plugin>/plugin.json`. Shared agents, hooks and MCP remain below `~/.gemini/config/`. The toolkit emits no modular global rules. `~/.gemini/GEMINI.md` remains the shared instruction surface, with no inline agent or skill catalogue. |
-| Our generators | `scripts/generate_antigravity.py` (rules with activation frontmatter, workflows, canonical skill pointer), `scripts/generate_antigravity_hooks.py` (three-event schema, `run_command` matcher, and self-contained adapter), `scripts/registered_rules.py` (registered MCP rules only when Antigravity has the server configured), `scripts/generate_antigravity_agents.py` (native subagents and explicit tool mapping), `scripts/antigravity_plugin.py` (deterministic opt-in export/verify), and `scripts/mcp_editors.py` (transactional project/global MCP adapter). |
+| Global config paths | Shared App/CLI skills use `~/.gemini/config/skills/*/SKILL.md`; App 2.36+ and CLI 1.5.16 also discover `~/.agents/skills/*/SKILL.md`, with the Gemini path winning name conflicts. CLI also accepts legacy `~/.gemini/antigravity-cli/skills/*/SKILL.md` and `~/.gemini/skills/*/SKILL.md`. Toolkit keeps one canonical Gemini installation rather than duplicating names. CLI plugins use `~/.gemini/antigravity-cli/plugins/<plugin>/plugin.json`; shared plugins use `~/.gemini/config/plugins/<plugin>/plugin.json`. Shared agents, hooks and MCP remain below `~/.gemini/config/`. |
+| Our generators | `scripts/generate_antigravity.py` (rules/workflows/skill pointer), `scripts/generate_antigravity_hooks.py` (native hooks), `scripts/generate_antigravity_agents.py` (typed subagents), `scripts/antigravity_plugin.py` (opt-in plugin), `scripts/mcp_editors.py` (MCP), and `scripts/antigravity_harness.py` (audited Claude external-executor bridge). |
 | Install profiles | `minimal`: rules/workflows/skills only. `standard` and `strict`: add native hooks. `full`: additionally adds native agents. Global install follows the same gates under `~/.gemini/config/`; it never auto-installs the plugin. |
 | Plugin flow | `ai-toolkit antigravity-plugin export [output]` creates a self-contained ZIP with exact manifest fields `$schema`, `name`, `description`, rules, skills, agents, hooks, runtime, and LICENSE. Verify offline with `ai-toolkit antigravity-plugin verify <archive-or-dir>`, then install manually under `.agents/plugins/<plugin>/` for a workspace, `~/.gemini/antigravity-cli/plugins/<plugin>/` for CLI, or `~/.gemini/config/plugins/<plugin>/` for the IDE/shared product. Hook commands resolve from `${extensionPath}`. |
-| Tracked capabilities | Antigravity, agent manager, artifacts, MCP, workflows, rules, skills, hooks, six native hook events (three wired), subagents, agent permissions, plugins, global skills/hooks/agents, `AGENTS.md`, `GEMINI.md`, `serverUrl` |
-| Reviewed baseline / notes | The App and CLI release numbers are tracked separately. Native agent models remain `inherit`/`flash`/`pro`; toolkit agents preserve `inherit` and validate tool names. Antigravity defines `SessionStart`, `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, and `Stop`; the toolkit wires only `PreToolUse` (matcher `run_command`), `PreInvocation`, and `Stop`. Optional `SessionStart` is tracked without adding a handler. The shell command is `.toolCall.args.CommandLine`. Handlers run via `sh -c` from the directory containing `hooks.json` (agy 1.3.1 runtime observation, 2026-10-07). The adapter returns native camelCase payloads, object-shaped `injectSteps`, and bounded Stop continuation. MCP normalizes legacy input `url` into `serverUrl` and rejects `httpUrl`; optional arguments, environment, working directory, authentication and tool controls remain preserved. |
+| Tracked capabilities | Antigravity, agent manager, artifacts, MCP, workflows, rules, skills, hooks, six native hook events (three wired), subagents, agent permissions, plugins, global skills/hooks/agents, `AGENTS.md`, `GEMINI.md`, `serverUrl`, headless `stream-json`, exact model/agent selection, Gemini 4 Neon, third-party harness delegation |
+| Reviewed baseline / notes | Native agent frontmatter models remain `inherit`/`flash`/`pro`; Neon is selected separately by the headless `--model` slug. The Claude bridge passes a complete bounded task through stdin, never exports credentials, never uses dangerous permission bypass, and validates live model inventory, typed agent availability, structured success, isolated worktree cleanliness, hidden index flags, ignored paths and owned paths. It is available on Linux, macOS and WSL and fails closed on native Windows. Antigravity's native hook and MCP contracts remain unchanged. |
 | Doc access note | Docs are a JavaScript SPA, but the official search index exposes the current MCP guide and changelog text. Verify changelog claims against the dated official entry because the MCP guide's warning can lag schema releases. |
 
 ### Codex CLI
@@ -19788,7 +20194,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `codex-cli` |
-| Review 2026-11-18 | Classes A/C. GitHub lists CLI 0.169.1. The host model catalog includes GPT-6.2 Astra and Sol. Generated agent TOML leaves the model and reasoning effort to the session. [CLI release](https://github.com/openai/codex/releases/tag/rust-v0.169.1) · [Model catalog](https://learn.chatgpt.com/docs/models) |
+| Review 2026-12-02 | Classes A/C/D. GitHub lists CLI 0.172.0 as stable; 0.174.0-alpha is prerelease. Connected-app approvals and lazy optional MCP startup are host features. The deprecated `code_mode_host_grpc` setting is absent, and generated agent TOML leaves model and effort to the session. [CLI release](https://github.com/openai/codex/releases/tag/rust-v0.172.0) · [Model catalog](https://learn.chatgpt.com/docs/models) |
 | Docs | https://learn.chatgpt.com/docs/codex/cli (official Codex CLI documentation; local version observed during the 2026-09-23 review: codex-cli 0.155.1) |
 | Release notes | https://github.com/openai/codex/releases |
 | Config paths | **Instructions:** project `AGENTS.md` (root→cwd chain, closest wins) and global `~/.codex/AGENTS.md` (`$CODEX_HOME/AGENTS.md`; `~/.codex/AGENTS.override.md` takes precedence). NOTE: `~/AGENTS.md` is NOT a global-instruction surface — Codex only reads it if a session's cwd is exactly `$HOME`. Plus `.agents/skills/*/SKILL.md`, `.codex/agents/*.toml`, `~/.codex/agents/*.toml`, `.codex/hooks.json`, `~/.codex/hooks.json`, `.codex/config.toml` (project layers, root→cwd, closest wins, trusted projects only), `~/.codex/config.toml`. **Native plugins:** root `plugin.json` (portable Agent Plugins manifest), `.codex-plugin/plugin.json` (compatibility overlay), root `skills/*/SKILL.md`, default `hooks/hooks.json`, and `.agents/plugins/marketplace.json`. |
@@ -19805,10 +20211,10 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `opencode` |
-| Review 2026-11-18 | Classes A/B. V2 is `@opencode/cli` 2.3.1. The V1 `opencode-ai` package is 1.19.6. Toolkit agents emit six-digit hex colors and omit model overrides. The shared plugin has V2 `setup` and V1 `server` entry points for V1 1.18.29+. [V2 package](https://registry.npmjs.org/-/package/@opencode/cli/dist-tags) · [V1 package](https://registry.npmjs.org/-/package/opencode-ai/dist-tags) · [V2 agent schema](https://github.com/anomalyco/opencode/blob/v2.3.1/packages/schema/src/config/agent.ts) |
+| Review 2026-12-02 | Classes B/C/D. V2 is `@opencode/cli` 2.4.3; V1 remains 1.19.6. Nested global agents and MCP protocol auto-negotiation are documented, while generated flat agents and the dual V2/V1 plugin remain compatible. Deprecated `ctx.generate.text` is unused. [V2 release](https://github.com/anomalyco/opencode/releases/tag/v2.4.3) · [agents](https://opencode.ai/docs/agents/) · [MCP](https://opencode.ai/docs/mcp-servers/) |
 | Docs | https://opencode.ai/docs/ |
 | Release notes | https://github.com/sst/opencode/releases (redirects to anomalyco/opencode) |
-| Config paths | `opencode.json`, `opencode.jsonc`, `.opencode/agents/*.md`, `.opencode/commands/*.md`, `.opencode/plugins/*`, `.opencode/skills/*/SKILL.md`, `AGENTS.md`; skill fallback discovery: `.claude/skills/`, `.agents/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/`, `~/.agents/skills/`; V2 package/config surfaces: `skills/*.md`, `skills/**/SKILL.md`, `skills` array with local paths or HTTP URLs |
+| Config paths | `opencode.json`, `opencode.jsonc`, `.opencode/agents/*.md`, `~/.config/opencode/agents/**/*.md`, `.opencode/commands/*.md`, `.opencode/plugins/*`, `.opencode/skills/*/SKILL.md`, `AGENTS.md`; skill fallback discovery: `.claude/skills/`, `.agents/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/`, `~/.agents/skills/`; V2 package/config surfaces: `skills/*.md`, `skills/**/SKILL.md`, `skills` array with local paths or HTTP URLs |
 | Our generators | `scripts/generate_opencode.py`, `scripts/generate_opencode_agents.py`, `scripts/generate_opencode_commands.py`, `scripts/generate_opencode_json.py`, `scripts/generate_opencode_plugin.py`, `scripts/generate_opencode_skills.py` |
 | Native skills delivery | `profile=full` copies complete skill directories to the native project/global roots. Lower profiles use compatibility discovery and remove only toolkit-managed native copies. |
 | Hook isolation | Tool hooks preserve native `sessionID` as normalized `session_id`; exit code 2 from a blocking pre-tool guard is raised back to OpenCode instead of being ignored. |
@@ -19974,7 +20380,7 @@ Unlike other toolkits that put safety rules in documentation only, ai-toolkit en
 
 Hook logic lives in `app/hooks/*.sh` — not inline JSON one-liners. Scripts are copied to `~/.softspark/ai-toolkit/hooks/` on install and referenced from `~/.claude/settings.json`. Easy to read, debug, and extend.
 
-**14 lifecycle events / 28 global hook entries:**
+**15 lifecycle events / 29 global hook entries:**
 
 | Event | Script | Action |
 |-------|--------|--------|
@@ -20270,6 +20676,11 @@ Native Windows keeps the legacy workflow and catalogue-pointer output. Use WSL
 to generate the same-named skills, run `/migrate-workflows` in Antigravity App
 2.12.0 or later, or follow the manual steps for the IDE and CLI.
 [Official migration guide](https://antigravity.google/docs/migration/workflows-to-skills/)
+
+The Claude-to-Antigravity external executor also requires POSIX process-group
+isolation so a timeout can terminate the runtime and all child processes. It is
+available on Linux, macOS and WSL. Native Windows suppresses the capability hint
+and the wrapper fails closed before invoking `agy`.
 
 ## Verification
 

@@ -3,9 +3,9 @@ title: "AI Toolkit - MCP Editor Compatibility"
 category: reference
 service: ai-toolkit
 tags: [mcp, editors, compatibility, codex, cursor, antigravity]
-version: "1.5.0"
+version: "1.6.0"
 created: "2026-04-12"
-last_updated: "2026-10-08"
+last_updated: "2026-12-02"
 description: "Official MCP support matrix and native config targets for editors supported by ai-toolkit."
 ---
 
@@ -28,7 +28,7 @@ ai-toolkit keeps `.mcp.json` as the project-level canonical template format and 
 | Roo Code | project | `.roo/mcp.json` | Mirrors `mcpServers` into the documented project-level MCP file |
 | Windsurf | global | `~/.codeium/windsurf/mcp_config.json` | Global-only JSON config |
 | Cline | global | `~/.cline/data/settings/cline_mcp_settings.json` | Global-only JSON config |
-| Augment | global | `~/.augment/settings.json` | Global-only JSON settings file |
+| Augment | project + global | `.augment/settings.json`, `~/.augment/settings.json` | Merges `mcpServers` into JSON or JSONC while preserving comments, trailing commas, unrelated bytes, and user-owned servers |
 | Codex CLI | project + global | `.codex/config.toml`, `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`) | Renders validated TOML `mcp_servers` tables inside a managed block while preserving unrelated bytes and comments |
 
 ## Unsupported for Automatic Install
@@ -81,6 +81,7 @@ When `.mcp.json` exists in a project, `ai-toolkit install --local` mirrors its s
 - `.github/mcp.json` when `--editors copilot` is selected
 - `.agents/mcp_config.json` when `--editors antigravity` is selected
 - `.roo/mcp.json` when `--editors roo` is selected
+- `.augment/settings.json` when `--editors augment` is selected
 - `.codex/config.toml` when `--editors codex` is selected; project config is
   active only after the repository `.codex` layer is trusted
 
@@ -100,7 +101,10 @@ unsupported legacy `httpUrl` field before any file in the transaction changes.
 `CODEX_HOME` and `COPILOT_HOME` replace their editors' default user config
 roots. They never relocate project files.
 
-Global-only clients are configured explicitly via `ai-toolkit mcp install --editor ...`.
+Augment project and global settings accept JSONC. The adapter updates only the
+managed `mcpServers` entries and preserves comments, trailing commas and
+unrelated formatting. Global-only clients are configured explicitly via
+`ai-toolkit mcp install --editor ...`.
 
 ## Uninstall
 

@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-11-18T00:31:06Z",
+  "last_run": "2026-12-02T12:02:52Z",
   "schema_version": 1,
   "tools": {
     "aider": {
@@ -24,7 +24,7 @@
       }
     },
     "augment": {
-      "docs_hash": "a5da718bde608207",
+      "docs_hash": "e7c22acc13b68f77",
       "headings": [
         "Getting started",
         "Introducing Auggie CLI",
@@ -37,11 +37,13 @@
         "ACP Mode": false,
         "Agent mode": false,
         "Auggie CLI": true,
+        "JSONC settings": false,
         "MCP": false,
         "Next Edit": false,
         "Notification": false,
         "PostToolUse": false,
         "PreToolUse": false,
+        "PromptSubmit": false,
         "SKILL.md": false,
         "SessionEnd": false,
         "SessionStart": false,
@@ -50,11 +52,12 @@
         "always_apply": false,
         "context engine": true,
         "custom commands": false,
+        "project mcpServers": false,
         "subagents": false
       }
     },
     "claude-app": {
-      "docs_hash": "9f88162622d8473d",
+      "docs_hash": "4f9090864e51a902",
       "headings": [
         "Add global and folder instructions",
         "Availability",
@@ -97,7 +100,7 @@
       }
     },
     "claude-code": {
-      "docs_hash": "8211a90d5c5eddaf",
+      "docs_hash": "2a100ecebde699cd",
       "headings": [
         "Code review and pull requests",
         "Core concepts",
@@ -133,6 +136,7 @@
         "PostToolUseFailure": false,
         "PreCompact": false,
         "PreModelSwitch": false,
+        "PreSkillShellCommand": false,
         "PreToolUse": false,
         "SKILL.md": false,
         "SessionEnd": false,
@@ -167,10 +171,10 @@
         "userConfig": false,
         "workflows": true
       },
-      "version": "2.1.327 (Claude Code)"
+      "version": "2.1.334 (Claude Code)"
     },
     "cline": {
-      "docs_hash": "4e450f3c22bc024d",
+      "docs_hash": "994c20204789b66b",
       "headings": [
         "API Reference",
         "Applications",
@@ -218,7 +222,7 @@
       }
     },
     "codex-cli": {
-      "docs_hash": "7504f67b0d66cb64",
+      "docs_hash": "8b1714e1e4462d7a",
       "headings": [
         "API Reference",
         "Advanced deployment",
@@ -375,33 +379,37 @@
         "plugin.json": false,
         "sandbox": true
       },
-      "version": "codex-cli 0.169.0"
+      "version": "codex-cli 0.172.0"
     },
     "cursor": {
-      "docs_hash": "382775229fffd98a",
+      "docs_hash": "073c2175060008a2",
       "headings": [
-        "Agent",
-        "Agent SDK",
-        "CLI",
-        "Cloud Agents",
-        "Command Palette",
-        "Cursor Documentation",
-        "Customize",
-        "Get Started",
-        "Integrations",
-        "Models",
+        "Agents Window",
+        "Connect your workflow",
+        "Customize the Agents Window",
+        "Downloads",
+        "Find and fix bugs",
+        "Get started",
+        "Help",
+        "Models and pricing",
         "More resources",
-        "Origin",
-        "SDK",
+        "Open the Agents Window",
+        "Plan and build features",
+        "Release notes",
+        "Review changes",
         "Start here",
-        "Teams &amp; Enterprise",
-        "What you can do with Cursor"
+        "Understand your code",
+        "What you can do"
       ],
       "markers": {
         ".cursor/rules": false,
+        ".grok/agents": false,
+        ".grok/hooks": false,
+        ".grok/skills": false,
         "AGENTS.md": false,
-        "Agent Mode": true,
+        "Agent Mode": false,
         "Composer": true,
+        "Grok Build Terminal UI": false,
         "cursorrules": false,
         "hooks.json": false,
         "mcp.json": false,
@@ -411,7 +419,7 @@
       }
     },
     "gemini-cli": {
-      "docs_hash": "91f14a5956e13c8a",
+      "docs_hash": "43ce94cdcd300deb",
       "headings": [
         "Breadcrumbs",
         "Directory actions",
@@ -452,7 +460,7 @@
       "version": "0.57.0"
     },
     "github-copilot": {
-      "docs_hash": "4bddce4094dfe11e",
+      "docs_hash": "b1e52d165e20c295",
       "headings": [
         "About GitHub Copilot",
         "About GitHub Copilot agents",
@@ -493,8 +501,11 @@
       "docs_hash": "5e1e134d21000bd5",
       "headings": [],
       "markers": {
+        "--agent": false,
+        "--model": false,
         "AGENTS.md": false,
         "GEMINI.md": false,
+        "Gemini 4 Neon": false,
         "MCP": false,
         "PostInvocation": false,
         "PostToolUse": false,
@@ -508,17 +519,20 @@
         "global agents": false,
         "global hooks": false,
         "global skills": false,
+        "headless mode": false,
         "hooks": false,
         "plugins": false,
         "rules": false,
         "serverUrl": false,
         "skills": false,
+        "stream-json": false,
         "subagents": false,
+        "third-party harness": false,
         "workflows": false
       }
     },
     "opencode": {
-      "docs_hash": "6616f6a53b5cff5f",
+      "docs_hash": "20477fd4879a5cef",
       "headings": [
         "CLI",
         "Connect",
@@ -581,7 +595,7 @@
       }
     },
     "windsurf": {
-      "docs_hash": "e5f1382e8b03b5e0",
+      "docs_hash": "e32618d0ed389f60",
       "headings": [
         "Accounts",
         "Agent Command Center",

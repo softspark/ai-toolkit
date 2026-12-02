@@ -55,7 +55,11 @@ def _remove_if_pristine(content: bytes, *, directory: Path) -> bytes | None:
     if hashlib.sha256(normalized).hexdigest() in LEGACY_LOCAL_DIGESTS:
         return None
     legacy_path = f'"{directory / ".aider-ai-toolkit-CONVENTIONS.md"}"'
-    if any(rest == _global_body(legacy_path, model).encode() for model in LEGACY_GLOBAL_MODELS):
+    if any(
+        rest == _global_body(legacy_path, model, architect_enabled=enabled).encode()
+        for model in LEGACY_GLOBAL_MODELS
+        for enabled in (True, False)
+    ):
         return None
     return content
 
@@ -87,11 +91,11 @@ def render_local_config() -> str:
     return _stamp(f"""# Project defaults: edit this file to customize Aider. Reinstalls preserve it.
 # Aider docs: https://aider.chat/docs/config/aider_conf.html
 
-# Use the architect mode for complex tasks, aligned with our 2-phase workflow
-architect: true
-# Auto-accept architect proposals (default: true in aider >=0.82). Set to false
-# if you want to approve every architect-mode edit manually.
-auto-accept-architect: true
+# Architect Mode is disabled for fresh configurations while aider-chat <=0.86.2
+# has no patched release for CVE-2026-10175 / GHSA-7w7m-v5vp-w699.
+# Existing user configuration is preserved on reinstall and update.
+architect: false
+auto-accept-architect: false
 
 # Read project rules (loaded as read-only context)
 read:
@@ -142,11 +146,17 @@ attribute-commit-message-committer: false
 """)
 
 
-def _global_body(quoted_path: str, model: str) -> str:
+def _global_body(quoted_path: str, model: str, *, architect_enabled: bool = False) -> str:
+    enabled = "true" if architect_enabled else "false"
+    safety_comment = (
+        "" if architect_enabled
+        else "# Disabled for fresh configurations while CVE-2026-10175 has no patched release.\n"
+    )
     return f"""# Aider docs: https://aider.chat/docs/config/aider_conf.html
 
-architect: true
-auto-accept-architect: true
+{safety_comment}\
+architect: {enabled}
+auto-accept-architect: {enabled}
 
 read:
   - {quoted_path}

@@ -69,6 +69,11 @@ to generate the same-named skills, run `/migrate-workflows` in Antigravity App
 2.12.0 or later, or follow the manual steps for the IDE and CLI.
 [Official migration guide](https://antigravity.google/docs/migration/workflows-to-skills/)
 
+The Claude-to-Antigravity external executor also requires POSIX process-group
+isolation so a timeout can terminate the runtime and all child processes. It is
+available on Linux, macOS and WSL. Native Windows suppresses the capability hint
+and the wrapper fails closed before invoking `agy`.
+
 ## Verification
 
 Windows contributors run the full development suite in WSL. The suite exercises

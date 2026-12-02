@@ -50,7 +50,7 @@ VALID_HOOK_EVENTS = frozenset({
     "SessionStart", "SessionEnd", "UserPromptSubmit", "Notification",
     "MessageDisplay",
     # Tool lifecycle
-    "PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch",
+    "PreSkillShellCommand", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch",
     # Turn lifecycle
     "Stop", "StopFailure", "UserPromptExpansion",
     # Subagent lifecycle
@@ -1299,6 +1299,23 @@ def validate_planned_assets(tk_dir: Path, vr: ValidationResult) -> None:
         else:
             vr.error(f"Missing or empty {rel_path}")
 
+    ecosystem_registry = tk_dir / "scripts" / "ecosystem_tools.json"
+    if ecosystem_registry.is_file():
+        def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+            document: dict[str, object] = {}
+            for key, value in pairs:
+                if key in document:
+                    raise ValueError(f"duplicate JSON key: {key}")
+                document[key] = value
+            return document
+
+        try:
+            with ecosystem_registry.open(encoding="utf-8") as handle:
+                json.load(handle, object_pairs_hook=reject_duplicate_keys)
+            print("  OK: ecosystem registry has no duplicate JSON keys")
+        except (json.JSONDecodeError, OSError, ValueError) as error:
+            vr.error(f"Invalid ecosystem registry JSON: {error}")
+
     # Validate plugin manifest JSON
     plugin_manifest = tk_dir / "app" / ".claude-plugin" / "plugin.json"
     if plugin_manifest.is_file():
@@ -1558,6 +1575,8 @@ def _count_bats_tests(tk_dir: Path) -> str:
         return ""
     total = 0
     for bats_file in tests_dir.glob("*.bats"):
+        if not bats_file.is_file():
+            continue
         content = bats_file.read_text(encoding="utf-8")
         total += len(re.findall(r"^@test ", content, re.MULTILINE))
     return str(total) if total > 0 else ""
@@ -1678,12 +1697,13 @@ def _validate_version_sync(tk_dir: Path, vr: ValidationResult) -> None:
 _NATIVE_HOOK_EDITORS = {"claude", "opencode"}
 
 # generate_<stem>_hooks.py stems that belong to an existing README platform key.
-_HOOK_STEM_ALIAS = {"devin": "windsurf"}
+_HOOK_STEM_ALIAS = {"devin": "windsurf", "grok": "cursor"}
 
 # README platform label (lowercased) -> canonical editor key.
 _README_PLATFORM_KEY = {
     "claude code": "claude",
     "cursor": "cursor",
+    "cursor / grok build": "cursor",
     "windsurf": "windsurf",
     "windsurf (devin desktop)": "windsurf",
     "gemini cli": "gemini",

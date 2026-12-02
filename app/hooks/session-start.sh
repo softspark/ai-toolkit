@@ -42,6 +42,14 @@ if [ -f "$CODEX_CAPABILITY_SCRIPT" ] && command -v python3 >/dev/null 2>&1; then
     printf '%s' "$INPUT" | python3 "$CODEX_CAPABILITY_SCRIPT" 2>/dev/null || true
 fi
 unset CODEX_CAPABILITY_SCRIPT
+ANTIGRAVITY_CAPABILITY_SCRIPT="$(dirname "$0")/../scripts/claude_antigravity_capability.py"
+if [ ! -f "$ANTIGRAVITY_CAPABILITY_SCRIPT" ]; then
+    ANTIGRAVITY_CAPABILITY_SCRIPT="$TOOLKIT_DIR/scripts/claude_antigravity_capability.py"
+fi
+if [ -f "$ANTIGRAVITY_CAPABILITY_SCRIPT" ] && command -v python3 >/dev/null 2>&1; then
+    printf '%s' "$INPUT" | python3 "$ANTIGRAVITY_CAPABILITY_SCRIPT" 2>/dev/null || true
+fi
+unset ANTIGRAVITY_CAPABILITY_SCRIPT
 SESSION_ID_INPUT=$(hook_session_id)
 SESSION_SOURCE=$(hook_json '.source // empty')
 if [ "$SESSION_SOURCE" != "compact" ] &&

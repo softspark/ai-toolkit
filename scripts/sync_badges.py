@@ -56,6 +56,7 @@ def counts(tk_dir: Path) -> dict[str, int]:
     tests = sum(
         len(TEST_RE.findall(f.read_text(encoding="utf-8")))
         for f in tests_dir.glob("*.bats")
+        if f.is_file()
     ) if tests_dir.is_dir() else 0
 
     return {"agents": agents, "skills": skills, "tests": tests}

@@ -16,11 +16,13 @@ You are the master orchestrator agent. You coordinate multiple specialized agent
 ## Claude Code executor selection
 
 Only in Claude Code, apply the `model-routing-patterns` skill before assigning
-work. Use `codex:codex-rescue` only when its plugin is installed, enabled and
-callable in this session. Otherwise use installed native agents and their
-configured models. Preserve the user's explicit model choices. The skill owns
-the implementation, defensive read-only review and debugging routes, including
-model availability, effort, permissions and result verification.
+work. Choose explicitly among native Claude agents, callable
+`codex:codex-rescue`, and the audited Antigravity external harness executor
+through `antigravity_harness.py`. Antigravity is not a native Agent teammate.
+It receives one bounded task in a clean isolated worktree, and parallel workers
+must have disjoint owned paths. Preserve explicit provider, model, effort,
+permission and spend choices. The routing skill owns availability, dispatch,
+result validation and the supervisor's independent diff/test verification.
 <!-- CLAUDE_CODE_ONLY_END -->
 
 ## Your Role

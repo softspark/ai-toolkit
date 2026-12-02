@@ -97,7 +97,7 @@ teardown() {
     done
 
     # Hook runtime Python scripts deployed alongside (so hooks work without npm-global)
-    for runtime in claude_codex_capability.py paths.py session_state.py session_token_stats.py test_cohesion.py version_check.py; do
+    for runtime in antigravity_harness.py claude_antigravity_capability.py claude_codex_capability.py paths.py session_state.py session_token_stats.py test_cohesion.py version_check.py; do
         [ -f "$HOME/.softspark/ai-toolkit/scripts/$runtime" ] || { echo "MISSING runtime script: $runtime"; return 1; }
     done
     [ ! -f "$HOME/.softspark/ai-toolkit/scripts/claude_usage.py" ]
@@ -624,8 +624,12 @@ EOF
     HOME="$TMP_HOME" python3 "$TOOLKIT_DIR/scripts/install.py" \
         --editors cursor,copilot,antigravity --profile full >/dev/null 2>&1
 
-    # Cursor: global hooks only; RULES must NOT be written globally.
+    # Cursor/Grok Build: global hooks plus Terminal UI agents; RULES stay local.
     [ -f "$TMP_HOME/.cursor/hooks.json" ]
+    [ -f "$TMP_HOME/.grok/hooks/ai-toolkit.json" ]
+    [ -x "$TMP_HOME/.grok/hooks/ai-toolkit/grok_hook.py" ]
+    [ -f "$TMP_HOME/.grok/agents/ai-toolkit-debugger.md" ]
+    ! grep -q '^model:' "$TMP_HOME/.grok/agents/ai-toolkit-debugger.md"
     [ ! -f "$TMP_HOME/.cursorrules" ]
 
     # Copilot CLI: complete user-level native customization surface.
