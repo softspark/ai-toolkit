@@ -7,6 +7,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **OpenCode skills beside user symlinks.** A global `--profile full` install
+  aborted with "Refusing symlinked OpenCode skill destination" when
+  `~/.config/opencode/skills/` held a user-linked skill, such as one installed
+  for another tool. The generator now preserves a symlinked skill directory or
+  `SKILL.md` under its entry name without following the link, and still never
+  writes through it.
+
 ## v6.3.1 - Installed PRD visual companion (2026-12-02)
 
 ### Fixed

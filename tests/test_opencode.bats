@@ -301,6 +301,47 @@ PY
     rm -rf "$tmp"
 }
 
+@test "opencode: skills preserve user symlinks without following them" {
+    tmp="$(mktemp -d)"
+    source="$tmp/source"
+    out="$tmp/out"
+    external="$tmp/external"
+    skills="$out/.opencode/skills"
+    mkdir -p "$source/alpha" "$source/sample" "$external/linked" "$external/sample" "$skills/real"
+    for name in alpha sample; do
+        printf -- '---\nname: %s\ndescription: Toolkit %s\n---\ntoolkit body\n' \
+            "$name" "$name" > "$source/$name/SKILL.md"
+    done
+    printf -- '---\nname: linked\ndescription: User linked\n---\nlinked body\n' \
+        > "$external/linked/SKILL.md"
+    printf -- '---\nname: sample\ndescription: User sample\n---\nuser body\n' \
+        > "$external/sample/SKILL.md"
+    cp "$external/linked/SKILL.md" "$external/real-skill.md"
+    ln -s "$external/linked" "$skills/linked"
+    ln -s "$external/sample" "$skills/sample"
+    ln -s "$external/real-skill.md" "$skills/real/SKILL.md"
+
+    run python3 - "$TOOLKIT_DIR" "$out" "$source" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, f"{sys.argv[1]}/scripts")
+from generate_opencode_skills import cleanup, generate
+print(generate(Path(sys.argv[2]), source_root=Path(sys.argv[3])))
+print(cleanup(Path(sys.argv[2])))
+PY
+
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"(1, 0, 1)"* ]]
+    [[ "$output" == *"(1, 3)"* ]]
+    [ "$(readlink "$skills/linked")" = "$external/linked" ]
+    [ "$(readlink "$skills/sample")" = "$external/sample" ]
+    [ "$(readlink "$skills/real/SKILL.md")" = "$external/real-skill.md" ]
+    grep -q 'user body' "$external/sample/SKILL.md"
+    [ "$(ls -A "$external/sample")" = SKILL.md ]
+    [ ! -e "$skills/alpha" ]
+    rm -rf "$tmp"
+}
+
 @test "opencode: skills refresh managed resources while retaining user extras" {
     tmp="$(mktemp -d)"
     source="$tmp/source"

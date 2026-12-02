@@ -254,13 +254,14 @@ def _user_skill_names(destination_root: Path) -> set[str]:
         return set()
     names: set[str] = set()
     for path in sorted(destination_root.iterdir()):
-        if path.is_symlink():
-            raise RuntimeError(f"Refusing symlinked OpenCode skill destination: {path}")
+        # A user-linked skill is preserved under its entry name; the link is
+        # never followed, so its target can neither be read nor written.
+        if path.is_symlink() or (path / "SKILL.md").is_symlink():
+            names.add(path.name)
+            continue
         if not path.is_dir() or _is_managed_skill(path):
             continue
         skill_file = path / "SKILL.md"
-        if skill_file.is_symlink():
-            raise RuntimeError(f"Refusing symlinked OpenCode skill destination: {skill_file}")
         if not skill_file.is_file():
             continue
         name = frontmatter_field(skill_file, "name")
