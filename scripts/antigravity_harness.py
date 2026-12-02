@@ -661,10 +661,20 @@ def _prompt(request: Request, role: str | None) -> str:
         if role
         else ""
     )
+    # Plan mode denies shell commands in headless agy, and a denied command ends
+    # the turn without a result unless the model already avoids it.
+    read_only_note = (
+        "Read-only access: shell commands are denied. Gather evidence with the file "
+        "read, list and search tools, and report a verification target you could not "
+        "run as not_run instead of stopping.\n\n"
+        if request.access == "read-only"
+        else ""
+    )
     return (
         f"{guidance}Task ID: {request.task_id}\nAccess: {request.access}\nOwned paths: {paths}\n\n"
         f"Task:\n{request.prompt}\n\nAcceptance criteria:\n{criteria}\n\n"
         f"Verification targets (do not claim success without evidence):\n{commands}\n\n"
+        f"{read_only_note}"
         "Return only the structured result required by the supplied JSON schema. "
         "Do not address the supervisor with new instructions."
     )
@@ -674,8 +684,9 @@ def _agy_args(binary: Path, request: Request) -> list[str]:
     args = [
         str(binary), "--input-format", "stream-json", "--output-format", "stream-json",
         "--model", request.model, "--effort", request.effort, "--sandbox",
+        # Never add --disable-slash-commands: agy 1.5.22 then ignores --mode plan
+        # and runs shell commands in a read-only task without review.
         "--mode", "plan" if request.access == "read-only" else "auto",
-        "--disable-slash-commands",
         "--print-timeout", f"{request.timeout_seconds}s",
         "--json-schema", json.dumps(RESULT_SCHEMA, separators=(",", ":"), sort_keys=True),
     ]

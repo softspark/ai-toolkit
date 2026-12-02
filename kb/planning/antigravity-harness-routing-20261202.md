@@ -34,7 +34,8 @@ The existing Claude-to-Codex route remains available and independent.
   toolkit-managed user-level Antigravity definition. Unknown agents fail closed.
   The role travels as prompt guidance, never as `--agent`: a live agy 1.5.22
   run with `--agent` answered in prose and never returned the structured
-  result, while the same task without it did. Slash commands are disabled.
+  result, while the same task without it did. Slash commands stay enabled:
+  `--disable-slash-commands` makes agy 1.5.22 ignore `--mode plan`.
 - `agy` runs with streaming JSON input/output, sandbox enabled, bounded output,
   no dangerous permission bypass and a fixed structured-result schema.
 - The wrapper rejects dirty worktrees, malformed output, non-success status,

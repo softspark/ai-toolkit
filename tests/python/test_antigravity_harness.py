@@ -75,10 +75,12 @@ def _fake_agy(path: Path, mode: str = "success") -> Path:
         "    print(('gemini-4-hydrogen-high' if mode == 'unknown-model' else 'gemini-4-neon-high') + '\\tModel')\n"
         "    if mode == 'mutate-binary': pathlib.Path(sys.argv[0]).write_text(pathlib.Path(sys.argv[0]).read_text() + '# changed\\n')\n"
         "else:\n"
-        "    if '--agent' in args or '--disable-slash-commands' not in args: raise SystemExit(5)\n"
+        "    if '--agent' in args or '--disable-slash-commands' in args: raise SystemExit(5)\n"
         "    request = json.loads(sys.stdin.readline())\n"
         "    content = request.get('message', {}).get('content', '')\n"
         "    if request.get('event') != 'user' or 'Review authentication boundaries.' not in content: raise SystemExit(4)\n"
+        "    plan = args[args.index('--mode') + 1] == 'plan'\n"
+        "    if plan != ('Read-only access: shell commands are denied.' in content): raise SystemExit(7)\n"
         "    if mode == 'role' and not content.startswith('Role guidance (security-auditor)'): raise SystemExit(6)\n"
         "    if mode == 'role' and 'Check every trust boundary before reporting.' not in content: raise SystemExit(6)\n"
         "    if mode == 'no-role' and 'Role guidance' in content: raise SystemExit(6)\n"
@@ -182,7 +184,10 @@ def test_valid_read_only_run_uses_stream_json_and_returns_audit(tmp_path: Path) 
     assert "--input-format" in payload["audit"]["argv"]
     assert payload["audit"]["argv"][0].endswith("/trusted-bin/agy")
     assert "--agent" not in payload["audit"]["argv"]
-    assert "--disable-slash-commands" in payload["audit"]["argv"]
+    # agy 1.5.22 ignores --mode plan when slash-command expansion is disabled.
+    assert "--disable-slash-commands" not in payload["audit"]["argv"]
+    mode_index = payload["audit"]["argv"].index("--mode")
+    assert payload["audit"]["argv"][mode_index + 1] == "plan"
     assert payload["agent_inventory_source"] == "managed-config"
     assert "Review authentication boundaries" not in " ".join(payload["audit"]["argv"])
 
@@ -468,7 +473,7 @@ def test_timeout_kills_harness_process(tmp_path: Path) -> None:
     binary = _fake_agy(tmp_path / "agy", "timeout")
     message = json.dumps({"event": "user", "message": {"content": "Review authentication boundaries."}})
     with pytest.raises(harness.HarnessError, match="timeout") as error:
-        harness._run_bounded([str(binary), "--disable-slash-commands"], (message + "\n").encode(), tmp_path, 1)
+        harness._run_bounded([str(binary), "--mode", "auto"], (message + "\n").encode(), tmp_path, 1)
     assert error.value.code == "TIMEOUT"
 
 

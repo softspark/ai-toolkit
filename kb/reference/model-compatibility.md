@@ -124,7 +124,9 @@ optional canonical agent independently, and uses sandboxed stream-json without
 dangerous permission bypass. The agent role comes from the trusted
 toolkit-managed Antigravity definition and travels as guidance in the task
 prompt: agy 1.5.22 never returns a `--json-schema` result from a custom
-`--agent` session. Slash-command expansion is disabled for the task text.
+`--agent` session. The wrapper never passes `--disable-slash-commands`:
+with it agy 1.5.22 warns that `--mode plan` has no effect and runs shell
+commands in a read-only task.
 The role does not restrict tools: the definition's `tools:` list is not
 applied, and a live run under the former `--agent` route already used tools
 outside that list. Treat the role as guidance and rely on the access mode,
