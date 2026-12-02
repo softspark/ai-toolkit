@@ -18549,7 +18549,12 @@ optional canonical agent independently, and uses sandboxed stream-json without
 dangerous permission bypass. The agent role comes from the trusted
 toolkit-managed Antigravity definition and travels as guidance in the task
 prompt: agy 1.5.22 never returns a `--json-schema` result from a custom
-`--agent` session. Slash-command expansion is disabled for the task text. The bridge validates the terminal status,
+`--agent` session. Slash-command expansion is disabled for the task text.
+The role does not restrict tools: the definition's `tools:` list is not
+applied, and a live run under the former `--agent` route already used tools
+outside that list. Treat the role as guidance and rely on the access mode,
+owned paths and the supervisor's diff review. Configured MCP servers stay
+reachable, so a filesystem server can expose paths outside the worktree. The bridge validates the terminal status,
 structured result, bounded/redacted diagnostics, changed paths and access mode.
 Codex and Antigravity may work in parallel only on disjoint owned paths.
 This route requires Linux, macOS or WSL process-group isolation. Native Windows

@@ -95,7 +95,10 @@ The named agent must have a trusted toolkit-managed Antigravity definition
 (`--profile full`); its name does not select a model. The wrapper sends that
 role as guidance inside the task prompt, not as `agy --agent`, because a custom
 agent session never returns the structured result, and it disables slash
-commands so task text cannot expand into commands or skills.
+commands so task text cannot expand into commands or skills. The role is
+guidance, not a tool boundary: its `tools:` list is not applied and the session
+keeps every agy tool. Protection comes from the access mode, sandbox, isolated
+worktree and the owned-path and diff checks.
 
 Use a clean isolated worktree. Concurrent Codex, Antigravity and native workers
 must have disjoint owned paths. Read-only work may change no file. Write work
