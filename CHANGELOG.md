@@ -7,7 +7,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## Unreleased
+## v6.3.2 - Antigravity agent roles and OpenCode symlinks (2026-12-02)
 
 ### Fixed
 

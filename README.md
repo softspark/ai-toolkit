@@ -8,14 +8,15 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2050%20passing-success)](tests/)
 
-## What's New in v6.3.1
+## What's New in v6.3.2
 
-- **Run the installed PRD visual companion.** `/write-a-prd` now resolves its
-  browser helper through `${CLAUDE_SKILL_DIR}`, so it works from an installed
-  skill regardless of the current directory. The helper also supports `--help`
-  and carries the required Apache-2.0 SPDX header.
-- **Verify every shipped skill helper.** The release smoke now fails when any
-  skill with a `scripts/` directory omits a documented, installed-safe invocation.
+- **Delegate to Antigravity with an agent role.** Bridge requests that named an
+  agent always failed, because `agy --agent` never returns the structured
+  result. The role now travels as guidance in the task prompt, read from the
+  trusted toolkit-managed definition, and slash-command expansion is disabled.
+- **Install `--profile full` next to your own OpenCode skills.** A user-linked
+  skill in `~/.config/opencode/skills/` no longer aborts the global install; it
+  is preserved and never followed or written through.
 
 ### v6.3.0 highlights
 

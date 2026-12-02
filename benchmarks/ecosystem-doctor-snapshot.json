@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-02T12:02:52Z",
+  "last_run": "2026-12-02T20:24:48Z",
   "schema_version": 1,
   "tools": {
     "aider": {
@@ -57,7 +57,7 @@
       }
     },
     "claude-app": {
-      "docs_hash": "4f9090864e51a902",
+      "docs_hash": "dc1bd53403b63ed8",
       "headings": [
         "Add global and folder instructions",
         "Availability",
@@ -100,7 +100,7 @@
       }
     },
     "claude-code": {
-      "docs_hash": "2a100ecebde699cd",
+      "docs_hash": "9f509bdd3cc69a23",
       "headings": [
         "Code review and pull requests",
         "Core concepts",
@@ -174,7 +174,7 @@
       "version": "2.1.334 (Claude Code)"
     },
     "cline": {
-      "docs_hash": "994c20204789b66b",
+      "docs_hash": "213532e4512682dd",
       "headings": [
         "API Reference",
         "Applications",
@@ -222,7 +222,7 @@
       }
     },
     "codex-cli": {
-      "docs_hash": "8b1714e1e4462d7a",
+      "docs_hash": "63aa024756c2089a",
       "headings": [
         "API Reference",
         "Advanced deployment",
@@ -379,10 +379,10 @@
         "plugin.json": false,
         "sandbox": true
       },
-      "version": "codex-cli 0.172.0"
+      "version": "codex-cli 0.173.0"
     },
     "cursor": {
-      "docs_hash": "073c2175060008a2",
+      "docs_hash": "facd3d1d33302d08",
       "headings": [
         "Agents Window",
         "Connect your workflow",
@@ -419,7 +419,7 @@
       }
     },
     "gemini-cli": {
-      "docs_hash": "43ce94cdcd300deb",
+      "docs_hash": "24837081abae5ab2",
       "headings": [
         "Breadcrumbs",
         "Directory actions",
@@ -460,7 +460,7 @@
       "version": "0.57.0"
     },
     "github-copilot": {
-      "docs_hash": "b1e52d165e20c295",
+      "docs_hash": "37976371e0552049",
       "headings": [
         "About GitHub Copilot",
         "About GitHub Copilot agents",
@@ -595,7 +595,7 @@
       }
     },
     "windsurf": {
-      "docs_hash": "e32618d0ed389f60",
+      "docs_hash": "cc4a09c13438c8b4",
       "headings": [
         "Accounts",
         "Agent Command Center",
