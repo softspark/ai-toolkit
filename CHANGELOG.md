@@ -17,6 +17,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   for another tool. The generator now preserves a symlinked skill directory or
   `SKILL.md` under its entry name without following the link, and still never
   writes through it.
+- **Antigravity tasks with an agent role.** Every bridge request that named an
+  agent failed with `TASK_FAILED`: under `agy --agent` the model answered in
+  prose and never returned the structured result. The wrapper now reads the
+  role from the trusted toolkit-managed Antigravity definition and sends it as
+  guidance in the task prompt, and rejects a run whose runtime loads an agent.
+  The unused `agy agent` inventory call is gone.
+
+### Security
+
+- **No slash-command expansion in delegated tasks.** The Antigravity bridge
+  passes `--disable-slash-commands`, so task text cannot trigger agy commands
+  or skills.
 
 ## v6.3.1 - Installed PRD visual companion (2026-12-02)
 

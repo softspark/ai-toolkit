@@ -28,7 +28,7 @@ configured role in delegation examples unless the user requests an override.
 | Codex | Client model picker/configuration and native custom-agent configuration | Generated agents omit model overrides, preserving the host's selection; Claude skill `effort` is not a Codex reasoning setting |
 | Copilot | Account/client model availability, picker and supported custom-agent configuration | Generated agents omit provider-specific model defaults; Claude aliases are not portable Copilot model IDs |
 | Other editor agents | Cursor and Antigravity emit `model: inherit`. Augment, Gemini and OpenCode omit the model field. | Each host resolves its own model selection. |
-| Antigravity headless executor | Exact `agy --model` slug and optional exact `--agent`, independent of generated agent frontmatter | Claude may delegate only through the audited task bridge; no alias translation, credential export or raw-proxy use |
+| Antigravity headless executor | Exact `agy --model` slug; an optional canonical role is sent as prompt guidance from the managed agent definition, never as `--agent` | Claude may delegate only through the audited task bridge; no alias translation, credential export or raw-proxy use |
 | Aider | New toolkit configuration files set `model` and `editor-model` to `claude-sonnet-5-5` | The global installer preserves an existing configuration file. |
 | API examples | Explicit provider model ID plus that model's endpoint and capability contract | Receive configured models, budgets and rates; application fallback must use an approved compatible set |
 
@@ -121,7 +121,10 @@ The Antigravity route invokes the unmodified `agy` runtime through
 `scripts/antigravity_harness.py`. It accepts a complete bounded task in a clean
 isolated worktree, selects an exact available Neon or Orchestrator-Neon slug and
 optional canonical agent independently, and uses sandboxed stream-json without
-dangerous permission bypass. The bridge validates the terminal status,
+dangerous permission bypass. The agent role comes from the trusted
+toolkit-managed Antigravity definition and travels as guidance in the task
+prompt: agy 1.5.22 never returns a `--json-schema` result from a custom
+`--agent` session. Slash-command expansion is disabled for the task text. The bridge validates the terminal status,
 structured result, bounded/redacted diagnostics, changed paths and access mode.
 Codex and Antigravity may work in parallel only on disjoint owned paths.
 This route requires Linux, macOS or WSL process-group isolation. Native Windows

@@ -6881,9 +6881,11 @@ The existing Claude-to-Codex route remains available and independent.
   acceptance criteria and timeout. Provider aliases are never translated.
 - Only supported Neon or Orchestrator-Neon slugs are accepted and must appear in
   the current account's `agy models` inventory.
-- A requested agent must be a canonical toolkit role and either appear in the
-  runtime inventory or have a trusted, toolkit-managed user-level Antigravity
-  definition. Unknown agents fail closed.
+- A requested agent must be a canonical toolkit role with a trusted,
+  toolkit-managed user-level Antigravity definition. Unknown agents fail closed.
+  The role travels as prompt guidance, never as `--agent`: a live agy 1.5.22
+  run with `--agent` answered in prose and never returned the structured
+  result, while the same task without it did. Slash commands are disabled.
 - `agy` runs with streaming JSON input/output, sandbox enabled, bounded output,
   no dangerous permission bypass and a fixed structured-result schema.
 - The wrapper rejects dirty worktrees, malformed output, non-success status,
@@ -18451,7 +18453,7 @@ configured role in delegation examples unless the user requests an override.
 | Codex | Client model picker/configuration and native custom-agent configuration | Generated agents omit model overrides, preserving the host's selection; Claude skill `effort` is not a Codex reasoning setting |
 | Copilot | Account/client model availability, picker and supported custom-agent configuration | Generated agents omit provider-specific model defaults; Claude aliases are not portable Copilot model IDs |
 | Other editor agents | Cursor and Antigravity emit `model: inherit`. Augment, Gemini and OpenCode omit the model field. | Each host resolves its own model selection. |
-| Antigravity headless executor | Exact `agy --model` slug and optional exact `--agent`, independent of generated agent frontmatter | Claude may delegate only through the audited task bridge; no alias translation, credential export or raw-proxy use |
+| Antigravity headless executor | Exact `agy --model` slug; an optional canonical role is sent as prompt guidance from the managed agent definition, never as `--agent` | Claude may delegate only through the audited task bridge; no alias translation, credential export or raw-proxy use |
 | Aider | New toolkit configuration files set `model` and `editor-model` to `claude-sonnet-5-5` | The global installer preserves an existing configuration file. |
 | API examples | Explicit provider model ID plus that model's endpoint and capability contract | Receive configured models, budgets and rates; application fallback must use an approved compatible set |
 
@@ -18544,7 +18546,10 @@ The Antigravity route invokes the unmodified `agy` runtime through
 `scripts/antigravity_harness.py`. It accepts a complete bounded task in a clean
 isolated worktree, selects an exact available Neon or Orchestrator-Neon slug and
 optional canonical agent independently, and uses sandboxed stream-json without
-dangerous permission bypass. The bridge validates the terminal status,
+dangerous permission bypass. The agent role comes from the trusted
+toolkit-managed Antigravity definition and travels as guidance in the task
+prompt: agy 1.5.22 never returns a `--json-schema` result from a custom
+`--agent` session. Slash-command expansion is disabled for the task text. The bridge validates the terminal status,
 structured result, bounded/redacted diagnostics, changed paths and access mode.
 Codex and Antigravity may work in parallel only on disjoint owned paths.
 This route requires Linux, macOS or WSL process-group isolation. Native Windows
@@ -20186,7 +20191,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Install profiles | `minimal`: rules/workflows/skills only. `standard` and `strict`: add native hooks. `full`: additionally adds native agents. Global install follows the same gates under `~/.gemini/config/`; it never auto-installs the plugin. |
 | Plugin flow | `ai-toolkit antigravity-plugin export [output]` creates a self-contained ZIP with exact manifest fields `$schema`, `name`, `description`, rules, skills, agents, hooks, runtime, and LICENSE. Verify offline with `ai-toolkit antigravity-plugin verify <archive-or-dir>`, then install manually under `.agents/plugins/<plugin>/` for a workspace, `~/.gemini/antigravity-cli/plugins/<plugin>/` for CLI, or `~/.gemini/config/plugins/<plugin>/` for the IDE/shared product. Hook commands resolve from `${extensionPath}`. |
 | Tracked capabilities | Antigravity, agent manager, artifacts, MCP, workflows, rules, skills, hooks, six native hook events (three wired), subagents, agent permissions, plugins, global skills/hooks/agents, `AGENTS.md`, `GEMINI.md`, `serverUrl`, headless `stream-json`, exact model/agent selection, Gemini 4 Neon, third-party harness delegation |
-| Reviewed baseline / notes | Native agent frontmatter models remain `inherit`/`flash`/`pro`; Neon is selected separately by the headless `--model` slug. The Claude bridge passes a complete bounded task through stdin, never exports credentials, never uses dangerous permission bypass, and validates live model inventory, typed agent availability, structured success, isolated worktree cleanliness, hidden index flags, ignored paths and owned paths. It is available on Linux, macOS and WSL and fails closed on native Windows. Antigravity's native hook and MCP contracts remain unchanged. |
+| Reviewed baseline / notes | Native agent frontmatter models remain `inherit`/`flash`/`pro`; Neon is selected separately by the headless `--model` slug. The Claude bridge passes a complete bounded task through stdin, never exports credentials, never uses dangerous permission bypass, and validates live model inventory, a trusted managed agent definition (sent as prompt role guidance, not `--agent`, which returns no structured result on 1.5.22), structured success, isolated worktree cleanliness, hidden index flags, ignored paths and owned paths. It is available on Linux, macOS and WSL and fails closed on native Windows. Antigravity's native hook and MCP contracts remain unchanged. |
 | Doc access note | Docs are a JavaScript SPA, but the official search index exposes the current MCP guide and changelog text. Verify changelog claims against the dated official entry because the MCP guide's warning can lag schema releases. |
 
 ### Codex CLI

@@ -30,9 +30,11 @@ The existing Claude-to-Codex route remains available and independent.
   acceptance criteria and timeout. Provider aliases are never translated.
 - Only supported Neon or Orchestrator-Neon slugs are accepted and must appear in
   the current account's `agy models` inventory.
-- A requested agent must be a canonical toolkit role and either appear in the
-  runtime inventory or have a trusted, toolkit-managed user-level Antigravity
-  definition. Unknown agents fail closed.
+- A requested agent must be a canonical toolkit role with a trusted,
+  toolkit-managed user-level Antigravity definition. Unknown agents fail closed.
+  The role travels as prompt guidance, never as `--agent`: a live agy 1.5.22
+  run with `--agent` answered in prose and never returned the structured
+  result, while the same task without it did. Slash commands are disabled.
 - `agy` runs with streaming JSON input/output, sandbox enabled, bounded output,
   no dangerous permission bypass and a fixed structured-result schema.
 - The wrapper rejects dirty worktrees, malformed output, non-success status,

@@ -55,7 +55,8 @@ def _managed_agent(home: Path, name: str = "security-auditor") -> None:
         f"name: {name}\n"
         "description: test\n"
         "---\n"
-        "<!-- ai-toolkit-managed: antigravity-agent -->\n",
+        "<!-- ai-toolkit-managed: antigravity-agent -->\n"
+        "Check every trust boundary before reporting.\n",
         encoding="utf-8",
     )
 
@@ -73,11 +74,14 @@ def _fake_agy(path: Path, mode: str = "success") -> Path:
         "elif args == ['models']:\n"
         "    print(('gemini-4-hydrogen-high' if mode == 'unknown-model' else 'gemini-4-neon-high') + '\\tModel')\n"
         "    if mode == 'mutate-binary': pathlib.Path(sys.argv[0]).write_text(pathlib.Path(sys.argv[0]).read_text() + '# changed\\n')\n"
-        "elif args in (['agent'], ['agents']):\n"
-        "    if mode != 'no-agent': print('security-auditor\\tSecurity Auditor')\n"
         "else:\n"
+        "    if '--agent' in args or '--disable-slash-commands' not in args: raise SystemExit(5)\n"
         "    request = json.loads(sys.stdin.readline())\n"
-        "    if request.get('event') != 'user' or 'Review authentication boundaries.' not in request.get('message', {}).get('content', ''): raise SystemExit(4)\n"
+        "    content = request.get('message', {}).get('content', '')\n"
+        "    if request.get('event') != 'user' or 'Review authentication boundaries.' not in content: raise SystemExit(4)\n"
+        "    if mode == 'role' and not content.startswith('Role guidance (security-auditor)'): raise SystemExit(6)\n"
+        "    if mode == 'role' and 'Check every trust boundary before reporting.' not in content: raise SystemExit(6)\n"
+        "    if mode == 'no-role' and 'Role guidance' in content: raise SystemExit(6)\n"
         "    if mode == 'nonzero': print('token ya29.secret user@example.com ' + os.environ['HOME'], file=sys.stderr); raise SystemExit(3)\n"
         "    if mode == 'malformed': print('not-json'); raise SystemExit(0)\n"
         "    if mode == 'overflow': print('x' * (3 * 1024 * 1024)); raise SystemExit(0)\n"
@@ -101,7 +105,9 @@ def _fake_agy(path: Path, mode: str = "success") -> Path:
         "    if mode == 'write-ignored': pathlib.Path('ignored.txt').write_text('hidden'); changed=[]\n"
         "    if mode == 'success-stderr': print('approval note for user@example.com at ' + os.environ['HOME'] + ' bearer secret', file=sys.stderr)\n"
         "    model = 'gemini-4-neon-low' if mode == 'mismatch' else 'gemini-4-neon-high'\n"
-        "    print(json.dumps({'event':'init','init':{'cwd':str(pathlib.Path.cwd()),'model':model,'agent':'security-auditor','permission_mode':'request-review'}}))\n"
+        "    init = {'cwd':str(pathlib.Path.cwd()),'model':model,'permission_mode':'request-review'}\n"
+        "    if mode == 'loaded-agent': init['agent'] = 'security-auditor'\n"
+        "    print(json.dumps({'event':'init','init':init}))\n"
         "    if mode == 'soft-deny-step': print(json.dumps({'event':'step_update','step_update':{'state':'DONE','step_type':'tool','tool_info':{'message':'permission denied'}}}))\n"
         "    output = {'status':'complete','summary':7 if mode == 'invalid-schema' else 'reviewed','files_changed':changed,'verification':[],'blockers':[]}\n"
         "    status = 'ERROR' if mode == 'error-status' else 'SUCCESS'\n"
@@ -175,8 +181,39 @@ def test_valid_read_only_run_uses_stream_json_and_returns_audit(tmp_path: Path) 
     assert "--dangerously-skip-permissions" not in payload["audit"]["argv"]
     assert "--input-format" in payload["audit"]["argv"]
     assert payload["audit"]["argv"][0].endswith("/trusted-bin/agy")
-    assert payload["audit"]["argv"][payload["audit"]["argv"].index("--agent") + 1] == "security-auditor"
+    assert "--agent" not in payload["audit"]["argv"]
+    assert "--disable-slash-commands" in payload["audit"]["argv"]
+    assert payload["agent_inventory_source"] == "managed-config"
     assert "Review authentication boundaries" not in " ".join(payload["audit"]["argv"])
+
+
+def test_agent_role_travels_in_prompt_not_as_agy_agent(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path / "repo")
+
+    result = _invoke(tmp_path, _request(repo), "role")
+
+    assert result.returncode == 0, result.stdout
+    assert json.loads(result.stdout)["agent"] == "security-auditor"
+
+
+def test_request_without_agent_sends_no_role_guidance(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path / "repo")
+    request = {**_request(repo), "agent": None}
+
+    result = _invoke(tmp_path, request, "no-role", managed_agent=False)
+
+    assert result.returncode == 0, result.stdout
+    payload = json.loads(result.stdout)
+    assert payload["agent"] is None
+    assert payload["agent_inventory_source"] == "none"
+
+
+def test_runtime_that_loads_an_agent_is_rejected(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path / "repo")
+
+    result = _invoke(tmp_path, _request(repo), "loaded-agent")
+
+    assert json.loads(result.stdout)["error"]["code"] == "RUNTIME_MISMATCH"
 
 
 def test_missing_configured_binary_reports_runtime_unavailable(tmp_path: Path) -> None:
@@ -285,9 +322,9 @@ def test_runtime_failures_are_classified(tmp_path: Path, mode: str, code: str) -
     assert json.loads(result.stdout)["error"]["code"] == code
 
 
-def test_unknown_agent_fails_without_runtime_or_managed_inventory(tmp_path: Path) -> None:
+def test_agent_without_managed_definition_fails_closed(tmp_path: Path) -> None:
     repo = _git_repo(tmp_path / "repo")
-    result = _invoke(tmp_path, _request(repo), "no-agent", managed_agent=False)
+    result = _invoke(tmp_path, _request(repo), managed_agent=False)
     assert result.returncode == 1
     assert json.loads(result.stdout)["error"]["code"] == "AGENT_UNAVAILABLE"
 
@@ -396,7 +433,7 @@ def test_stream_requires_one_init_first_and_one_result_last() -> None:
 def test_project_home_cannot_supply_trusted_agent_fallback(tmp_path: Path) -> None:
     repo = _git_repo(tmp_path / "repo")
     _managed_agent(repo)
-    binary = _fake_agy(tmp_path / "trusted-bin" / "agy", "no-agent")
+    binary = _fake_agy(tmp_path / "trusted-bin" / "agy")
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "run"],
         input=json.dumps(_request(repo)),
@@ -431,7 +468,7 @@ def test_timeout_kills_harness_process(tmp_path: Path) -> None:
     binary = _fake_agy(tmp_path / "agy", "timeout")
     message = json.dumps({"event": "user", "message": {"content": "Review authentication boundaries."}})
     with pytest.raises(harness.HarnessError, match="timeout") as error:
-        harness._run_bounded([str(binary)], (message + "\n").encode(), tmp_path, 1)
+        harness._run_bounded([str(binary), "--disable-slash-commands"], (message + "\n").encode(), tmp_path, 1)
     assert error.value.code == "TIMEOUT"
 
 

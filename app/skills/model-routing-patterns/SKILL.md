@@ -91,7 +91,11 @@ Run `python3 "$HOME/.softspark/ai-toolkit/scripts/antigravity_harness.py" run`
 with that JSON on stdin. The wrapper invokes the unmodified CLI with streaming
 JSON over stdin, sandboxing, bounded output and no permission bypass. Neon slugs
 or `gemini-pro-orchestrator-neon` must be explicitly available to the account.
-The named agent must be confirmed; its name does not select a model.
+The named agent must have a trusted toolkit-managed Antigravity definition
+(`--profile full`); its name does not select a model. The wrapper sends that
+role as guidance inside the task prompt, not as `agy --agent`, because a custom
+agent session never returns the structured result, and it disables slash
+commands so task text cannot expand into commands or skills.
 
 Use a clean isolated worktree. Concurrent Codex, Antigravity and native workers
 must have disjoint owned paths. Read-only work may change no file. Write work

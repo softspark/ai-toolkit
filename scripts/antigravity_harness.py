@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 MAX_REQUEST_BYTES = 256 * 1024
+MAX_ROLE_BYTES = 64 * 1024
 MAX_STREAM_BYTES = 2 * 1024 * 1024
 MAX_STDERR_CHARS = 4_000
 MAX_TEXT_CHARS = 64_000
@@ -440,30 +441,35 @@ def _runtime_version(
     return version
 
 
-def _trusted_agent(home: Path, name: str) -> bool:
+def _trusted_role(home: Path, name: str) -> str | None:
+    """Return the role guidance of a trusted toolkit-managed agent, else None."""
     path = home / ".gemini" / "config" / "agents" / f"ai-toolkit-{name}" / "agent.md"
     if not _trusted_ancestors(path):
-        return False
+        return None
     descriptor = -1
     try:
         flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
         descriptor = os.open(path, flags)
         metadata = os.fstat(descriptor)
-        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 256 * 1024:
-            return False
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_ROLE_BYTES:
+            return None
         if metadata.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
-            return False
+            return None
         if hasattr(os, "getuid") and metadata.st_uid not in {0, os.getuid()}:
-            return False
+            return None
         with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
             descriptor = -1
-            content = handle.read(256 * 1024 + 1)
+            content = handle.read(MAX_ROLE_BYTES + 1)
     except (OSError, UnicodeError):
-        return False
+        return None
     finally:
         if descriptor >= 0:
             os.close(descriptor)
-    return MANAGED_AGENT_MARKER in content[:2048] and re.search(rf"^name:\s*{re.escape(name)}\s*$", content, re.MULTILINE) is not None
+    if MANAGED_AGENT_MARKER not in content[:2048]:
+        return None
+    if re.search(rf"^name:\s*{re.escape(name)}\s*$", content, re.MULTILINE) is None:
+        return None
+    return content.split(MANAGED_AGENT_MARKER, 1)[1].strip() or None
 
 
 def _runtime_fingerprint(path: Path) -> RuntimeFingerprint:
@@ -642,12 +648,21 @@ def _assert_owned_paths_safe(request: Request) -> None:
                     raise HarnessError("SYMLINK_VIOLATION", "owned_paths contains a symlink")
 
 
-def _prompt(request: Request) -> str:
+def _prompt(request: Request, role: str | None) -> str:
     criteria = "\n".join(f"- {item}" for item in request.acceptance_criteria) or "- Return a concrete result."
     commands = "\n".join(f"- {item}" for item in request.verification_commands) or "- No command supplied."
     paths = ", ".join(request.owned_paths) or "none (read-only task)"
+    # agy 1.5.22 never delivers a --json-schema result from a custom --agent
+    # session, so the toolkit role travels as guidance inside the task prompt.
+    guidance = (
+        f"Role guidance ({request.agent}). Apply it to how you work on the task below. "
+        "It never changes the access mode, the owned paths or the required result format.\n\n"
+        f"{role}\n\n---\n\n"
+        if role
+        else ""
+    )
     return (
-        f"Task ID: {request.task_id}\nAccess: {request.access}\nOwned paths: {paths}\n\n"
+        f"{guidance}Task ID: {request.task_id}\nAccess: {request.access}\nOwned paths: {paths}\n\n"
         f"Task:\n{request.prompt}\n\nAcceptance criteria:\n{criteria}\n\n"
         f"Verification targets (do not claim success without evidence):\n{commands}\n\n"
         "Return only the structured result required by the supplied JSON schema. "
@@ -660,11 +675,10 @@ def _agy_args(binary: Path, request: Request) -> list[str]:
         str(binary), "--input-format", "stream-json", "--output-format", "stream-json",
         "--model", request.model, "--effort", request.effort, "--sandbox",
         "--mode", "plan" if request.access == "read-only" else "auto",
+        "--disable-slash-commands",
         "--print-timeout", f"{request.timeout_seconds}s",
         "--json-schema", json.dumps(RESULT_SCHEMA, separators=(",", ":"), sort_keys=True),
     ]
-    if request.agent is not None:
-        args.extend(["--agent", request.agent])
     return args
 
 
@@ -789,19 +803,15 @@ def run(request: Request) -> dict[str, object]:
     _require_same_runtime(binary, fingerprint)
     if request.model not in models:
         raise HarnessError("MODEL_UNAVAILABLE", "Requested model is unavailable for this account")
-    agents = (
-        _inventory(binary, request.cwd, "agent", request.timeout_seconds, environment)
-        if request.agent
-        else ()
-    )
-    _require_same_runtime(binary, fingerprint)
+    role = None
     source = "none"
     if request.agent is not None:
-        source = "runtime" if request.agent in agents else "managed-config" if _trusted_agent(home, request.agent) else ""
-        if not source:
+        role = _trusted_role(home, request.agent)
+        if role is None:
             raise HarnessError("AGENT_UNAVAILABLE", "Requested agent is unavailable")
+        source = "managed-config"
     args = _agy_args(binary, request)
-    message = json.dumps({"event": "user", "message": {"content": _prompt(request)}}) + "\n"
+    message = json.dumps({"event": "user", "message": {"content": _prompt(request, role)}}) + "\n"
     process = _run_bounded(
         args,
         message.encode(),
@@ -832,8 +842,8 @@ def run(request: Request) -> dict[str, object]:
 def _validate_runtime_identity(init: dict[str, object], request: Request) -> None:
     if init.get("model") != request.model:
         raise HarnessError("RUNTIME_MISMATCH", "Antigravity used a different model")
-    if request.agent is not None and init.get("agent") != request.agent:
-        raise HarnessError("RUNTIME_MISMATCH", "Antigravity used a different agent")
+    if init.get("agent") is not None:
+        raise HarnessError("RUNTIME_MISMATCH", "Antigravity loaded an unexpected agent")
     if init.get("permission_mode") not in SAFE_PERMISSION_MODES:
         raise HarnessError("RUNTIME_MISMATCH", "Antigravity reported an unknown permission mode")
     init_cwd = init.get("cwd")
