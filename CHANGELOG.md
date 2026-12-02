@@ -7,6 +7,25 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## v6.3.3 - Antigravity read-only mode restored (2026-12-02)
+
+### Security
+
+- **Read-only Antigravity tasks are enforced again.** v6.3.2 passed
+  `--disable-slash-commands`, and agy 1.5.22 then prints "--mode plan has no
+  effect while slash command expansion is disabled": a read-only task ran shell
+  commands without review. The wrapper no longer passes the flag, so plan mode
+  denies them again. The task prompt always starts with fixed text, so no
+  slash command can expand from it.
+
+### Fixed
+
+- **Read-only tasks that ended without a result.** A shell command denied in
+  plan mode ended the agy turn before the structured result, so the bridge
+  reported `TASK_FAILED`. A read-only prompt now says shell commands are
+  denied, asks for the file read, list and search tools, and has the model
+  report an unrunnable verification target as `not_run`.
+
 ## v6.3.2 - Antigravity agent roles and OpenCode symlinks (2026-12-02)
 
 ### Fixed

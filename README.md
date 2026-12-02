@@ -8,12 +8,16 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2050%20passing-success)](tests/)
 
-## What's New in v6.3.2
+## What's New in v6.3.3
 
-- **Delegate to Antigravity with an agent role.** Bridge requests that named an
-  agent always failed, because `agy --agent` never returns the structured
-  result. The role now travels as guidance in the task prompt, read from the
-  trusted toolkit-managed definition, and slash-command expansion is disabled.
+- **Read-only Antigravity tasks stay read-only.** v6.3.2 disabled agy slash
+  commands, which also switched off `--mode plan`, so a read-only task could run
+  shell commands. Plan mode is enforced again, and read-only prompts steer the
+  model to file tools so a denied command no longer ends the task without a
+  result.
+- **Delegate to Antigravity with an agent role** (v6.3.2). The role travels as
+  guidance in the task prompt, read from the trusted toolkit-managed
+  definition, because `agy --agent` never returns the structured result.
 - **Install `--profile full` next to your own OpenCode skills.** A user-linked
   skill in `~/.config/opencode/skills/` no longer aborts the global install; it
   is preserved and never followed or written through.
