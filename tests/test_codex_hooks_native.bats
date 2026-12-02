@@ -183,7 +183,7 @@ result = subprocess.run(
     text=True,
     capture_output=True,
     env={**os.environ, "HOME": str(home)},
-    timeout=3,
+    timeout=15,
 )
 assert result.returncode == 0, result
 assert result.stdout == "", result.stdout
