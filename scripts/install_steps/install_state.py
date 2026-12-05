@@ -100,9 +100,53 @@ def _prepare_state_parent() -> None:
         raise OSError(f"unsafe ai-toolkit state root: {unsafe_root}")
 
 
+def _owns_private_file(
+    path: Path,
+    metadata: os.stat_result,
+    identity: tuple[int, int],
+    digest: str,
+    *,
+    parent_descriptor: int | None,
+) -> bool:
+    """Confirm that a private file is still the one this writer created.
+
+    The inode is the cheap proof. Docker Desktop's macOS file sharing and other
+    FUSE mounts can report a new inode for the same file after a rename, so a
+    mismatch falls back to the SHA-256 of the content this writer put there.
+    """
+    if not stat.S_ISREG(metadata.st_mode):
+        return False
+    if (metadata.st_dev, metadata.st_ino) == identity:
+        return True
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = (
+            os.open(path, flags)
+            if parent_descriptor is None
+            else os.open(path.name, flags, dir_fd=parent_descriptor)
+        )
+    except OSError:
+        return False
+    try:
+        opened = os.fstat(descriptor)
+        if not stat.S_ISREG(opened.st_mode):
+            return False
+        content = _read_declared_state_size(
+            descriptor,
+            declared_size=opened.st_size,
+            path=path,
+        )
+    except OSError:
+        return False
+    finally:
+        os.close(descriptor)
+    return hashlib.sha256(content).hexdigest() == digest
+
+
 def _release_state_lock(
     lock_path: Path,
     identity: tuple[int, int],
+    digest: str,
     *,
     secure: bool,
     parent_descriptor: int | None,
@@ -112,9 +156,12 @@ def _release_state_lock(
             metadata = lock_path.stat(follow_symlinks=False)
         except OSError as error:
             raise OSError("ai-toolkit state lock disappeared before release") from error
-        if (
-            not stat.S_ISREG(metadata.st_mode)
-            or (metadata.st_dev, metadata.st_ino) != identity
+        if not _owns_private_file(
+            lock_path,
+            metadata,
+            identity,
+            digest,
+            parent_descriptor=None,
         ):
             raise OSError(
                 f"ai-toolkit state lock identity changed; preserved at {lock_path}"
@@ -145,9 +192,12 @@ def _release_state_lock(
         )
     except OSError as error:
         raise OSError("ai-toolkit state lock disappeared before release") from error
-    if (
-        not stat.S_ISREG(metadata.st_mode)
-        or (metadata.st_dev, metadata.st_ino) != identity
+    if not _owns_private_file(
+        recovery,
+        metadata,
+        identity,
+        digest,
+        parent_descriptor=parent_descriptor,
     ):
         raise OSError(
             f"ai-toolkit state lock identity changed; preserved at {recovery}"
@@ -171,6 +221,9 @@ def _state_writer_lock() -> Iterator[_StateWriterContext]:
     deadline = time.monotonic() + _STATE_LOCK_TIMEOUT_SECONDS
     descriptor: int | None = None
     identity: tuple[int, int] | None = None
+    # A per-writer token lets release recognise this lock where inodes are not stable.
+    lock_content = f"ai-toolkit state writer {secrets.token_hex(16)}\n".encode()
+    lock_digest = hashlib.sha256(lock_content).hexdigest()
     parent_descriptor = (
         _open_state_parent(lock_path.parent)
         if _secure_state_mutation_supported()
@@ -198,7 +251,7 @@ def _state_writer_lock() -> Iterator[_StateWriterContext]:
                 if not stat.S_ISREG(metadata.st_mode):
                     raise OSError("ai-toolkit state lock is not a regular file")
                 identity = metadata.st_dev, metadata.st_ino
-                os.write(descriptor, b"ai-toolkit state writer\n")
+                os.write(descriptor, lock_content)
                 os.fsync(descriptor)
             except FileExistsError:
                 try:
@@ -227,6 +280,7 @@ def _state_writer_lock() -> Iterator[_StateWriterContext]:
                         _release_state_lock(
                             lock_path,
                             identity,
+                            lock_digest,
                             secure=False,
                             parent_descriptor=parent_descriptor,
                         )
@@ -256,6 +310,7 @@ def _state_writer_lock() -> Iterator[_StateWriterContext]:
             _release_state_lock(
                 lock_path,
                 identity,
+                lock_digest,
                 secure=parent_descriptor is not None,
                 parent_descriptor=parent_descriptor,
             )
@@ -717,6 +772,7 @@ def _secure_publish_state(
         _secure_cleanup_private_file(
             temporary,
             (expected_revision[1], expected_revision[2]),
+            expected_revision[3],
             parent_descriptor=parent_descriptor,
         )
         if transaction is not None:
@@ -758,6 +814,7 @@ def _descriptor_name_exists(parent_descriptor: int, name: str) -> bool:
 def _secure_cleanup_private_file(
     path: Path,
     identity: tuple[int, int],
+    digest: str,
     *,
     parent_descriptor: int | None = None,
 ) -> None:
@@ -785,9 +842,12 @@ def _secure_cleanup_private_file(
             follow_symlinks=False,
         )
     )
-    if (
-        not stat.S_ISREG(metadata.st_mode)
-        or (metadata.st_dev, metadata.st_ino) != identity
+    if not _owns_private_file(
+        recovery,
+        metadata,
+        identity,
+        digest,
+        parent_descriptor=parent_descriptor,
     ):
         raise OSError(f"state temporary identity changed; preserved at {recovery}")
     parent = (
@@ -845,14 +905,18 @@ def _create_state_temporary(
 def _portable_cleanup_private_file(
     path: Path,
     identity: tuple[int, int],
+    digest: str,
 ) -> None:
     """Clean a private temporary on platforms without secure state primitives."""
     if not path.exists() and not path.is_symlink():
         return
     metadata = path.stat(follow_symlinks=False)
-    if (
-        not stat.S_ISREG(metadata.st_mode)
-        or (metadata.st_dev, metadata.st_ino) != identity
+    if not _owns_private_file(
+        path,
+        metadata,
+        identity,
+        digest,
+        parent_descriptor=None,
     ):
         raise OSError(f"state temporary identity changed; preserved at {path}")
     path.unlink()
@@ -871,6 +935,10 @@ def _write_state_locked(
         transaction=transaction,
     )
     payload = json.dumps(state, indent=2) + "\n"
+    # The text-mode stream below writes os.linesep for each newline.
+    written_digest = hashlib.sha256(
+        payload.replace("\n", os.linesep).encode("utf-8")
+    ).hexdigest()
     descriptor, temporary, temporary_identity = _create_state_temporary(
         transaction,
         prefix=prefix,
@@ -903,10 +971,15 @@ def _write_state_locked(
             _secure_cleanup_private_file(
                 temporary,
                 temporary_identity,
+                written_digest,
                 parent_descriptor=transaction.parent_descriptor,
             )
         else:
-            _portable_cleanup_private_file(temporary, temporary_identity)
+            _portable_cleanup_private_file(
+                temporary,
+                temporary_identity,
+                written_digest,
+            )
 
 
 def _mutate_state(mutator: Callable[[dict], None]) -> None:

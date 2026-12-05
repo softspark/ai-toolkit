@@ -53,3 +53,69 @@ def test_state_with_crlf_line_endings_reads_back(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(install_state, "STATE_FILE", state_file)
 
     assert install_state._load_state_strict() == {"installed_version": "5.4.1"}
+
+
+def _use_state_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    state_file = tmp_path / ".softspark" / "ai-toolkit" / "state.json"
+    monkeypatch.setattr(install_state, "STATE_FILE", state_file)
+    return state_file
+
+
+def test_state_write_survives_an_inode_renumbered_by_rename(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Docker Desktop's macOS bind mounts report a new inode for some files
+    # after a rename; the lock written by this writer must still be released.
+    state_file = _use_state_file(tmp_path, monkeypatch)
+    real_stat = install_state.os.stat
+
+    def renumbering_stat(path, *args, **kwargs):  # type: ignore[no-untyped-def]
+        result = real_stat(path, *args, **kwargs)
+        if Path(path).name.startswith((".state-lock-release-", ".state.lock")):
+            fields = list(result)
+            fields[1] += 1_000_000
+            return install_state.os.stat_result(fields)
+        return result
+
+    monkeypatch.setattr(install_state.os, "stat", renumbering_stat)
+
+    install_state.save_state({"installed_version": "6.3.5"})
+
+    assert install_state._load_state_strict()["installed_version"] == "6.3.5"
+    assert sorted(p.name for p in state_file.parent.iterdir()) == ["state.json"]
+
+
+def test_a_replaced_state_lock_is_still_refused_and_preserved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state_file = _use_state_file(tmp_path, monkeypatch)
+
+    with pytest.raises(OSError, match="lock identity changed"):
+        with install_state._state_writer_lock():
+            lock = state_file.parent / ".state.lock"
+            lock.unlink()
+            lock.write_bytes(b"ai-toolkit state writer another-writer\n")
+
+    preserved = [p for p in state_file.parent.iterdir() if p.name != "state.json"]
+    assert [p.read_bytes() for p in preserved] == [b"ai-toolkit state writer another-writer\n"]
+
+
+def test_private_file_ownership_falls_back_to_content(tmp_path: Path) -> None:
+    own = tmp_path / "own"
+    own.write_bytes(b"payload\n")
+    digest = install_state.hashlib.sha256(b"payload\n").hexdigest()
+    metadata = own.stat()
+    renumbered = (metadata.st_dev, metadata.st_ino + 1)
+
+    assert install_state._owns_private_file(
+        own, metadata, (metadata.st_dev, metadata.st_ino), "unused", parent_descriptor=None
+    )
+    assert install_state._owns_private_file(own, metadata, renumbered, digest, parent_descriptor=None)
+    assert not install_state._owns_private_file(
+        own, metadata, renumbered, "0" * 64, parent_descriptor=None
+    )
+    link = tmp_path / "link"
+    link.symlink_to(own)
+    assert not install_state._owns_private_file(
+        link, link.lstat(), renumbered, digest, parent_descriptor=None
+    )
