@@ -12,9 +12,14 @@
 # "bartlomszsz") when constructing absolute paths, especially with non-ASCII names.
 # This hook detects when a path contains /Users/ or /home/ but does NOT match
 # the actual $HOME, and blocks the call before it fails or hits the wrong location.
+# A path whose user directory exists on disk is not a guess and passes: containers
+# that mount host projects at the host path (/Users/<host user>/...) while running
+# as another user would otherwise have every project path blocked.
+# GUARD_PATH_FS_ROOT prefixes that existence check; tests point it at a temp dir.
 
 INPUT=$(cat)
 REAL_HOME="$HOME"
+FS_ROOT="${GUARD_PATH_FS_ROOT:-}"
 
 # Verify jq is available — required for JSON parsing
 if ! command -v jq >/dev/null 2>&1; then
@@ -64,7 +69,9 @@ check_single_path() {
     echo "$P" | grep -qE '^/(Users|home)/' || return 0
     local PATH_USER
     PATH_USER=$(echo "$P" | sed 's|^/Users/||;s|^/home/||' | cut -d'/' -f1)
-    [ "$PATH_USER" != "$REAL_USER" ] && block_wrong_user "$PATH_USER"
+    [ "$PATH_USER" = "$REAL_USER" ] && return 0
+    [ -n "$PATH_USER" ] && [ -d "${FS_ROOT}$(echo "$P" | cut -d'/' -f1-3)" ] && return 0
+    block_wrong_user "$PATH_USER"
 }
 
 # Iterate without subshell (process substitution keeps exit in main shell)

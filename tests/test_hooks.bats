@@ -316,6 +316,16 @@ run_hook_with_input() {
     [ "$status" -eq 2 ]
 }
 
+@test "guard-path: allows another user's directory that exists on disk" {
+    mkdir -p "$BATS_TEST_TMPDIR/fs/Users/hostuser"
+    GUARD_PATH_FS_ROOT="$BATS_TEST_TMPDIR/fs" run_hook_with_input "guard-path.sh" \
+        '{"tool_input":{"command":"git -C /Users/hostuser/work/app status"}}'
+    [ "$status" -eq 0 ]
+    GUARD_PATH_FS_ROOT="$BATS_TEST_TMPDIR/fs" run_hook_with_input "guard-path.sh" \
+        '{"tool_input":{"file_path":"/Users/hostusr/work/app/README.md"}}'
+    [ "$status" -eq 2 ]
+}
+
 @test "guard-path: allows non-home absolute paths" {
     run_hook_with_input "guard-path.sh" '{"tool_input":{"file_path":"/tmp/test.txt"}}'
     [ "$status" -eq 0 ]
