@@ -703,6 +703,19 @@ def _path_revision(
         return _opened_state_revision(opened)
 
 
+def _same_state_revision(
+    found: tuple[bool, int, int, str],
+    expected: tuple[bool, int, int, str],
+) -> bool:
+    """Compare two state revisions by presence and content digest.
+
+    The inode is not part of the decision: Docker Desktop's macOS file sharing
+    and other FUSE mounts can report a new inode for the swapped-out state
+    after the exchange. A concurrent writer still changes the digest.
+    """
+    return found[0] == expected[0] and found[3] == expected[3]
+
+
 def _secure_publish_state(
     temporary: Path,
     path: Path,
@@ -754,12 +767,12 @@ def _secure_publish_state(
         destination_parent_descriptor=parent_descriptor,
     )
     try:
-        if (
+        if not _same_state_revision(
             _path_revision(
                 temporary,
                 parent_descriptor=parent_descriptor,
-            )
-            != expected_revision
+            ),
+            expected_revision,
         ):
             _state_rename_operation(
                 temporary,

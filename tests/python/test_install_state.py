@@ -104,6 +104,16 @@ def test_a_replaced_state_lock_is_still_refused_and_preserved(
     assert held.exists()
 
 
+def test_state_revision_compare_ignores_a_renumbered_inode() -> None:
+    # The swapped-out state can come back with a new inode on a Docker Desktop
+    # bind mount; a concurrent writer is still caught by the digest.
+    expected = (True, 1, 2, "a" * 64)
+
+    assert install_state._same_state_revision((True, 1, 99, "a" * 64), expected)
+    assert not install_state._same_state_revision((True, 1, 2, "b" * 64), expected)
+    assert not install_state._same_state_revision((False, 0, 0, ""), expected)
+
+
 def test_private_file_ownership_falls_back_to_content(tmp_path: Path) -> None:
     own = tmp_path / "own"
     own.write_bytes(b"payload\n")
