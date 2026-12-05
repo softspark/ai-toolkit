@@ -676,6 +676,9 @@ def _load_json_document(path: Path) -> tuple[bytes | None, dict]:
         text = original.decode("utf-8")
     except UnicodeDecodeError as error:
         raise ValueError(f"{path} is not valid UTF-8 JSON: {error}") from error
+    if not text.strip():
+        # An empty file holds no settings yet (Antigravity creates mcp_config.json empty).
+        return original, {}
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:

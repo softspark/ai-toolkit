@@ -181,3 +181,17 @@ def test_plugin_install_refuses_a_user_server_in_any_profile(tmp_path: Path) -> 
     assert done.returncode == 0, done.stderr
     assert "Refusing user-owned MCP server collision for 'context7'" in done.stdout
     assert str(client / ".claude.json") in done.stdout
+
+
+def test_global_install_fills_an_empty_antigravity_config(tmp_path: Path) -> None:
+    config = tmp_path / ".gemini" / "config" / "mcp_config.json"
+    config.parent.mkdir(parents=True)
+    config.write_text("")
+
+    done = _run(tmp_path, (
+        "from mcp_editors import install_servers\n"
+        f"install_servers(['antigravity'], {{'rag': {RAG!r}}}, scope='global')\n"
+    ))
+
+    assert done.returncode == 0, done.stderr
+    assert "rag" in _servers(config)
