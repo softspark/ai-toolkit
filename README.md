@@ -6,21 +6,19 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-116-brightgreen)](app/skills/)
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
-[![Tests](https://img.shields.io/badge/tests-2050%20passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/tests-2051%20passing-success)](tests/)
 
-## What's New in v6.3.3
+## What's New in v6.3.4
 
-- **Read-only Antigravity tasks stay read-only.** v6.3.2 disabled agy slash
-  commands, which also switched off `--mode plan`, so a read-only task could run
-  shell commands. Plan mode is enforced again, and read-only prompts steer the
-  model to file tools so a denied command no longer ends the task without a
-  result.
-- **Delegate to Antigravity with an agent role** (v6.3.2). The role travels as
-  guidance in the task prompt, read from the trusted toolkit-managed
-  definition, because `agy --agent` never returns the structured result.
-- **Install `--profile full` next to your own OpenCode skills.** A user-linked
-  skill in `~/.config/opencode/skills/` no longer aborts the global install; it
-  is preserved and never followed or written through.
+- **Agents work in containers that mount host projects.** `guard-path` lets a
+  path through when its `/Users/<name>` or `/home/<name>` directory exists, so
+  a container running as another user can use projects mounted at the host
+  path. A guessed username still does not exist and is still blocked.
+- **MCP servers reach a fresh Antigravity install.** Antigravity creates its
+  `mcp_config.json` empty; `inject-mcp` and `mcp install` now treat that as no
+  settings instead of stopping with "invalid JSON".
+- **Read-only Antigravity tasks stay read-only** (v6.3.3). Plan mode is
+  enforced again, and read-only prompts steer the model to file tools.
 
 ### v6.3.0 highlights
 

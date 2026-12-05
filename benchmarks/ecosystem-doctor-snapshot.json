@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-02T20:24:48Z",
+  "last_run": "2026-12-05T18:36:49Z",
   "schema_version": 1,
   "tools": {
     "aider": {
@@ -57,7 +57,7 @@
       }
     },
     "claude-app": {
-      "docs_hash": "dc1bd53403b63ed8",
+      "docs_hash": "eb82a6d3f3ade0f1",
       "headings": [
         "Add global and folder instructions",
         "Availability",
@@ -100,7 +100,7 @@
       }
     },
     "claude-code": {
-      "docs_hash": "9f509bdd3cc69a23",
+      "docs_hash": "f8d9d769ec8425aa",
       "headings": [
         "Code review and pull requests",
         "Core concepts",
@@ -171,10 +171,10 @@
         "userConfig": false,
         "workflows": true
       },
-      "version": "2.1.334 (Claude Code)"
+      "version": "2.1.337 (Claude Code)"
     },
     "cline": {
-      "docs_hash": "213532e4512682dd",
+      "docs_hash": "b03c1a3a62d1f0a7",
       "headings": [
         "API Reference",
         "Applications",
@@ -222,7 +222,7 @@
       }
     },
     "codex-cli": {
-      "docs_hash": "63aa024756c2089a",
+      "docs_hash": "d9739f3b87eee567",
       "headings": [
         "API Reference",
         "Advanced deployment",
@@ -336,6 +336,7 @@
         "Text and code",
         "Third-party integrations",
         "Topics",
+        "Training",
         "Usage and analytics",
         "Use Codex CLI when\u2026",
         "Use skills and plugins",
@@ -379,10 +380,10 @@
         "plugin.json": false,
         "sandbox": true
       },
-      "version": "codex-cli 0.173.0"
+      "version": "codex-cli 0.174.0"
     },
     "cursor": {
-      "docs_hash": "facd3d1d33302d08",
+      "docs_hash": "5546b33048ca01a2",
       "headings": [
         "Agents Window",
         "Connect your workflow",
@@ -419,7 +420,7 @@
       }
     },
     "gemini-cli": {
-      "docs_hash": "24837081abae5ab2",
+      "docs_hash": "20e56b84a2de98cb",
       "headings": [
         "Breadcrumbs",
         "Directory actions",
@@ -460,7 +461,7 @@
       "version": "0.57.0"
     },
     "github-copilot": {
-      "docs_hash": "37976371e0552049",
+      "docs_hash": "6ad95ff4cffdd64f",
       "headings": [
         "About GitHub Copilot",
         "About GitHub Copilot agents",
@@ -498,7 +499,7 @@
       }
     },
     "google-antigravity": {
-      "docs_hash": "5e1e134d21000bd5",
+      "docs_hash": "809a33a74e601d37",
       "headings": [],
       "markers": {
         "--agent": false,
@@ -532,7 +533,7 @@
       }
     },
     "opencode": {
-      "docs_hash": "20477fd4879a5cef",
+      "docs_hash": "ff2150b3a6c5b70c",
       "headings": [
         "CLI",
         "Connect",
@@ -595,7 +596,7 @@
       }
     },
     "windsurf": {
-      "docs_hash": "cc4a09c13438c8b4",
+      "docs_hash": "88ee9f1e8c522ec8",
       "headings": [
         "Accounts",
         "Agent Command Center",

@@ -7,6 +7,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## v6.3.4 - Containers and empty MCP configs (2026-12-05)
+
+### Fixed
+
+- **`guard-path` no longer blocks an existing user directory.** A path under
+  `/Users/<name>` or `/home/<name>` passes when that directory exists on disk,
+  so a container that mounts host projects at the host path while running as
+  another user can work in them. A guessed username still does not exist and
+  is still blocked.
+- **An empty editor MCP config counts as no settings.** Antigravity creates
+  `~/.gemini/config/mcp_config.json` empty, and `inject-mcp` and
+  `mcp install` stopped with "contains invalid JSON" instead of writing the
+  server into it.
+
 ## v6.3.3 - Antigravity read-only mode restored (2026-12-02)
 
 ### Security

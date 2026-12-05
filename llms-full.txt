@@ -15840,9 +15840,9 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.23.0"
+version: "1.23.1"
 created: "2026-03-27"
-last_updated: "2026-12-02"
+last_updated: "2026-12-05"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
 ---
 
@@ -16007,7 +16007,7 @@ same as `DROP TABLE`.
 | Script | `~/.softspark/ai-toolkit/hooks/guard-path.sh` |
 | Fires | Before any file access tool (including Bash, MCP filesystem) |
 
-**Action:** Blocks (exit 2) when a path contains `/Users/<wrong>` or `/home/<wrong>` that doesn't match the actual `$HOME`. Prevents Claude from hallucinating or confusing similar usernames (common with non-ASCII names like Polish names).
+**Action:** Blocks (exit 2) when a path contains `/Users/<wrong>` or `/home/<wrong>` that doesn't match the actual `$HOME`. Prevents Claude from hallucinating or confusing similar usernames (common with non-ASCII names like Polish names). A path whose user directory (`/Users/<name>`, `/home/<name>`) exists on disk passes: it is not a guess. This keeps containers working that mount host projects at the host path while running as another user.
 
 **Feedback to Claude:** Tells it to use `~`, `$HOME`, or run `echo $HOME` instead of guessing.
 
