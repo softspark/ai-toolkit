@@ -7,6 +7,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## v6.3.6 - State publish on Docker Desktop bind mounts (2026-12-05)
+
+### Fixed
+
+- **State writes no longer fail as a "concurrent ai-toolkit state change" on a
+  Docker Desktop bind mount.** After publishing, the writer checks that the
+  state it swapped out is the one it read, and that check still compared
+  inodes, which macOS file sharing can renumber on rename (2 of 300 writes on
+  6.3.5). It now compares presence and content digest; a concurrent writer
+  still changes the digest. With 6.3.6, 3000 writes and 15 full updates in a
+  container with a bind-mounted `$HOME` ran without a failure.
+
 ## v6.3.5 - State writes on Docker Desktop bind mounts (2026-12-05)
 
 ### Fixed

@@ -8,12 +8,13 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2051%20passing-success)](tests/)
 
-## What's New in v6.3.5
+## What's New in v6.3.6
 
-- **Install and update work with `$HOME` on a Docker Desktop bind mount.**
-  The state writer recognises its own lock by a per-writer token when macOS
-  file sharing renumbers the inode on rename, instead of failing at random
-  with "state lock identity changed".
+- **Install and update work with `$HOME` on a Docker Desktop bind mount**
+  (v6.3.5, v6.3.6). macOS file sharing can renumber an inode on rename; the
+  state writer now recognises its own lock by a per-writer token and checks
+  the swapped-out state by content, instead of failing at random with "state
+  lock identity changed" or "concurrent ai-toolkit state change".
 - **Agents work in containers that mount host projects** (v6.3.4). `guard-path` lets a
   path through when its `/Users/<name>` or `/home/<name>` directory exists, so
   a container running as another user can use projects mounted at the host
