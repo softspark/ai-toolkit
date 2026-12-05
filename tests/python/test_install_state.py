@@ -93,11 +93,15 @@ def test_a_replaced_state_lock_is_still_refused_and_preserved(
     with pytest.raises(OSError, match="lock identity changed"):
         with install_state._state_writer_lock():
             lock = state_file.parent / ".state.lock"
-            lock.unlink()
+            # Keep the original alive elsewhere: an unlinked inode number can be
+            # reused at once on Linux, which would make the replacement look like ours.
+            held = tmp_path / "original-lock"
+            lock.rename(held)
             lock.write_bytes(b"ai-toolkit state writer another-writer\n")
 
     preserved = [p for p in state_file.parent.iterdir() if p.name != "state.json"]
     assert [p.read_bytes() for p in preserved] == [b"ai-toolkit state writer another-writer\n"]
+    assert held.exists()
 
 
 def test_private_file_ownership_falls_back_to_content(tmp_path: Path) -> None:

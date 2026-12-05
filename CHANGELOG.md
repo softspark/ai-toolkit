@@ -7,6 +7,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## v6.3.5 - State writes on Docker Desktop bind mounts (2026-12-05)
+
+### Fixed
+
+- **Install and update no longer fail at random on a Docker Desktop bind
+  mount.** macOS file sharing can report a new inode for a file after a
+  rename, and the state writer then refused its own `.state.lock` with
+  "ai-toolkit state lock identity changed" (152 of 300 writes in a container
+  whose `$HOME` was a bind mount). The lock now carries a per-writer token,
+  and the lock and private temporaries are recognised by the SHA-256 of what
+  this writer wrote when the inode no longer matches. A lock that another
+  writer replaced is still refused and kept at its recovery name.
+
 ## v6.3.4 - Containers and empty MCP configs (2026-12-05)
 
 ### Fixed

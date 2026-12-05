@@ -8,17 +8,19 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2051%20passing-success)](tests/)
 
-## What's New in v6.3.4
+## What's New in v6.3.5
 
-- **Agents work in containers that mount host projects.** `guard-path` lets a
+- **Install and update work with `$HOME` on a Docker Desktop bind mount.**
+  The state writer recognises its own lock by a per-writer token when macOS
+  file sharing renumbers the inode on rename, instead of failing at random
+  with "state lock identity changed".
+- **Agents work in containers that mount host projects** (v6.3.4). `guard-path` lets a
   path through when its `/Users/<name>` or `/home/<name>` directory exists, so
   a container running as another user can use projects mounted at the host
   path. A guessed username still does not exist and is still blocked.
-- **MCP servers reach a fresh Antigravity install.** Antigravity creates its
-  `mcp_config.json` empty; `inject-mcp` and `mcp install` now treat that as no
-  settings instead of stopping with "invalid JSON".
-- **Read-only Antigravity tasks stay read-only** (v6.3.3). Plan mode is
-  enforced again, and read-only prompts steer the model to file tools.
+- **MCP servers reach a fresh Antigravity install** (v6.3.4). Antigravity
+  creates its `mcp_config.json` empty; `inject-mcp` and `mcp install` now
+  treat that as no settings instead of stopping with "invalid JSON".
 
 ### v6.3.0 highlights
 
