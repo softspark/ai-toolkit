@@ -7,6 +7,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## Unreleased
+
+### Known Issues
+
+- **The second `ai-toolkit install` adds a trailing newline to
+  `~/.claude/settings.json` (1 byte).** On a fresh install the last write to
+  the file is `_install_skill_listing_budget()` in
+  `scripts/install_steps/hooks.py`, which calls `json.dump(..., indent=4)`
+  without a final `\n`; `_install_output_styles()` and `_install_env_vars()`
+  in the same file write the same way. A second install leaves those keys
+  alone, and the writers that still run (`merge-hooks.py` `save_json()`
+  among them) end the file with a newline. From then on the file stays
+  identical. 6.3.6 behaves the same way.
+
 ## v6.4.0 - Browser and MySQL MCP templates, Dart LSP pack (2026-12-07)
 
 ### Added
