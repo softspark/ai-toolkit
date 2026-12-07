@@ -3,9 +3,9 @@ title: "SOP: Release Preparation"
 category: procedures
 service: ai-toolkit
 tags: [sop, release, version, publish, changelog, semver, provenance, sarif, ecosystem, shellcheck, local-gates]
-version: "2.0.5"
+version: "2.0.6"
 created: "2026-04-10"
-last_updated: "2026-11-06"
+last_updated: "2026-12-07"
 description: "Release procedure for ai-toolkit under Local Release Gates, Publish-Only CI: ecosystem-sync drift check, version sync, changelog, artifact regeneration, then one command (npm run release -- X.Y.Z) that runs every gate on macOS and in Linux containers, tags, pushes and watches the publish-only workflow."
 ---
 
@@ -101,7 +101,11 @@ Output classifies every registered tool as **Clean**, **Drift**, or **Errored**.
 
 ### 0.2 Act on drift
 
-For each drifting tool, follow [sop-ecosystem-sync.md](sop-ecosystem-sync.md) Phase 2-4:
+For each drifting tool, follow [sop-ecosystem-sync.md](sop-ecosystem-sync.md) Phase 2-7. Phase 5
+overlaps with the release gates, Phase 6 commits land in the release
+preparation, and Phase 7 archives the sync record from `kb/planning/` to
+`kb/history/completed/` once those commits exist; `validate.py --strict`
+rejects a completed record left in `kb/planning/`.
 
 | Drift class | Release impact |
 |-------------|----------------|

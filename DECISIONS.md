@@ -10,6 +10,25 @@ otherwise have to reverse-engineer from a diff.
 
 ---
 
+## Deprecate the puppeteer MCP template; MySQL via benborla (2026-12-07)
+
+`@modelcontextprotocol/server-puppeteer` moved to the archived
+`modelcontextprotocol/servers-archived` repository and npm marks it deprecated
+with "no security guarantees". Templates are a public name surface, so the
+template follows the [deprecation policy](BACKWARD_COMPATIBILITY.md#the-deprecation-path):
+it keeps working for one minor release, warns on `show`/`add`/`install` and is
+then removed. Upstream names no replacement; `chrome-devtools` (built on
+Puppeteer) and `playwright` are the maintained equivalents.
+
+The `mysql` template uses `@benborla29/mcp-server-mysql`, the only candidate
+that is read-only by default, takes the password only from the environment and
+launches pinned through `npx`. Rejected: designcomputer `mysql-mcp-server` and
+MCP Toolbox (no read-only mode), MariaDB `mcp` (no package; needs a clone or
+Docker). Its guard is a SQL parser plus a read-only transaction, so the
+documented boundary remains a SELECT-only database user.
+
+---
+
 ## Make the security auditor a defensive role (2026-11-18)
 
 The `security-auditor` agent reviews source code, configuration, dependency

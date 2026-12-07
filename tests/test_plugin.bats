@@ -703,7 +703,8 @@ for event, groups in hooks["hooks"].items():
         assert set(group) <= {"matcher", "hooks"}, (event, group)
         for handler in group["hooks"]:
             assert set(handler) <= {
-                "type", "command", "commandWindows", "timeout", "statusMessage", "async"
+                "type", "command", "commandWindows", "timeout", "statusMessage", "async",
+                "onFailure",
             }, handler
 
 assert any(
@@ -2774,6 +2775,30 @@ PY
     [ "$status" -eq 0 ]
 }
 
+@test "plugin init group check treats zombie-only groups as exited" {
+    run python3 - "$TOOLKIT_DIR" "$TEST_TMP" <<'PY'
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(sys.argv[1]) / "scripts"))
+import plugin
+
+proc = Path(sys.argv[2]) / "proc"
+def write_stat(pid, comm, state, pgrp):
+    (proc / pid).mkdir(parents=True, exist_ok=True)
+    (proc / pid / "stat").write_text(f"{pid} ({comm}) {state} 1 {pgrp} {pgrp} 0\n")
+
+assert plugin._has_running_group_member(4242, proc) is True  # no /proc: conservative
+write_stat("self", "python3", "R", 100)
+write_stat("4243", "python3 (x) Z", "Z", 4242)
+write_stat("5000", "other", "S", 5000)
+assert plugin._has_running_group_member(4242, proc) is False
+write_stat("4244", "python3", "S", 4242)
+assert plugin._has_running_group_member(4242, proc) is True
+PY
+    [ "$status" -eq 0 ]
+}
+
 @test "plugin init fails before execution when process-tree isolation is unsupported" {
     run python3 - "$TOOLKIT_DIR" "$TEST_TMP" <<'PY'
 import subprocess
@@ -2869,6 +2894,8 @@ def interrupted_killpg(process_group, signal_number):
         killed = True
 
 plugin.os.killpg = interrupted_killpg
+# The fake group has no /proc entry; its liveness is the killpg probe alone.
+plugin._has_running_group_member = lambda process_group: True
 plugin.PLUGIN_INIT_TERMINATE_GRACE_SECONDS = 0.02
 plugin.PLUGIN_INIT_KILL_GRACE_SECONDS = 0.02
 try:
@@ -2888,4 +2915,41 @@ assert attempts >= 3, attempts
 assert probe_interrupts >= 3, probe_interrupts
 PY
     [ "$status" -eq 0 ]
+}
+
+@test "dart-lsp-pack links its Claude plugin into ~/.claude/skills and remove drops only that link" {
+    run $CLI plugin install --editor claude dart-lsp-pack
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -q "Linked Claude plugin: dart-lsp"
+    echo "$output" | grep -q "Done: dart-lsp-pack for claude (1 file items)"
+    [ -L "$TEST_TMP/.claude/skills/dart-lsp" ]
+    [ "$(readlink "$TEST_TMP/.claude/skills/dart-lsp")" = "$TOOLKIT_DIR/app/plugins/dart-lsp-pack/claude-plugins/dart-lsp" ]
+    [ -f "$TEST_TMP/.claude/skills/dart-lsp/.claude-plugin/plugin.json" ]
+
+    run $CLI plugin install --editor claude dart-lsp-pack
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -q "OK Claude plugin: dart-lsp"
+
+    run $CLI plugin remove --editor claude dart-lsp-pack
+    [ "$status" -eq 0 ]
+    [ ! -e "$TEST_TMP/.claude/skills/dart-lsp" ]
+    [ ! -L "$TEST_TMP/.claude/skills/dart-lsp" ]
+}
+
+@test "dart-lsp-pack preserves a user-owned ~/.claude/skills/dart-lsp and skips Codex" {
+    mkdir -p "$TEST_TMP/.claude/skills/dart-lsp"
+    echo "user" > "$TEST_TMP/.claude/skills/dart-lsp/SKILL.md"
+
+    run $CLI plugin install --editor claude dart-lsp-pack
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -q "WARN preserved existing ~/.claude/skills/dart-lsp"
+    [ ! -L "$TEST_TMP/.claude/skills/dart-lsp" ]
+
+    run $CLI plugin remove --editor claude dart-lsp-pack
+    [ "$status" -eq 0 ]
+    [ "$(cat "$TEST_TMP/.claude/skills/dart-lsp/SKILL.md")" = "user" ]
+
+    run $CLI plugin install --editor codex dart-lsp-pack
+    echo "$output" | grep -q "Skipping: dart-lsp-pack does not support codex"
+    [ ! -e "$TEST_TMP/.codex/hooks.json" ] || ! grep -q "dart-lsp" "$TEST_TMP/.codex/hooks.json"
 }

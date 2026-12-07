@@ -59,6 +59,7 @@ VALID_HOOK_EVENTS = frozenset(
         "Stop",
         "StopFailure",
         "UserPromptExpansion",
+        "Interrupt",
         "SubagentStart",
         "SubagentStop",
         "PreCompact",
@@ -88,6 +89,35 @@ LOCAL_ENDPOINT_MARKERS = ("localhost", "127.0.0.1", "[::1]")
 BUILTIN_MCP_TEMPLATES_DIR = (
     Path(__file__).resolve().parent.parent / "app" / "mcp-templates"
 )
+CORE_SKILLS_DIR = Path(__file__).resolve().parent.parent / "app" / "skills"
+
+# Claude Code native plugins a pack ships under <pack>/claude-plugins/<name>/.
+# Claude Code loads a directory with .claude-plugin/plugin.json found under
+# ~/.claude/skills/ as a plugin, which is where `plugin install` links it.
+CLAUDE_PLUGINS_DIRNAME = "claude-plugins"
+
+# lspServers entry contract from the Claude Code plugins reference. The
+# runtime schema is strict: an unknown key fails the whole plugin.
+LSP_REQUIRED_KEYS = frozenset({"command", "extensionToLanguage"})
+LSP_ALLOWED_KEYS = LSP_REQUIRED_KEYS | frozenset(
+    {
+        "args",
+        "transport",
+        "env",
+        "initializationOptions",
+        "settings",
+        "workspaceFolder",
+        "startupTimeout",
+        "shutdownTimeout",
+        "requestTimeout",
+        "restartOnCrash",
+        "maxRestarts",
+        "diagnostics",
+    }
+)
+LSP_TRANSPORTS = frozenset({"stdio", "socket"})
+LSP_POSITIVE_INT_KEYS = ("startupTimeout", "shutdownTimeout", "requestTimeout")
+LSP_BOOL_KEYS = ("restartOnCrash", "diagnostics")
 
 
 def _validate_requires(data: dict) -> list[str]:
@@ -147,10 +177,14 @@ def validate_manifest(data: dict, pack_dir: Path | None = None) -> list[str]:
     elif not isinstance(includes, dict):
         errors.append("'includes' must be a dictionary")
     else:
-        for key in ("agents", "skills", "rules", "hooks", "mcp"):
+        for key in ("agents", "skills", "rules", "hooks", "mcp", "claude_plugins"):
             val = includes.get(key, [])
             if not isinstance(val, list):
                 errors.append(f"includes.{key} must be a list")
+
+        claude_plugins = includes.get("claude_plugins", [])
+        if isinstance(claude_plugins, list):
+            errors.extend(_validate_claude_plugin_refs(claude_plugins, pack_dir))
 
         mcp_references = includes.get("mcp", [])
         if isinstance(mcp_references, list):
@@ -201,6 +235,116 @@ def validate_manifest(data: dict, pack_dir: Path | None = None) -> list[str]:
                 errors.append(f"Hook file not found: {hook_file}")
 
     return errors
+
+
+def _validate_claude_plugin_refs(
+    references: list, pack_dir: Path | None
+) -> list[str]:
+    errors: list[str] = []
+    for reference in references:
+        if (
+            not isinstance(reference, str)
+            or MCP_REFERENCE_PATTERN.fullmatch(reference) is None
+        ):
+            errors.append(
+                "includes.claude_plugins entries must be safe lowercase-hyphen names"
+            )
+            continue
+        if (CORE_SKILLS_DIR / reference).exists():
+            errors.append(
+                f"Claude plugin '{reference}' collides with core skill '{reference}'"
+            )
+        if pack_dir is not None:
+            errors.extend(validate_claude_plugin_dir(pack_dir, reference))
+    return errors
+
+
+def validate_claude_plugin_dir(pack_dir: Path, reference: str) -> list[str]:
+    """Validate <pack>/claude-plugins/<reference>/ as a Claude Code plugin."""
+    plugin_dir = pack_dir / CLAUDE_PLUGINS_DIRNAME / reference
+    label = f"Claude plugin '{reference}'"
+    if plugin_dir.is_symlink() or not plugin_dir.is_dir():
+        return [f"{label}: directory not found: {plugin_dir}"]
+    manifest_path = plugin_dir / ".claude-plugin" / "plugin.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return [f"{label}: missing or invalid .claude-plugin/plugin.json"]
+    if not isinstance(manifest, dict) or manifest.get("name") != reference:
+        return [f"{label}: plugin.json name must equal '{reference}'"]
+
+    errors: list[str] = []
+    lsp = manifest.get("lspServers")
+    if isinstance(lsp, dict):
+        errors.extend(validate_lsp_servers(lsp, label))
+    elif lsp is not None:
+        errors.append(f"{label}: lspServers must be declared inline as an object")
+    lsp_file = plugin_dir / ".lsp.json"
+    if lsp_file.is_file():
+        try:
+            file_servers = json.loads(lsp_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return errors + [f"{label}: invalid .lsp.json"]
+        errors.extend(validate_lsp_servers(file_servers, f"{label} .lsp.json"))
+    return errors
+
+
+def validate_lsp_servers(servers: object, label: str) -> list[str]:
+    """Validate an lspServers map (server name -> config)."""
+    if not isinstance(servers, dict) or not servers:
+        return [f"{label}: lspServers must be a non-empty object"]
+    errors: list[str] = []
+    for server_name, config in servers.items():
+        prefix = f"{label}: lspServers.{server_name}"
+        if not isinstance(config, dict):
+            errors.append(f"{prefix} must be an object")
+            continue
+        errors.extend(f"{prefix}: {problem}" for problem in _lsp_config_problems(config))
+    return errors
+
+
+def _lsp_config_problems(config: dict) -> list[str]:
+    problems = [f"missing required key '{key}'" for key in sorted(LSP_REQUIRED_KEYS - config.keys())]
+    problems += [f"unknown key '{key}'" for key in sorted(config.keys() - LSP_ALLOWED_KEYS)]
+    command = config.get("command")
+    if "command" in config and (
+        not isinstance(command, str)
+        or not command.strip()
+        or (any(ch.isspace() for ch in command) and not command.startswith("/"))
+    ):
+        problems.append("command must be one executable; put arguments in 'args'")
+    args = config.get("args", [])
+    if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+        problems.append("args must be a list of strings")
+    mapping = config.get("extensionToLanguage")
+    if "extensionToLanguage" in config and (
+        not isinstance(mapping, dict)
+        or not mapping
+        or not all(
+            isinstance(ext, str) and ext.startswith(".") and len(ext) > 1
+            and isinstance(lang, str) and lang.strip()
+            for ext, lang in mapping.items()
+        )
+    ):
+        problems.append("extensionToLanguage must map '.ext' keys to language ids")
+    if config.get("transport", "stdio") not in LSP_TRANSPORTS:
+        problems.append("transport must be 'stdio' or 'socket'")
+    problems += [
+        f"{key} must be a positive integer (ms)"
+        for key in LSP_POSITIVE_INT_KEYS
+        if key in config
+        and (type(config[key]) is not int or config[key] <= 0)
+    ]
+    problems += [
+        f"{key} must be a boolean"
+        for key in LSP_BOOL_KEYS
+        if key in config and not isinstance(config[key], bool)
+    ]
+    if "maxRestarts" in config and (
+        type(config["maxRestarts"]) is not int or config["maxRestarts"] < 0
+    ):
+        problems.append("maxRestarts must be a non-negative integer")
+    return problems
 
 
 def _validate_mcp_reference(reference: str, pack_dir: Path) -> list[str]:

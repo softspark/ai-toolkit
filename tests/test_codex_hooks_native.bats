@@ -119,10 +119,18 @@ for event, groups in data["hooks"].items():
         if event in {"UserPromptSubmit", "Stop"}:
             assert "matcher" not in group, (event, group)
         for handler in group["hooks"]:
-            expected = {"type", "command", "timeout"} if event == "SessionEnd" else {"type", "command"}
+            command = handler["command"]
+            fail_closed = event == "PreToolUse" and (
+                "/guard-destructive.sh" in command or "/guard-path.sh" in command
+            )
+            expected = {"type", "command"}
+            if event == "SessionEnd":
+                expected.add("timeout")
+            if fail_closed:
+                expected.add("onFailure")
+                assert handler["onFailure"] == "block", handler
             assert set(handler) == expected, handler
             assert handler["type"] == "command"
-            command = handler["command"]
             assert "AI_TOOLKIT_HOOK_OWNER=ai-toolkit" in command
             assert "$(git rev-parse --show-toplevel" in command
             assert "/.codex/hooks/" in command
@@ -937,12 +945,22 @@ mcp_group = {"matcher": "*", "hooks": [{
 interrupt_group = {"hooks": [{
     "type": "command", "command": "echo '{}'", "timeout": 3, "async": True,
 }]}
-original = {"hooks": {"PostToolUse": [mcp_group], "Interrupt": [interrupt_group]}}
+required_group = {"matcher": "Bash", "hooks": [
+    {"type": "command", "command": "./policy-check", "onFailure": "block"},
+    {"type": "mcp_tool", "server": "scanner", "tool": "scan", "onFailure": "continue",
+     "additionalContextLimit": 4000},
+]}
+original = {"hooks": {
+    "PostToolUse": [mcp_group],
+    "Interrupt": [interrupt_group],
+    "PreToolUse": [required_group],
+}}
 hooks_path.write_text(json.dumps(original), encoding="utf-8")
 generate(project)
 generated = json.loads(hooks_path.read_text(encoding="utf-8"))
 assert generated["hooks"]["PostToolUse"][0] == mcp_group
 assert generated["hooks"]["Interrupt"] == [interrupt_group]
+assert generated["hooks"]["PreToolUse"][0] == required_group
 generate(project)
 assert json.loads(hooks_path.read_text(encoding="utf-8")) == generated
 PY
@@ -999,12 +1017,19 @@ invalid = [
     for key, value in [
         ("server", ""), ("server", True), ("tool", " "), ("tool", None),
         ("input", []), ("input", None), ("async", True), ("command", "echo hi"),
-        ("timeout", True), ("additionalContextLimit", 5), ("statusMessage", 1),
+        ("timeout", True), ("additionalContextLimit", -1),
+        ("additionalContextLimit", True), ("statusMessage", 1),
+        ("onFailure", "deny"), ("onFailure", ["block"]),
     ]
 ]
+blocking_command = {"type": "command", "command": "echo '{}'", "onFailure": "block"}
 invalid += [
     ("SessionEnd", valid),
     ("Interrupt", {"type": "command", "command": "echo '{}'", "timeout": 4}),
+    ("SessionEnd", blocking_command),
+    ("PreModelRequest", blocking_command),
+    ("PostModelRequest", {**valid, "onFailure": "block"}),
+    ("PreToolUse", {**blocking_command, "async": True}),
 ]
 for event, handler in invalid:
     original = json.dumps({"hooks": {event: [{"hooks": [copy.deepcopy(handler)]}]}})

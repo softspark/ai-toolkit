@@ -64,6 +64,77 @@ EOF
     [ "$status" -eq 2 ]
 }
 
+# PATH that keeps every tool except bats, so the test never uninstalls anything.
+path_without_bats() {
+    local bin="$TEST_TMP/no-bats-bin" dir tool
+    mkdir -p "$bin"
+    local IFS=:
+    for dir in $PATH; do
+        [ -d "$dir" ] || continue
+        for tool in "$dir"/*; do
+            [ -x "$tool" ] && [ ! -d "$tool" ] || continue
+            [ "${tool##*/}" = "bats" ] && continue
+            [ -e "$bin/${tool##*/}" ] || ln -s "$tool" "$bin/${tool##*/}"
+        done
+    done
+    echo "$bin"
+}
+
+# Runs the hook with stdout in $output and stderr in $TEST_TMP/stderr.
+call_hook_split() {
+    local path="$1"
+    run bash -c "cd '$REPO' && echo '{\"tool_input\":{\"file_path\":\"$path\"}}' | bash '$HOOK' 2>'$TEST_TMP/stderr'"
+}
+
+@test "test-cohesion: a missing runner warns as skipped with a systemMessage instead of blocking" {
+    write_map <<'EOF'
+[{"match":"src/*.py","tests":["tests/test_foo.bats"],"runner":"bats"}]
+EOF
+    local no_bats_path
+    no_bats_path="$(path_without_bats)"
+    PATH="$no_bats_path" call_hook_split "$REPO/src/foo.py"
+    [ "$status" -eq 0 ]
+    grep -q "test-cohesion: SKIPPED — bats is not installed" "$TEST_TMP/stderr"
+    ! grep -q "BLOCKED" "$TEST_TMP/stderr"
+    printf '%s' "$output" | python3 -c '
+import json, sys
+data = json.loads(sys.stdin.read())
+assert set(data) == {"systemMessage"}, data
+assert "SKIPPED" in data["systemMessage"] and "bats tests/test_foo.bats" in data["systemMessage"], data
+'
+}
+
+@test "test-cohesion: a command exiting 127 warns as skipped" {
+    write_map <<'EOF'
+[{"match":"src/*.py","tests":[],"runner":"custom","command":"bash -c 'exit 127'"}]
+EOF
+    call_hook_split "$REPO/src/foo.py"
+    [ "$status" -eq 0 ]
+    grep -q "is not installed" "$TEST_TMP/stderr"
+    printf '%s' "$output" | python3 -c 'import json, sys; assert "SKIPPED" in json.loads(sys.stdin.read())["systemMessage"]'
+}
+
+@test "test-cohesion: adapters with their own output format get no systemMessage" {
+    write_map <<'EOF'
+[{"match":"src/*.py","tests":[],"runner":"custom","command":"bash -c 'exit 127'"}]
+EOF
+    AI_TOOLKIT_HOOK_FORMAT=json call_hook_split "$REPO/src/foo.py"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    grep -q "SKIPPED" "$TEST_TMP/stderr"
+}
+
+@test "test-cohesion: failing tests still block without a systemMessage" {
+    write_map <<'EOF'
+[{"match":"src/*.py","tests":[],"runner":"custom","command":"false"}]
+EOF
+    call_hook_split "$REPO/src/foo.py"
+    [ "$status" -eq 2 ]
+    [ -z "$output" ]
+    grep -q "test-cohesion: BLOCKED" "$TEST_TMP/stderr"
+    ! grep -q "SKIPPED" "$TEST_TMP/stderr"
+}
+
 @test "test-cohesion: CLAUDE_SKIP_COHESION=1 bypasses" {
     write_map <<'EOF'
 [{"match":"src/*.py","tests":[],"runner":"custom","command":"false"}]

@@ -102,7 +102,7 @@ from validate import VALID_HOOK_EVENTS
 expected = frozenset({
     'SessionStart', 'SessionEnd', 'UserPromptSubmit', 'Notification',
     'MessageDisplay', 'PreSkillShellCommand', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure',
-    'PostToolBatch', 'Stop', 'StopFailure', 'UserPromptExpansion',
+    'PostToolBatch', 'Stop', 'StopFailure', 'UserPromptExpansion', 'Interrupt',
     'SubagentStart', 'SubagentStop', 'PreCompact', 'PostCompact',
     'PreModelSwitch', 'PostModelSwitch',
     'PermissionRequest', 'PermissionDenied', 'Elicitation',
@@ -147,7 +147,7 @@ print('ok')
 
 @test "hook-creator SKILL.md documents the new hook events added in Claude Code 2.1.x" {
     skill="$TOOLKIT_DIR/app/skills/hook-creator/SKILL.md"
-    for ev in MessageDisplay PreSkillShellCommand DirectoryAdded StopFailure PostCompact PreModelSwitch PostModelSwitch PermissionDenied Elicitation ElicitationResult TaskCreated WorktreeCreate WorktreeRemove CwdChanged FileChanged ConfigChange InstructionsLoaded; do
+    for ev in MessageDisplay PreSkillShellCommand DirectoryAdded StopFailure Interrupt PostCompact PreModelSwitch PostModelSwitch PermissionDenied Elicitation ElicitationResult TaskCreated WorktreeCreate WorktreeRemove CwdChanged FileChanged ConfigChange InstructionsLoaded; do
         grep -q "\`${ev}\`" "$skill" || { echo "Missing \`${ev}\` row in hook-creator/SKILL.md" >&2; return 1; }
     done
 }

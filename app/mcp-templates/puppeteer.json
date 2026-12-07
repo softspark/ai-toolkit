@@ -1,6 +1,7 @@
 {
   "name": "puppeteer",
-  "description": "Browser automation for screenshots, navigation, and web scraping",
+  "description": "Browser automation for screenshots, navigation, and web scraping (deprecated: use chrome-devtools or playwright)",
+  "deprecated": "@modelcontextprotocol/server-puppeteer is archived and unmaintained upstream, with no security guarantees. Use the chrome-devtools or playwright template instead. This template is removed in the next minor release.",
   "mcpServers": {
     "puppeteer": {
       "command": "npx",

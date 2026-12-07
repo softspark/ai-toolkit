@@ -3,9 +3,9 @@ title: "Manifest-Driven Install System"
 category: reference
 service: ai-toolkit
 tags: [install, manifest, modules, profiles, auto-detect, state-tracking]
-version: "1.17.3"
+version: "1.17.4"
 created: "2026-04-07"
-last_updated: "2026-12-05"
+last_updated: "2026-12-07"
 description: "Reference for manifest-driven project installation and install state in ~/.softspark/ai-toolkit/state.json."
 ---
 
@@ -39,7 +39,7 @@ Modules are defined in `manifest.json` at the repository root. There are 17 modu
 | `rules-php` | PHP-specific rules (5 files) | auto-detect |
 | `rules-cpp` | C++-specific rules (5 files) | auto-detect |
 | `rules-ruby` | Ruby-specific rules (5 files) | auto-detect |
-| `mcp-templates` | 28 MCP server config templates | strict, full |
+| `mcp-templates` | 31 MCP server config templates | strict, full |
 
 ## Profiles
 

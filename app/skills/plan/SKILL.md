@@ -18,7 +18,7 @@ $ARGUMENTS
 3. **Break into phases**: group tasks by dependency order (foundation, core, polish)
 4. **Assign agents**: map each task to the best-fit agent with explicit dependencies
 5. **Write plan file**: create `{project-slug}.md` in project root using [templates/plan-template.md](templates/plan-template.md)
-6. **Validate**: confirm every requirement maps to at least one task, no circular dependencies exist, and success criteria are measurable
+6. **Validate**: confirm every requirement maps to at least one task, no circular dependencies exist, and success criteria are measurable. Check that names and signatures in each task's Consumes/Produces line match across tasks (`clearLayers()` in Task 3 but `clearFullLayers()` in Task 7 is a bug), and that no line leaves a decision open ("TBD", "handle edge cases", "add validation")
 
 ## Project Type Detection
 
@@ -100,3 +100,7 @@ List ≥5 named failure modes with mitigation. A 2-bullet pre-mortem is theater.
 - For stress-testing an existing plan — use `/grill-me`
 - For executing a plan with agents — use `/orchestrate` or `/workflow`
 - For a refactor with incremental commits — use `/refactor-plan`
+
+## Sources
+Per-task Consumes/Produces and the consistency check adapt [obra/superpowers](https://github.com/obra/superpowers)
+`writing-plans` (MIT; notice in `NOTICE`).

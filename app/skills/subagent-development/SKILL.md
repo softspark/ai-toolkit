@@ -76,6 +76,14 @@ Read the plan file. Extract:
 
 Present the task list to the user. Wait for approval before proceeding.
 
+Run the project's full test command once before Task 1 and record the failures
+that already exist, so they are not blamed on a task later.
+
+Conversation memory does not survive compaction. After each task, append to the
+session checkpoint file (Constitution Art. I §5): task id, `BASE..HEAD`, review
+verdicts and deferred findings. After a compaction, trust the checkpoint and
+`git log` over memory, and never re-dispatch a task the checkpoint marks complete.
+
 ## Step 2 -- Execute Tasks Sequentially
 
 <!-- CLAUDE_CODE_ONLY_START -->
@@ -96,6 +104,9 @@ For each task in order:
 
 Before dispatching the implementer, gather:
 
+- The task base: record `BASE=$(git rev-parse HEAD)`. Every review of this
+  task diffs `BASE..HEAD` (the `{BASE_SHA}` in the reviewer prompts); `HEAD~1`
+  would drop all but the last commit of a multi-commit task
 - Relevant source files the task will read or modify
 - Related test files
 - Any output/artifacts from previously completed tasks
@@ -164,6 +175,28 @@ Record:
 - Commit SHA (if commits were made)
 - Any concerns or suggestions deferred for later
 
+### 2g. Fix Loop Limits
+
+One fix round is one fix dispatch plus one re-review limited to the fix diff.
+A task gets at most 5 rounds (Constitution Art. I §4). Rounds 1–3 go back to
+the same implementer with the open findings quoted verbatim; rounds 4–5 go to a
+fresh implementer with the previous report, on a stronger model only if that
+route is already approved. Three consecutive rounds that fix nothing halt the
+loop early.
+
+When the loop ends with findings still open, stop dispatching and rule on each:
+reviewer wrong, real but deferrable, or real and blocking. Record every ruling
+in the report and escalate blocking ones to the user. Never drop a finding
+silently, and never tell a reviewer what not to flag.
+
+## Step 2.5 -- Final Branch Review
+
+After the last task, dispatch one reviewer over `$(git merge-base main HEAD)..HEAD`
+and hand it the deferred findings, so it can decide which must be fixed before
+merge. Send everything it finds to a single fix agent (one wave, not one agent
+per finding), then run one re-review limited to that fix. List each ruling you
+made, and what it costs if it is wrong, under "Decisions made" in the report.
+
 ## Step 3 -- Summary Report
 
 After all tasks complete, produce:
@@ -183,11 +216,15 @@ After all tasks complete, produce:
 ### Deferred Items
 - [Any "Important" or "Suggestion" issues not addressed]
 
+### Decisions made
+- [Each ruling on an open finding, and what it costs if it is wrong]
+
 ### Verification
 - [ ] All tasks implemented
 - [ ] All spec reviews passed
 - [ ] All quality reviews passed (no Critical issues remaining)
-- [ ] Tests pass
+- [ ] Final branch review done; its findings fixed or ruled on
+- [ ] Full test suite run; failures listed, pre-existing ones marked
 ```
 
 ## Model Selection Guidance
@@ -230,5 +267,11 @@ If you observe any of these, stop and correct course:
 [ ] Implementer status handled per protocol
 [ ] Spec review passed (all requirements met, nothing extra, nothing missing)
 [ ] Quality review passed (no Critical issues)
-[ ] Task marked complete with file list and notes
+[ ] Fix rounds within the limit of 5; open findings ruled on and recorded
+[ ] Task marked complete with file list and notes; checkpoint appended
 ```
+
+## Sources
+The per-task review pipeline, task base recording, fix-loop limit, progress
+ledger and final branch review adapt [obra/superpowers](https://github.com/obra/superpowers)
+`subagent-driven-development` (MIT; notice in `NOTICE`).

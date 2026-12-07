@@ -1,0 +1,22 @@
+{
+  "name": "mysql",
+  "description": "MySQL database access, read-only by default: queries, schema inspection, analysis",
+  "mcpServers": {
+    "mysql": {
+      "command": "npx",
+      "args": ["-y", "@benborla29/mcp-server-mysql@2.0.9"],
+      "env": {
+        "MYSQL_HOST": "${MYSQL_HOST}",
+        "MYSQL_PORT": "${MYSQL_PORT}",
+        "MYSQL_USER": "${MYSQL_USER}",
+        "MYSQL_PASS": "${MYSQL_PASS}",
+        "MYSQL_DB": "${MYSQL_DB}",
+        "ALLOW_INSERT_OPERATION": "false",
+        "ALLOW_UPDATE_OPERATION": "false",
+        "ALLOW_DELETE_OPERATION": "false",
+        "ALLOW_DDL_OPERATION": "false"
+      }
+    }
+  },
+  "postInstall": "Set MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASS and MYSQL_DB in the environment before the client starts; the password never goes in args. Writes are off and every session runs SET SESSION TRANSACTION READ ONLY, but the real boundary is the database account: connect as a user with SELECT-only grants."
+}

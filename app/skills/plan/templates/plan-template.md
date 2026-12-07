@@ -18,11 +18,15 @@
 
 ### Phase 1: [Name]
 - [ ] Task 1 — [file(s) affected]
+  - Consumes: [names/types from earlier tasks, or "none"] · Produces: [names/types later tasks rely on]
 - [ ] Task 2 — [file(s) affected]
+  - Consumes: [...] · Produces: [...]
 
 ### Phase 2: [Name]
 - [ ] Task 3 — [file(s) affected]
+  - Consumes: [...] · Produces: [...]
 - [ ] Task 4 — [file(s) affected]
+  - Consumes: [...] · Produces: [...]
 
 ## Dependencies
 ```

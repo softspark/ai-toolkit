@@ -1,11 +1,12 @@
 ---
 title: "Claude to Antigravity harness routing"
 category: planning
+status: completed
 service: ai-toolkit
 tags: [antigravity, claude, delegation, routing, neon, security]
-version: "1.0.0"
+version: "1.1.0"
 created: "2026-12-02"
-last_updated: "2026-12-02"
+last_updated: "2026-12-07"
 description: "Approved plan for bounded task delegation from Claude Code to the unmodified Antigravity CLI alongside Codex."
 ---
 
@@ -108,6 +109,29 @@ python3 scripts/ecosystem_doctor.py --check
 npm pack --dry-run
 git diff --check
 ```
+
+## Execution result
+
+Checked 2026-12-07 against `git log` and `CHANGELOG.md`; every success
+criterion is met and nothing from the phases is outstanding.
+
+- **Phase 1:** `scripts/antigravity_harness.py` shipped in v6.3.0 (`1408e32`)
+  with `tests/python/test_antigravity_harness.py` (29 public-contract tests). It
+  validates the closed request (runtime, model, agent, access, owned paths,
+  acceptance criteria, 10–1800 s timeout), accepts only the Neon and
+  Orchestrator-Neon slugs, executes without a shell in its own session, rejects
+  untrusted or writable executables, dirty worktrees, hidden index flags and
+  unowned changes, and never enables the permission bypass.
+- **Phase 2:** `scripts/claude_antigravity_capability.py` supplies the read-only
+  SessionStart hint; `model-routing-patterns`, `orchestrate`, `swarm` and
+  `subagent-development` describe Antigravity as an external harness executor.
+- **Phase 3:** v6.3.0 released after the full gate run, including packed
+  install smoke.
+- **Follow-up fixes:** v6.3.2 (`7973dff`) sends the agent role as prompt
+  guidance instead of `--agent`, because agy 1.5.22 answered in prose under
+  `--agent`. v6.3.3 (`a1b9cbf`) stops passing `--disable-slash-commands`,
+  which disabled `--mode plan` and let read-only tasks run shell commands. Both
+  behaviours are now stated in the success criteria above.
 
 ## Primary sources
 

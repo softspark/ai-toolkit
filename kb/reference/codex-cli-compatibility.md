@@ -3,9 +3,9 @@ title: "AI Toolkit - Codex CLI Compatibility"
 category: reference
 service: ai-toolkit
 tags: [codex, compatibility, install, skills, hooks]
-version: "1.4.0"
+version: "1.5.0"
 created: "2026-04-12"
-last_updated: "2026-11-06"
+last_updated: "2026-12-06"
 description: "Reference for how ai-toolkit maps Claude-oriented skills, hooks, and plugin packs to Codex CLI."
 ---
 
@@ -269,7 +269,14 @@ are rejected.
 Generated toolkit hooks remain command-only. Merges also preserve documented
 `mcp_tool` handlers with required `server` and `tool`, optional object `input`,
 `timeout`, and `statusMessage`. MCP handlers are synchronous and unavailable for
-`SessionEnd`. Invalid handlers are rejected before writing; `prompt` and `agent`
+`SessionEnd`. Command and `mcp_tool` handlers may set `onFailure` to `continue`
+(the default) or `block` (Codex 0.173.0+); valid user values are preserved and any
+other value is rejected. Like Codex, the merge rejects `block` on `SessionEnd`,
+`PreModelRequest`, `PostModelRequest` and async command handlers. Generated
+`PreToolUse` destructive-command and path guards set `onFailure: "block"`, matching
+the Claude Code guards; Codex releases before 0.173.0 ignore the key. `mcp_tool`
+handlers may also carry a non-negative integer `additionalContextLimit` (Codex
+0.174.0+). Invalid handlers are rejected before writing; `prompt` and `agent`
 handlers remain unsupported. The documented `*` match-all matcher is accepted.
 String matchers on `UserPromptSubmit`, `Stop`, and `Interrupt` are preserved
 without regex validation because Codex ignores them.

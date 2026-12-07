@@ -33,9 +33,13 @@ Extract and formalize domain terminology into a consistent glossary.
    - Same word used for different concepts (ambiguity)
    - Different words used for same concept (synonyms)
    - Vague or overloaded terms
-3. Propose canonical glossary
-4. Write to `UBIQUITOUS_LANGUAGE.md`
-5. Output summary inline
+3. Check stated behavior against the code: for each term whose behavior the
+   user describes, read the code that implements it. If they disagree, list it
+   under flagged ambiguities as "conversation says X, code does Y" and ask
+   which is right instead of picking one
+4. Propose canonical glossary
+5. Write to `UBIQUITOUS_LANGUAGE.md`
+6. Output summary inline
 
 ## Output Format
 
@@ -87,3 +91,7 @@ Extract and formalize domain terminology into a consistent glossary.
 - For implementation planning — use `/plan` or `/prd-to-plan`
 - For enforcing language in commit messages or code reviews — use `/brand-voice` (distinct concern: writing style, not domain terms)
 - When the project is a single-developer throwaway — glossary overhead is not justified
+
+## Sources
+Checking stated behavior against the code adapts [mattpocock/skills](https://github.com/mattpocock/skills)
+`domain-modeling` (MIT; notice in `NOTICE`).

@@ -3,9 +3,9 @@ title: "Plugin Pack Conventions"
 category: reference
 service: ai-toolkit
 tags: [plugins, plugin-packs, conventions, manifests, hooks, policy-packs]
-version: "1.4.1"
+version: "1.5.0"
 created: "2026-03-28"
-last_updated: "2026-09-23"
+last_updated: "2026-12-07"
 description: "Conventions for experimental ai-toolkit plugin packs, policy packs, hook packs, and plugin-creator scaffolding across supported editors."
 ---
 
@@ -19,7 +19,7 @@ description: "Conventions for experimental ai-toolkit plugin packs, policy packs
 
 | Root | Owner | Survives `npm install -g @softspark/ai-toolkit` | Use for |
 |------|-------|------------------------------------------------|---------|
-| `app/plugins/<pack>/` | this repository | no — the upgrade replaces `app/` wholesale | packs shipped with the toolkit (`memory-pack`, `enterprise-pack`) |
+| `app/plugins/<pack>/` | this repository | no — the upgrade replaces `app/` wholesale | packs shipped with the toolkit (`memory-pack`, `enterprise-pack`, `dart-lsp-pack`) |
 | `~/.softspark/ai-toolkit/plugins/<pack>/` | the user | **yes** | external / private packs maintained in their own repository |
 
 Both roots are scanned by `plugin list`, `install`, `update`, `remove` and
@@ -73,6 +73,7 @@ app/plugins/<pack-name>/
 ├── rules/        # optional
 ├── skills/       # optional
 ├── agents/       # optional
+├── claude-plugins/<name>/.claude-plugin/plugin.json  # optional, Claude Code native plugins
 └── templates/    # optional
 ```
 
@@ -94,6 +95,39 @@ Required keys:
 - `rules`
 - `hooks`
 - `mcp` (optional MCP template names)
+- `claude_plugins` (optional Claude Code native plugin names)
+
+### Claude Code native plugins (`includes.claude_plugins`)
+
+Some Claude Code features exist only inside a native plugin, for example
+language servers (`lspServers`). A pack ships such a plugin under
+`claude-plugins/<name>/` with `.claude-plugin/plugin.json`, whose `name` must
+equal `<name>`. `plugin install --editor claude` links the directory to
+`~/.claude/skills/<name>`: Claude Code loads a directory holding
+`.claude-plugin/plugin.json` under `~/.claude/skills/` as a plugin
+(`<name>@skills-dir`) at the next session start, with no marketplace or settings
+change. A real directory or a foreign link already at that path is preserved
+with a warning; `plugin remove` deletes only a link that resolves into the pack.
+Declare `"supported_editors": ["claude"]`, since no other runtime reads it.
+
+`validate.py --strict` checks each entry: a safe name that does not collide
+with a core skill, the native manifest, and every language server entry.
+
+**Narrower than Claude Code:** in a pack, `lspServers` must be an inline object
+in `plugin.json` and/or a `.lsp.json` file at the plugin root. Claude Code also
+accepts `lspServers` as a path to a file or as an array; the pack validator
+rejects both forms ("lspServers must be declared inline as an object"), so
+every server configuration a pack ships is checked in one place.
+
+Each entry needs `command` (one executable; arguments go in `args`) and
+`extensionToLanguage` (`.ext` keys). Of the optional keys the Claude Code
+plugins reference documents, the validator accepts: `args`,
+`transport` (`stdio`/`socket`), `env`, `initializationOptions`, `settings`,
+`workspaceFolder`, `startupTimeout`, `shutdownTimeout`, `requestTimeout`,
+`restartOnCrash`, `maxRestarts`, `diagnostics`. Claude Code's own schema is
+strict, so an unknown key would disable the plugin. The pack never installs
+the language server binary; Claude Code starts `command` from `PATH`, and plugin
+language servers do not run in Claude Code cloud sessions.
 
 An MCP reference such as `"rag-mcp-legal"` resolves first to the pack-owned
 `mcp/rag-mcp-legal.json`, then to the built-in
@@ -140,7 +174,7 @@ ai-toolkit plugin status --editor all              # show installed packs with r
 2. **Copies** plugin-specific hooks to runtime-owned storage: Claude uses `~/.softspark/ai-toolkit/hooks/plugin-<pack>-<hook>.sh`; Codex uses `$CODEX_HOME/ai-toolkit-hooks/plugin-<pack>-<hook>.sh`
 3. **Copies** shared plugin scripts to `~/.softspark/ai-toolkit/plugin-scripts/<pack>/`
 4. **Runs** init scripts if present (e.g. `init_db.py` for memory-pack — safe to re-run, preserves data)
-5. **Claude Code target**: links missing agents/skills into `~/.claude/`, injects plugin-local rules into `~/.claude/CLAUDE.md`, and merges plugin hook entries into `~/.claude/settings.json`
+5. **Claude Code target**: links missing agents/skills, and each `includes.claude_plugins` directory, into `~/.claude/`, injects plugin-local rules into `~/.claude/CLAUDE.md`, and merges plugin hook entries into `~/.claude/settings.json`
 6. **Codex target**: bootstraps `$CODEX_HOME/AGENTS.md`, `$HOME/.agents/skills`, `$CODEX_HOME/hooks.json`, and self-contained `$CODEX_HOME/ai-toolkit-hooks`, then layers plugin-specific rules and hooks on top; it does not write `~/AGENTS.md` or `.agents/rules/`
 7. **Cursor target**: writes each pack-owned rule as `~/.cursor/rules/plugin-<pack>-<rule>.mdc` with `alwaysApply: true`; files are exact-hash owned and collisions are rejected
 8. **Gemini target**: marker-injects each pack-owned rule into `~/.gemini/GEMINI.md` as `plugin-<pack>-<rule>`, preserving all unrelated content
@@ -185,9 +219,10 @@ ai-toolkit plugin status --editor all              # show installed packs with r
 |------|--------|------|---------------------------|-------------|
 | `memory-pack` | memory | 2 hooks, 2 scripts, 1 skill | 4 / 4 files | SQLite persistent memory with FTS5 search |
 | `enterprise-pack` | enterprise | 2 hooks | 2 / 2 files | Status-line and output-style overlays |
+| `dart-lsp-pack` | dart | 1 Claude Code plugin | 1 / skipped | `dart language-server --protocol=lsp` for `.dart` (needs `dart` on `PATH`) |
 
-Both packs ship content in this repository. Neither fetches anything at install
-time.
+All three packs ship content in this repository. None fetches anything at
+install time.
 
 ### The rule the table now enforces
 

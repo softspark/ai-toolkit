@@ -1,11 +1,12 @@
 ---
 title: "Ecosystem review for ai-toolkit 5.1.0"
 category: planning
+status: completed
 service: ai-toolkit
 tags: [release, ecosystem, compatibility, editors]
 version: "1.0.0"
 created: "2026-10-02"
-last_updated: "2026-10-02"
+last_updated: "2026-12-07"
 description: "Dated compatibility decisions for all thirteen integrations before the 5.1.0 release."
 ---
 

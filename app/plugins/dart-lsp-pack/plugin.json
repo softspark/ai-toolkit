@@ -1,0 +1,19 @@
+{
+  "name": "dart-lsp-pack",
+  "description": "Dart language server for Claude Code: diagnostics, go-to-definition and references for .dart files via dart language-server",
+  "version": "1.0.0",
+  "domain": "dart",
+  "type": "plugin-pack",
+  "status": "experimental",
+  "supported_editors": ["claude"],
+  "requires": {
+    "ai-toolkit": ">=6.3.3"
+  },
+  "includes": {
+    "agents": [],
+    "skills": [],
+    "rules": [],
+    "hooks": [],
+    "claude_plugins": ["dart-lsp"]
+  }
+}

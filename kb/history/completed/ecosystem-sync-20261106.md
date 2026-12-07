@@ -1,21 +1,22 @@
 ---
 title: "Ecosystem sync: 2026-11-06"
 category: planning
+status: completed
 service: ai-toolkit
 tags: [ecosystem, editors, compatibility, hooks, migration]
 version: "1.0.0"
 created: "2026-11-06"
-last_updated: "2026-11-06"
+last_updated: "2026-12-07"
 description: "Dated review of all 13 supported tools, adopted hook fixes, stable release channels and OpenCode V2 migration."
 ---
 
 # Ecosystem sync: 2026-11-06
 
-Executed under [SOP: Ecosystem Sync](../procedures/sop-ecosystem-sync.md).
+Executed under [SOP: Ecosystem Sync](../../procedures/sop-ecosystem-sync.md).
 The initial doctor scan found 10 changed targets, 3 unchanged targets and no
 fetch errors. Feature references were reviewed even where landing pages were
 unchanged. Each tool's exact sources and dispositions are recorded in
-`scripts/ecosystem_tools.json` and the [supported-tools registry](../reference/supported-tools-registry.md).
+`scripts/ecosystem_tools.json` and the [supported-tools registry](../../reference/supported-tools-registry.md).
 
 ## Scope and acceptance
 
@@ -97,7 +98,7 @@ Rechecked OpenAI and Claude model families, effort, structured-output and cache
 contracts against their official references. Existing defaults remain; no
 active model, tool permission or budget is changed. This is a compatibility
 review, not a live quality/cost evaluation. See
-[model compatibility](../reference/model-compatibility.md).
+[model compatibility](../../reference/model-compatibility.md).
 
 ## Verification
 

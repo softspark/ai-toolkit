@@ -1,0 +1,22 @@
+{
+  "name": "chrome-devtools",
+  "description": "Chrome DevTools: browser automation, network and console inspection, performance traces",
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@1.15.0",
+        "--headless",
+        "--isolated",
+        "--no-usage-statistics",
+        "--no-performance-crux"
+      ],
+      "env": {
+        "CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS": "1",
+        "CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS": "1"
+      }
+    }
+  },
+  "postInstall": "Needs Node.js ^20.19, ^22.12 or >=23 and a local Chrome. Runs headless with a throwaway profile; usage statistics, CrUX lookups and update checks are off. Drop --headless/--isolated to drive a visible, persistent browser."
+}

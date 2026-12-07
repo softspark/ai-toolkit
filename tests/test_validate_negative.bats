@@ -567,6 +567,52 @@ EOF
     echo "$output" | grep -q "Missing required field: service"
 }
 
+# Writes a planning document with the given status ("" omits the field).
+write_plan() {
+    local path="$1" status="$2"
+    mkdir -p "$(dirname "$path")"
+    {
+        printf -- '---\ntitle: "Plan"\ncategory: planning\n'
+        [ -n "$status" ] && printf 'status: %s\n' "$status"
+        printf 'service: ai-toolkit\ntags: [test]\ncreated: "2026-12-07"\n'
+        printf 'last_updated: "2026-12-07"\ndescription: "Test plan."\n---\nBody.\n'
+    } > "$path"
+}
+
+@test "validate.py rejects a completed plan left in kb/planning and names the archive path" {
+    write_plan "$TEST_DIR/kb/planning/done-plan.md" completed
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" --strict "$TEST_DIR"
+    [ "$status" -ne 0 ]
+    echo "$output" | grep -q "kb/planning/done-plan.md - status 'completed' is finished work; move it to kb/history/completed/done-plan.md"
+}
+
+@test "validate.py rejects an archived plan without a finished status" {
+    write_plan "$TEST_DIR/kb/history/completed/open-plan.md" in_progress
+    write_plan "$TEST_DIR/kb/history/completed/no-status.md" ""
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" --strict "$TEST_DIR"
+    [ "$status" -ne 0 ]
+    echo "$output" | grep -q "kb/history/completed/open-plan.md - status 'in_progress' is open work"
+    echo "$output" | grep -q "kb/history/completed/no-status.md - missing status"
+}
+
+@test "validate.py rejects plans with a missing or unknown status in kb/planning" {
+    write_plan "$TEST_DIR/kb/planning/no-status.md" ""
+    write_plan "$TEST_DIR/kb/planning/typo.md" planed
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" --strict "$TEST_DIR"
+    [ "$status" -ne 0 ]
+    echo "$output" | grep -q "kb/planning/no-status.md - missing status"
+    echo "$output" | grep -q "kb/planning/typo.md - invalid status 'planed'"
+}
+
+@test "validate.py accepts plans whose status matches their lifecycle directory" {
+    write_plan "$TEST_DIR/kb/planning/open.md" in_progress
+    write_plan "$TEST_DIR/kb/planning/proposed.md" proposed
+    write_plan "$TEST_DIR/kb/history/completed/done.md" completed
+    write_plan "$TEST_DIR/kb/history/completed/replaced.md" superseded
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" --strict "$TEST_DIR"
+    ! echo "$output" | grep -q "status"
+}
+
 # ── Editor hooks honesty ───────────────────────────────────────────────────
 
 @test "validate.py catches README Hooks column overclaiming enforcement" {

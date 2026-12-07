@@ -32,8 +32,15 @@ app/plugins/<plugin-name>/
 ├── skills/           # optional
 ├── hooks/            # optional
 ├── rules/            # optional
+├── claude-plugins/   # optional: <name>/.claude-plugin/plugin.json, Claude Code native plugins
 └── templates/        # optional
 ```
+
+A feature that only exists inside a Claude Code native plugin, such as a
+language server (`lspServers`), goes under `claude-plugins/<name>/` and is
+listed in `includes.claude_plugins`; `dart-lsp-pack` is the reference. See
+`kb/reference/plugin-pack-conventions.md` for the link location and the
+`lspServers` keys `validate.py` accepts.
 
 ## Manifest Template
 

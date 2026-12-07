@@ -4,9 +4,9 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.23.1"
+version: "1.24.0"
 created: "2026-03-27"
-last_updated: "2026-12-05"
+last_updated: "2026-12-07"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
 ---
 
@@ -34,7 +34,7 @@ See [account profile statistics](../howto/claude-account-profiles.md).
 
 ## Supported Surface
 
-`scripts/validate.py` validates both event names and handler shapes before release. The accepted lifecycle surface includes `PostToolUseFailure`, `PostToolBatch`, and `UserPromptExpansion` in addition to the installed ai-toolkit events below.
+`scripts/validate.py` validates both event names and handler shapes before release. The accepted lifecycle surface includes `PostToolUseFailure`, `PostToolBatch`, and `UserPromptExpansion` in addition to the installed ai-toolkit events below. Claude Code 2.1.335 adds `Interrupt`, which fires when a turn is interrupted. Event-name validation accepts it, so user and plugin hooks can subscribe. The toolkit wires no script to it, because only the release notes announce it and the hooks reference does not yet document its payload, matcher or output.
 
 Supported handler types are `command`, `http`, `prompt`, `agent`, and `mcp_tool`. ai-toolkit ships command hooks by default; non-command handlers are validated so external consumers can safely inject richer hook definitions through `inject-hook`.
 
@@ -328,6 +328,10 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
 **Action:** Runs lint/typecheck. **Blocks stopping (exit 2)** if errors found, so Claude must continue and fix the issues. Missing local tooling is reported as skipped rather than blocking the session. Ruff runs only when the project configured it (`ruff.toml`, `.ruff.toml`, or a `[tool.ruff]` table in `pyproject.toml`); a `pyproject.toml` that only carries build or pytest/mypy metadata does not trigger `ruff check .` under whatever configuration the machine resolves (v4.32.0).
 
+In repositories with a test cohesion map, the gate first runs the tests mapped to files edited this session. A failing test command blocks (exit 2, `QUALITY GATE FAILED: cohesion tests failed.`). When the command's runner (its first word, for example `bats`) is not on `PATH`, or the command exits 127, the gate prints `QUALITY GATE SKIPPED: ... cohesion tests not run. Command: ...` on stderr and continues. Before 2026-12-07 a missing runner counted as failed tests and blocked every Stop in a loop.
+
+**Skip warnings reach the user.** Claude never sees stderr from a hook that exits 0, so every `QUALITY GATE SKIPPED` line (a missing checker from `require_command` or a missing cohesion runner) is also collected. When the gate exits 0 with at least one warning, it prints a single `{"systemMessage": "..."}` object on stdout; the [hooks reference](https://code.claude.com/docs/en/hooks) defines `systemMessage` as a warning shown to the user for synchronous hooks. Claude Code reads stdout as JSON only when it holds nothing else, so the gate buffers all other stdout (checker previews, the delegated PHPStan pass): with warnings the buffer goes to stderr, without them it is replayed on stdout unchanged. On exit 2 no JSON is printed and the failure stays on stderr. The JSON is emitted only when `AI_TOOLKIT_HOOK_FORMAT` is unset, i.e. for Claude Code and the Claude app plugin, the only runtimes that run this gate.
+
 PHPStan is an advisory exception: the gate delegates `quality-check.sh --php-only` before its blocking checks. PHP findings are shown without blocking; the shared checkers still run once.
 
 Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
@@ -516,6 +520,8 @@ These six hooks turn Constitution Article VI ("Repair Discipline") from prose in
 | Fires | After every file edit |
 
 **Action:** Runs the test commands mapped to the edited path via `test-cohesion-map.json`. Lookup order: project-local `.claude/test-cohesion-map.json`, then toolkit default `app/hooks/test-cohesion-map.json`. Blocks (exit 2) when the related test command fails. Runs **only** related tests, not the full suite (one of the user-stated requirements).
+
+**Missing runner (since 2026-12-07).** When a command's runner (its first word, for example `bats`) is not on `PATH`, or the command exits 127, the hook prints `test-cohesion: SKIPPED — ... Command: ...` on stderr, does not block the edit and continues with the remaining commands. Previously this counted as failed tests and blocked every edit of a mapped file. Because Claude never sees stderr from a hook that exits 0, the warnings are also printed together as one `{"systemMessage": "..."}` object on stdout, in place of the plain "related tests passed" line. A failing test still exits 2 with no JSON. The JSON is emitted only when `AI_TOOLKIT_HOOK_FORMAT` is unset (Claude Code and the Claude app plugin). Augment, Gemini CLI and Devin run this hook with `AI_TOOLKIT_HOOK_FORMAT=json` and keep their own output contracts, so they get the stderr warning only; Devin's wrapper also forwards each per-file run's stdout, which would concatenate several JSON objects.
 
 Map schema:
 ```json
@@ -907,7 +913,7 @@ Codex hooks follow the native [Codex hooks contract](https://learn.chatgpt.com/d
 - **Locations:** repository hooks live in `.codex/hooks.json`; user hooks live in `$CODEX_HOME/hooks.json` (default `~/.codex/hooks.json`). Project hooks load only for a trusted `.codex` layer.
 - **Assets:** repository commands use self-contained `.codex/hooks/*`; user commands use `$CODEX_HOME/ai-toolkit-hooks/*`. They do not call Claude's `~/.softspark/ai-toolkit/hooks/` paths.
 - **Events:** Codex documents 14 events. ai-toolkit wires 10: `SessionStart`, `SessionEnd`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `UserPromptSubmit`, `SubagentStart`, `SubagentStop`, `PreCompact`, and `Stop`. `PostCompact`, `Interrupt`, `PreModelRequest`, and `PostModelRequest` are accepted but intentionally unwired in the base bundle. Model-request hooks are diagnostic and cannot block requests or modify context. Existing string matchers on `Stop`, `UserPromptSubmit`, and `Interrupt` are preserved even though Codex ignores them.
-- **Handler compatibility:** generated hooks remain commands. User `mcp_tool` handlers are preserved with required `server`/`tool` and optional object `input`; `SessionEnd` remains command-only. `Interrupt` and `SessionEnd` timeouts cannot exceed three seconds.
+- **Handler compatibility:** generated hooks remain commands. User `mcp_tool` handlers are preserved with required `server`/`tool` and optional object `input`; `SessionEnd` remains command-only. User `onFailure` values `continue` and `block` (Codex 0.173.0+) are preserved on command and `mcp_tool` handlers; `block` is rejected on `SessionEnd`, `PreModelRequest`, `PostModelRequest` and async command handlers, as Codex does. Generated `PreToolUse` `guard-destructive.sh` and `guard-path.sh` handlers set `onFailure: "block"`; earlier Codex releases ignore the key. User `mcp_tool` handlers may carry `additionalContextLimit` (Codex 0.174.0+). `Interrupt` and `SessionEnd` timeouts cannot exceed three seconds.
 - **Search and continuation:** MCP search calls trigger `search-tracker.sh` through native `PostToolUse`. The bounded TUI-log fallback remains for clients without that event. The Stop adapter returns `decision: block` plus `reason` to request another turn; `continue: false` would stop execution instead.
 - **Session end:** `SessionEnd` runs the self-contained `session-end.sh` asset with a three-second timeout. Its result is advisory, so the adapter records the handoff without emitting steering output.
 - **Compaction:** `PreCompact` runs `codex-pre-compact.sh`, a Codex-native reminder that refers to the active `AGENTS.md` chain, plan, and git state. It does not run Claude's `pre-compact.sh` or `pre-compact-save.sh` payload adapters.

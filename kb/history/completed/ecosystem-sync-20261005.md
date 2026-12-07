@@ -1,17 +1,18 @@
 ---
 title: "Ecosystem review for ai-toolkit 5.2.0"
 category: planning
+status: completed
 service: ai-toolkit
 tags: [release, ecosystem, compatibility, editors, models]
 version: "1.1.0"
 created: "2026-10-05"
-last_updated: "2026-10-05"
+last_updated: "2026-12-07"
 description: "Online review of thirteen integrations, upstream CLI releases and model contracts before ai-toolkit 5.2.0."
 ---
 
 # Ecosystem review for 5.2.0
 
-Release Phase 0 follows [the ecosystem SOP](../procedures/sop-ecosystem-sync.md).
+Release Phase 0 follows [the ecosystem SOP](../../procedures/sop-ecosystem-sync.md).
 The first online doctor run checked all 13 registry targets: **3 clean, 10 with
 drift, zero fetch errors**. Structural differences were the Devin landing page
 and installed CLI versions. Other reported differences were content hashes with
@@ -46,7 +47,7 @@ migration (F) was identified in this review.
 
 Reviewed the native model/effort frontmatter inventory, model-routing guidance,
 JSON-output examples and cache examples against current provider references.
-The dated [model compatibility reference](../reference/model-compatibility.md)
+The dated [model compatibility reference](../../reference/model-compatibility.md)
 remains the basis for separating client selection from API request parameters.
 
 The current [OpenAI migration guide](https://developers.openai.com/api/docs/guides/latest-model)

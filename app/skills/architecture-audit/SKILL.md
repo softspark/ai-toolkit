@@ -38,6 +38,10 @@ A **shallow module** has a large interface with thin implementation — avoid.
 
 ### 1. Organic Exploration
 
+Decide where to look before scanning: the area the user named, otherwise the
+hot spots in recent `git log --name-only` history. Widen only if the changes are
+scattered; deepening code nobody edits never pays back.
+
 Use Agent (subagent_type=Explore) to navigate the codebase naturally. Note friction:
 
 - Where does understanding one concept require bouncing between many small files?
@@ -45,6 +49,10 @@ Use Agent (subagent_type=Explore) to navigate the codebase naturally. Note frict
 - Where have pure functions been extracted just for testability but real bugs hide in how they're called?
 - Where do tightly-coupled modules create integration risk in the seams?
 - What is untested or hard to test?
+
+For each suspected shallow module, apply the deletion test: would deleting it
+concentrate the complexity in one place (a deepening candidate) or only move it
+somewhere else (leave it alone)?
 
 ### 2. Present Candidates
 
@@ -163,3 +171,7 @@ Durable guidance NOT coupled to file paths:
 - For deciding between 2-3 named architectural options — use `/architecture-decision`
 - For code-quality metrics (complexity, duplication, coverage) — use `/analyze`
 - For understanding a codebase without proposing changes — use `/explore`
+
+## Sources
+History-based scoping and the deletion test adapt [mattpocock/skills](https://github.com/mattpocock/skills)
+`improve-codebase-architecture` (MIT; notice in `NOTICE`).

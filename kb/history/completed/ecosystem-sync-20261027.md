@@ -1,10 +1,11 @@
 ---
 title: "Ecosystem sync and Claude teammate diagnostics"
 category: planning
+status: completed
 service: ai-toolkit
 tags: [ecosystem, compatibility, claude, codex, subagents]
 created: "2026-10-27"
-last_updated: "2026-10-27"
+last_updated: "2026-12-07"
 description: "Execution plan and evidence for the October ecosystem refresh and reported hanging Claude teammates."
 ---
 

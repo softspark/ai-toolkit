@@ -1,17 +1,18 @@
 ---
 title: "Ecosystem sync: 2026-12-02"
 category: planning
+status: completed
 service: ai-toolkit
 tags: [ecosystem, editors, compatibility, hooks, models, security]
 version: "1.0.0"
 created: "2026-12-02"
-last_updated: "2026-12-02"
+last_updated: "2026-12-07"
 description: "Approved full compatibility refresh for all 13 registry tools, Grok Build Terminal UI, current model contracts, and the aider Architect Mode advisory."
 ---
 
 # Ecosystem sync: 2026-12-02
 
-Executed under [SOP: Ecosystem Sync](../procedures/sop-ecosystem-sync.md).
+Executed under [SOP: Ecosystem Sync](../../procedures/sop-ecosystem-sync.md).
 The user approved the full sync, including the Grok Build Terminal UI under the
 existing `cursor` integration. This work does not publish a release, commit, push,
 or change the operator's active editor configuration.

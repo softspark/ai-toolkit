@@ -97,6 +97,36 @@ source_files() {
     grep -q 'MIT License' "$TOOLKIT_DIR/NOTICE"
 }
 
+@test "NOTICE carries the MIT notices for skills adapted from upstream projects" {
+    run python3 - "$TOOLKIT_DIR" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+notice = (root / "NOTICE").read_text(encoding="utf-8")
+section = notice.split("THIRD-PARTY MATERIAL", 1)[1]
+for line in (
+    "https://github.com/obra/superpowers",
+    "Copyright (c) 2025 Jesse Vincent",
+    "https://github.com/mattpocock/skills",
+    "Copyright (c) 2026 Matt Pocock",
+    "The above copyright notice and this permission notice shall be included",
+):
+    assert line in section, line
+
+listed = re.search(r"The affected skills\s+are (.+?); each", section, re.S).group(1)
+skills = [s.strip() for s in re.split(r",|\band\b", " ".join(listed.split())) if s.strip()]
+assert len(skills) == 8, skills
+for skill in skills:
+    body = (root / "app" / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+    sources = body.split("\n## Sources\n", 1)
+    assert len(sources) == 2, f"{skill}: missing '## Sources' section"
+    assert "NOTICE" in sources[1] and "MIT" in sources[1], skill
+PY
+    [ "$status" -eq 0 ]
+}
+
 @test "LICENSE and NOTICE both ship in the npm package" {
     # A NOTICE that does not reach the consumer cannot satisfy 4(d).
     run python3 -c "

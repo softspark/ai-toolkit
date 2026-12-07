@@ -3,9 +3,9 @@ title: "SOP: AI Toolkit Maintenance"
 category: procedures
 service: ai-toolkit
 tags: [sop, maintenance, agents, skills, install]
-version: "3.8.0"
+version: "3.9.0"
 created: "2026-03-23"
-last_updated: "2026-10-08"
+last_updated: "2026-12-07"
 description: "Standard operating procedures for installing, maintaining, and evolving the ai-toolkit."
 ---
 
@@ -357,7 +357,8 @@ Follow the `documentation-standards` knowledge skill (`app/skills/documentation-
 2. **Create file:** kebab-case name, no dates in filename
 3. **Add frontmatter** with all 7 required fields: `title`, `category`, `service`, `tags`, `created`, `last_updated`, `description`
 4. **Write in English**
-5. **Validate:** `scripts/validate.py` (checks all `kb/**/*.md` frontmatter)
+5. **Plans:** a document in `kb/planning/` also needs `status: proposed`, `approved` or `in_progress`. When it is done, set `status: completed` (or `superseded`/`obsoleted`), `git mv` it to `kb/history/completed/` with `category: planning` unchanged, and fix the links to it. `validate.py` rejects a missing status and a status that does not match the directory.
+6. **Validate:** `scripts/validate.py` (checks all `kb/**/*.md` frontmatter)
 
 **Documents without valid frontmatter will fail `validate.py` and block CI.**
 

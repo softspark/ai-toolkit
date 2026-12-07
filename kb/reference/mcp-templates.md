@@ -3,17 +3,17 @@ title: "MCP Server Templates"
 category: reference
 service: ai-toolkit
 tags: [mcp, templates, servers, configuration, editors, inject-mcp, external-templates]
-version: "1.8.0"
+version: "1.9.0"
 created: "2026-04-07"
-last_updated: "2026-10-27"
-description: "Reference for 28 built-in MCP server templates, external template injection via inject-mcp, and native editor MCP installation support."
+last_updated: "2026-12-07"
+description: "Reference for 31 built-in MCP server templates, external template injection via inject-mcp, and native editor MCP installation support."
 ---
 
 # MCP Server Templates
 
 ## Overview
 
-ai-toolkit ships 28 ready-to-use MCP server configuration templates in `app/mcp-templates/`. Each template is a JSON file that defines the canonical `mcpServers` block for a specific service. Templates can be merged into the project's `.mcp.json` and rendered into editor-native MCP config files via the `ai-toolkit mcp` CLI subcommand.
+ai-toolkit ships 31 ready-to-use MCP server configuration templates in `app/mcp-templates/`. Each template is a JSON file that defines the canonical `mcpServers` block for a specific service. Templates can be merged into the project's `.mcp.json` and rendered into editor-native MCP config files via the `ai-toolkit mcp` CLI subcommand.
 
 **External templates:** Tools outside the toolkit (MCP servers, plugins, custom integrations) can register their own MCP templates via `ai-toolkit inject-mcp <file|url>` -- the toolkit caches the template, tags every server with a `_source` field, and propagates the config to every editor that exposes a `global_path`. URL-sourced templates are auto-refreshed on every `ai-toolkit update`. See [PATH: kb/reference/extension-api.md] for the inject-mcp / remove-mcp reference.
 
@@ -78,6 +78,7 @@ decision from being transferred to a different server.
 | Name | Description | Required Env Vars |
 |------|-------------|-------------------|
 | `brave-search` | Web and local search powered by Brave Search API | `BRAVE_API_KEY` |
+| `chrome-devtools` | Chrome DevTools (`chrome-devtools-mcp@1.15.0`): automation, network/console inspection, performance traces; headless, isolated profile, telemetry and CrUX off | — |
 | `cloudflare` | Cloudflare Workers, KV, D1, R2, and DNS management | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | `context7` | Up-to-date library documentation lookup via Context7 | — |
 | `custom-template` | Empty template for building a custom MCP server | `API_KEY` (placeholder) |
@@ -93,9 +94,11 @@ decision from being transferred to a different server.
 | `grafana` | Grafana dashboard queries, alerting, and data source management | `GRAFANA_URL`, `GRAFANA_API_KEY` |
 | `linear` | Linear issue tracker: issues, projects, team workflows | `LINEAR_API_KEY` |
 | `memory` | Persistent memory store using a local knowledge graph | — |
+| `mysql` | MySQL access via `@benborla29/mcp-server-mysql@2.0.9`, read-only by default (writes off, read-only session transactions) | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASS`, `MYSQL_DB` |
 | `notion` | Notion workspace: pages, databases, content management | `NOTION_API_KEY` |
 | `postgres` | PostgreSQL database access, schema inspection, analysis | — |
-| `puppeteer` | Browser automation: screenshots, navigation, web scraping | — |
+| `playwright` | Playwright browser automation (`@playwright/mcp@0.0.86`), headless with an in-memory profile | — |
+| `puppeteer` | **Deprecated** (archived upstream, no security guarantees): use `chrome-devtools` or `playwright`. Removed in the next minor release | — |
 | `rag-mcp` | General knowledge-base RAG over HTTP MCP (localhost port 8081 by default) | — |
 | `rag-mcp-legal` | Polish legal RAG over HTTP MCP (localhost port 8082 by default) | — |
 | `redis` | Redis cache inspection, data management, and monitoring | `REDIS_URL` |
@@ -170,10 +173,37 @@ export GITHUB_PERSONAL_ACCESS_TOKEN=ghp_...
 ## Contributing a New Template
 
 1. Create `app/mcp-templates/<name>.json` following the format above.
-2. Use `${ENV_VAR}` placeholders for secrets — never hardcode values.
-3. Keep the `name` field identical to the filename stem.
-4. Run `python3 scripts/validate.py` to verify the file is valid JSON.
-5. Add an entry to this document's template list table.
+2. Use `${ENV_VAR}` placeholders for secrets, in `env` only — never hardcode values and never pass a password or token in `args`, where it shows up in process listings.
+3. Pin the package version (`package@x.y.z`); `@latest` makes the installed server change under the user.
+4. Default to the least privilege the server offers (read-only database mode, isolated browser profile, telemetry off) and say in `postInstall` how to widen it.
+5. Keep the `name` field identical to the filename stem.
+6. Run `python3 scripts/validate.py` to verify the file is valid JSON.
+7. Add an entry to this document's template list table and to `app/mcp-templates/README.md`, update the template count everywhere it appears (`validate.py --strict` does not count templates; `tests/test_mcp_manager.bats` does), and regenerate `llms*.txt`.
+
+### MySQL server choice (2026-12-07)
+
+| Candidate | Licence | Read-only by default | Password | Launch |
+|-----------|---------|----------------------|----------|--------|
+| `@benborla29/mcp-server-mysql` 2.0.9 | MIT | yes: `ALLOW_*_OPERATION` default false, `SET SESSION TRANSACTION READ ONLY` | `MYSQL_PASS` env | `npx`, pinned |
+| `mysql-mcp-server` (designcomputer) 0.4.5 | MIT | no switch; `execute_sql` runs DML | `MYSQL_PASSWORD` env or `.env` in cwd | `uvx` |
+| `MariaDB/mcp` v0.2.6 | MIT | yes: `MCP_READ_ONLY` default true | `DB_PASSWORD` env or `.env` | clone + `uv run`, or Docker; no package |
+| `@toolbox-sdk/server` (MCP Toolbox) 1.19.0 | Apache-2.0 | no; only database grants limit it | `MYSQL_PASSWORD` env | `npx`, pinned |
+
+benborla is the only candidate that is read-only by default, takes the password
+only from the environment and launches pinned through `npx`. Its last commit
+(2026-07-27) is the oldest of the four, and its guard is a SQL parser plus a
+read-only transaction, so the boundary is still a database user with
+SELECT-only grants. Revisit at the next ecosystem sync.
+
+### Deprecating a template
+
+Add `"deprecated": "<reason and replacement>"` to the template. `mcp list`
+appends `[deprecated]`, and `mcp show`, `add` and `install` print a `WARN` line
+to stderr but still succeed, so existing projects keep working. Remove the file
+in the next minor release at the earliest, per the deprecation path in
+`BACKWARD_COMPATIBILITY.md`. `puppeteer` is deprecated since 2026-12-07:
+`@modelcontextprotocol/server-puppeteer` is archived in
+`modelcontextprotocol/servers-archived` and marked deprecated on npm.
 
 ## Related Documentation
 

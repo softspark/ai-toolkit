@@ -51,6 +51,13 @@ def load_template(name: str) -> dict:
         return json.load(f)
 
 
+def warn_if_deprecated(name: str, data: dict) -> None:
+    """Print a deprecation warning to stderr; deprecation never fails a command."""
+    notice = data.get("deprecated")
+    if notice:
+        print(f"WARN template '{name}' is deprecated: {notice}", file=sys.stderr)
+
+
 def available_templates() -> list[dict]:
     """Return sorted list of all template metadata."""
     templates = []
@@ -61,6 +68,7 @@ def available_templates() -> list[dict]:
             {
                 "name": data.get("name", p.stem),
                 "description": data.get("description", ""),
+                "deprecated": bool(data.get("deprecated")),
                 "file": p.name,
             }
         )
@@ -98,7 +106,8 @@ def cmd_list() -> None:
     print(f"{'Name':<25} Description")
     print("-" * 70)
     for t in templates:
-        print(f"{t['name']:<25} {t['description']}")
+        marker = " [deprecated]" if t["deprecated"] else ""
+        print(f"{t['name']:<25} {t['description']}{marker}")
     print()
     print(f"{len(templates)} templates available")
     print("Add with: ai-toolkit mcp add <name>")
@@ -121,6 +130,7 @@ def cmd_editors() -> None:
 def cmd_show(name: str) -> None:
     """Show details of a specific template."""
     data = load_template(name)
+    warn_if_deprecated(name, data)
     print(f"Name:        {data.get('name', name)}")
     print(f"Description: {data.get('description', '')}")
     print()
@@ -172,6 +182,7 @@ def cmd_add(names: list[str], target_dir: Path) -> None:
     # Show postInstall hints from added templates
     for name in names:
         data = load_template(name)
+        warn_if_deprecated(name, data)
         post_install = data.get("postInstall")
         if post_install:
             print(f"\n  Note ({name}): {post_install}")
@@ -241,6 +252,7 @@ def cmd_install(
     if names:
         for name in names:
             data = load_template(name)
+            warn_if_deprecated(name, data)
             post_install = data.get("postInstall")
             if post_install:
                 print(f"\n  Note ({name}): {post_install}")

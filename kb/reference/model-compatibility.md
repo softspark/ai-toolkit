@@ -5,7 +5,7 @@ service: ai-toolkit
 tags: [models, skills, agents, codex, copilot, claude, effort]
 version: "1.6.0"
 created: "2026-09-23"
-last_updated: "2026-12-02"
+last_updated: "2026-12-07"
 description: "Dated model snapshot and rules separating runtime selection, API parameters and prompt guidance."
 ---
 
@@ -165,4 +165,4 @@ request shapes and deterministic parsing/calculation behavior. They do not
 measure the quality, latency or actual token spend of every model. Live evals
 require representative tasks, available models and an explicitly bounded budget.
 
-See [review plan and evidence](../planning/model-compatibility-refresh-20260923.md).
+See [review plan and evidence](../history/completed/model-compatibility-refresh-20260923.md).

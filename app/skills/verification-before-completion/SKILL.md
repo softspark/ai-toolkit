@@ -175,3 +175,8 @@ This skill enforces **Constitution Art. VI.4 (Verify Before Claiming Done)**. Th
 Run the command. Read the output. THEN claim the result.
 
 This is non-negotiable.
+
+## Sources
+The Gate Function and the common-failures table adapt
+[obra/superpowers](https://github.com/obra/superpowers)
+`verification-before-completion` (MIT; notice in `NOTICE`).

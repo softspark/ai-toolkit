@@ -72,10 +72,14 @@ failure, trace the same input across boundaries to find where results diverge.
 Find similar working code in the same codebase. Compare against references **completely**, not skimming. List every difference, however small.
 
 ### Phase 3 — Hypothesis & Testing
-Form a single hypothesis ("X is the root cause because Y"). Test minimally — smallest possible change, one variable at a time. Verify before continuing — if it didn't work, form a NEW hypothesis. Don't stack fixes on top of fixes.
+List 3–5 hypotheses ranked by likelihood before testing any; one hypothesis anchors you on the first plausible idea. Each states a prediction: "if X is the cause, changing Y makes the symptom go away". A hypothesis without a prediction is a guess — sharpen it or drop it. Show the ranked list to the user, then keep going without waiting for a reply. Test the top one minimally — smallest possible change, one variable at a time. Verify before continuing — if it didn't work, move to the next. Don't stack fixes on top of fixes.
+
+Tag every temporary log line with one unique prefix (for example `[DBG-7f3a]`) so that a single grep finds them all; remove them before reporting done.
 
 ### Phase 4 — Implementation
-Turn the failing case into a regression test and fix its cause. Rerun both the
+Turn the failing case into a regression test and fix its cause. If no test seam
+reaches the real call chain, do not write a shallow test that passes anyway:
+report the missing seam as a finding (route it to `/architecture-audit`). Rerun both the
 regression test and the original command with its original fixture. Report the
 observed result before and after. For an intermittent case repeat the same
 trial budget and conditions; a run with zero failures measures that sample.
@@ -204,7 +208,8 @@ Report consensus when done.
 - [ ] Checked relevant logs
 - [ ] Verified service health
 - [ ] Recorded the original command or user action, fixture and symptom
-- [ ] Formed hypothesis
+- [ ] Listed 3–5 ranked hypotheses, each with a falsifiable prediction
+- [ ] Temporary log lines removed (grep for the debug prefix returns nothing)
 - [ ] Reran the original scenario and the regression test; recorded failures / attempts for intermittent cases
 
 ## Rules
@@ -235,3 +240,8 @@ Report consensus when done.
 - Need a regression test? → `/tdd` to write it test-first
 - Performance issue? → `/analyze --type=complexity` for hotspot analysis
 - Incident in production? → `/workflow incident-response` for full response
+
+## Sources
+Ranked falsifiable hypotheses, tagged debug logs and the missing-seam finding
+adapt [mattpocock/skills](https://github.com/mattpocock/skills)
+`diagnosing-bugs` (MIT; notice in `NOTICE`).

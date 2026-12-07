@@ -4,7 +4,7 @@ category: reference
 service: ai-toolkit
 tags: [cli, commands, reference, install, update, plugin, mcp, telemetry]
 created: "2026-04-13"
-last_updated: "2026-12-02"
+last_updated: "2026-12-07"
 description: "Complete CLI reference for all ai-toolkit commands, options, and flags."
 ---
 
@@ -134,7 +134,7 @@ and cleared from open terminals; see the migration steps in the account guides.
 
 | Command | Description |
 |---------|-------------|
-| `mcp list` | List available MCP server templates (28 templates) |
+| `mcp list` | List available MCP server templates (31 templates; deprecated ones are marked `[deprecated]`) |
 | `mcp editors` | List editors with native MCP config adapters and scopes |
 | `mcp add <name> [names...]` | Add MCP server template(s) to `.mcp.json` |
 | `mcp install --editor <name[,..]> [names...]` | Install templates into native editor MCP config |
@@ -150,7 +150,7 @@ plugin packaging uses the separate `codex-plugin ...` command above.
 |---------|-------------|
 | `plugin list` | Show available plugin packs with install status |
 | `plugin install <name> [--editor claude\|codex\|all]` | Install a plugin pack for Claude Code and/or Codex (`claude` means Claude Code, not the Claude app) |
-| `plugin install --all [--editor claude\|codex\|all]` | Install all 12 plugin packs |
+| `plugin install --all [--editor claude\|codex\|all]` | Install all 3 plugin packs (a pack that declares `supported_editors` is skipped on other editors) |
 | `plugin update <name> [--editor claude\|codex\|all]` | Update a plugin pack (remove + reinstall, preserves data) |
 | `plugin update --all [--editor claude\|codex\|all]` | Update all installed plugin packs |
 | `plugin clean <name> [--days N]` | Prune old plugin data (default: 90 days) |

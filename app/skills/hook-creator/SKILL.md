@@ -42,6 +42,7 @@ Create a new Claude Code hook following ai-toolkit conventions.
 | `Stop` | Claude finishes responding | any | Quality checks, session save |
 | `StopFailure` | Turn ends due to an API error (rate limit, auth) | any | Alerting, fallback behavior |
 | `UserPromptExpansion` | Claude expands or rewrites a submitted prompt | any | Prompt policy and context shaping |
+| `Interrupt` | A turn is interrupted; reports whether a person, another session or the system stopped it | undocumented | Interrupt telemetry; requires Claude Code 2.1.335+. Announced in release notes only: the hooks reference does not yet document its payload or output, so do not rely on specific fields |
 
 ### Subagent lifecycle
 

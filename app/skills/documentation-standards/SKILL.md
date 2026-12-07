@@ -61,6 +61,23 @@ category. The rule is scoped to those directories deliberately: `kb/history/`
 and `kb/summaries/` are lifecycle and runtime locations rather than types, and a
 finished plan filed under `history/completed/` is still a `planning` document.
 
+### Plan lifecycle: `status`
+
+Every document in `kb/planning/` and `kb/history/completed/` declares `status`
+in its frontmatter, and the value must match the directory:
+
+| Directory | Allowed `status` | Meaning |
+|-----------|------------------|---------|
+| `kb/planning/` | `proposed`, `approved`, `in_progress` | Work not yet done |
+| `kb/history/completed/` | `completed`, `superseded`, `obsoleted` | Finished, replaced or dropped |
+
+When a plan finishes, set `status: completed` and move it to
+`kb/history/completed/` (`git mv`, so history follows the rename); `category`
+stays `planning`. Then fix every link to it and run `scripts/validate.py
+--strict`. A missing status, an unknown value, or a value that belongs to the
+other directory fails validation; a finished plan in `kb/planning/` gets the
+exact target path in the error.
+
 **Templates carry placeholders on purpose.** A file under `templates/` exists to
 be copied, so a literal `YYYY-MM-DD` date and `[placeholder]` body text are
 correct there rather than defects. Every other convention still applies.
@@ -203,10 +220,11 @@ description: "Standard procedure for [process]."
 # Validates ALL kb/**/*.md frontmatter (title, category, service, tags, created, last_updated, description)
 scripts/validate.py
 
-# Checks: required fields present, category is valid, tags non-empty
+# Checks: required fields present, category is valid, tags non-empty,
+# plan status matches kb/planning/ vs kb/history/completed/
 ```
 
-Valid categories are the eight in the table above. `scripts/validate.py` holds
+Valid categories are the ten in the table above. `scripts/validate.py` holds
 the same set in `VALID_KB_CATEGORIES`; the two are the same list in two places
 and a change belongs in both.
 

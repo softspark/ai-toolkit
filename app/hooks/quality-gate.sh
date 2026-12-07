@@ -7,6 +7,8 @@
 #
 # Fires on: Stop, TaskCompleted
 # Exit 2 = block completion/stop. Skipped when TOOLKIT_HOOK_PROFILE=minimal.
+# A missing checker or test runner is a warning (stderr, plus a Claude Code
+# systemMessage on exit 0), never a block.
 # Strict profile also runs mypy. PHPStan remains advisory.
 
 # shellcheck source=_profile-check.sh
@@ -23,6 +25,34 @@ if [ ! -t 0 ]; then
 fi
 SESSION_ID=$(hook_session_id)
 SESSION_ARGS=(--session-id "$SESSION_ID")
+
+# Skip warnings also reach the user as one systemMessage JSON object, which
+# Claude Code parses only when stdout holds nothing else. Buffer every stdout
+# write (checker previews, delegated PHPStan) and decide at exit: on a clean
+# exit with warnings the buffer moves to stderr; otherwise it is replayed.
+SKIP_WARNINGS=()
+STDOUT_BUFFER="$(mktemp "${TMPDIR:-/tmp}/ai-toolkit-quality-out.XXXXXX")"
+exec 3>&1 1>"$STDOUT_BUFFER"
+
+finish_quality_gate() {
+    local status="$1"
+    exec 1>&3
+    if [ "$status" -eq 0 ] && [ "${#SKIP_WARNINGS[@]}" -gt 0 ] && hook_can_emit_system_message; then
+        cat "$STDOUT_BUFFER" >&2
+        local message
+        message="$(printf '%s\n' "${SKIP_WARNINGS[@]}")"
+        hook_emit_system_message "$message"
+    else
+        cat "$STDOUT_BUFFER"
+    fi
+    rm -f "$STDOUT_BUFFER"
+}
+trap 'finish_quality_gate $?' EXIT
+
+warn_skipped() {
+    echo "$1" >&2
+    SKIP_WARNINGS+=("$1")
+}
 
 run_required() {
     local label="$1"
@@ -47,7 +77,7 @@ require_command() {
     if command -v "$command_name" >/dev/null 2>&1; then
         return 0
     fi
-    echo "QUALITY GATE SKIPPED: ${command_name} is not installed." >&2
+    warn_skipped "QUALITY GATE SKIPPED: ${command_name} is not installed."
     return 1
 }
 
@@ -74,11 +104,25 @@ cohesion_for_session_edits() {
         --changed-paths "${edits_array[@]}" --repo-root "$PWD" 2>/dev/null)
     [ -z "$commands" ] && return 0
 
-    local tmp
+    local tmp runner exit_code
     tmp="$(mktemp "${TMPDIR:-/tmp}/ai-toolkit-cohesion.XXXXXX")"
     while IFS= read -r cmd; do
         [ -z "$cmd" ] && continue
-        if ! bash -c "$cmd" >"$tmp" 2>&1; then
+        # A missing runner is an environment gap, not red tests: warn like
+        # require_command instead of blocking every Stop in a loop.
+        runner="${cmd%% *}"
+        if ! command -v "$runner" >/dev/null 2>&1; then
+            warn_skipped "QUALITY GATE SKIPPED: ${runner} is not installed; cohesion tests not run. Command: $cmd"
+            continue
+        fi
+        bash -c "$cmd" >"$tmp" 2>&1
+        exit_code=$?
+        if [ "$exit_code" -eq 127 ]; then
+            warn_skipped "QUALITY GATE SKIPPED: a command used by the cohesion tests is not installed. Command: $cmd"
+            tail -5 "$tmp" >&2
+            continue
+        fi
+        if [ "$exit_code" -ne 0 ]; then
             echo "QUALITY GATE FAILED: cohesion tests failed." >&2
             echo "Command: $cmd" >&2
             tail -25 "$tmp" >&2

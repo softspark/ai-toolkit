@@ -1,5 +1,5 @@
 {
-  "version": "6.3.6",
+  "version": "6.4.0",
   "components": {
     "agents": {
       "description": "44 specialized agents (orchestrator, backend, frontend, security, devops, etc.)",
@@ -235,7 +235,7 @@
       ]
     },
     "mcp-templates": {
-      "description": "28 MCP server config templates",
+      "description": "31 MCP server config templates",
       "default": false
     }
   },

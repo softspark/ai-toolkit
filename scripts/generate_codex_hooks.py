@@ -82,10 +82,29 @@ HANDLER_KEYS = frozenset(
         "statusMessage",
         "additionalContextLimit",
         "async",
+        "onFailure",
     }
 )
 MCP_HANDLER_KEYS = frozenset(
-    {"type", "server", "tool", "input", "timeout", "statusMessage"}
+    {
+        "type",
+        "server",
+        "tool",
+        "input",
+        "timeout",
+        "statusMessage",
+        "onFailure",
+        "additionalContextLimit",
+    }
+)
+# Codex 0.173.0 (openai/codex#62831): "continue" is the default. Codex refuses
+# to load "block" on events that cannot block and on async command handlers.
+ON_FAILURE_VALUES = frozenset({"continue", "block"})
+NON_BLOCKING_EVENTS = frozenset({"SessionEnd", "PreModelRequest", "PostModelRequest"})
+# Safety guards fail closed, matching Claude Code's PreToolUse guards. Codex
+# releases before 0.173.0 ignore the unknown key and keep their default.
+FAIL_CLOSED_GUARDS = frozenset(
+    {("PreToolUse", "guard-destructive.sh"), ("PreToolUse", "guard-path.sh")}
 )
 
 # Format: event -> (matcher, executable asset). Empty matchers are omitted.
@@ -335,6 +354,8 @@ def build_hooks_json(*, global_install: bool = False) -> dict[str, Any]:
             }
             if event == "SessionEnd":
                 handler["timeout"] = 3
+            if (event, script) in FAIL_CLOSED_GUARDS:
+                handler["onFailure"] = "block"
             group: dict[str, Any] = {
                 "hooks": [handler]
             }
@@ -410,6 +431,21 @@ def _validate_handler(event: str, handler: Any) -> None:
             raise ValueError(f"Codex {event} timeout cannot exceed 3 seconds")
     if "statusMessage" in handler and not isinstance(handler["statusMessage"], str):
         raise ValueError(f"Codex {event} statusMessage must be a string")
+    if "additionalContextLimit" in handler:
+        context_limit = handler["additionalContextLimit"]
+        if type(context_limit) is not int or context_limit < 0:
+            raise ValueError(
+                f"Codex {event} additionalContextLimit must be a non-negative integer"
+            )
+    on_failure = handler.get("onFailure", "continue")
+    if not isinstance(on_failure, str) or on_failure not in ON_FAILURE_VALUES:
+        raise ValueError(f"Codex {event} onFailure must be 'continue' or 'block'")
+    if on_failure == "block" and (
+        event in NON_BLOCKING_EVENTS or handler.get("async") is True
+    ):
+        raise ValueError(
+            f"Codex {event} onFailure block requires a synchronous blocking hook"
+        )
 
 
 def _validate_mcp_handler(event: str, handler: dict[str, Any]) -> None:
@@ -426,12 +462,6 @@ def _validate_command_handler(event: str, handler: dict[str, Any]) -> None:
     command = handler.get("command")
     if not isinstance(command, str) or not command.strip():
         raise ValueError(f"Codex {event} command must be a non-empty string")
-    if "additionalContextLimit" in handler:
-        context_limit = handler["additionalContextLimit"]
-        if type(context_limit) is not int or context_limit < 0:
-            raise ValueError(
-                f"Codex {event} additionalContextLimit must be a non-negative integer"
-            )
     if "commandWindows" in handler and not isinstance(handler["commandWindows"], str):
         raise ValueError(f"Codex {event} commandWindows must be a string")
     if "async" in handler and not isinstance(handler["async"], bool):

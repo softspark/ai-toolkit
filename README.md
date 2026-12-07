@@ -6,22 +6,26 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-116-brightgreen)](app/skills/)
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
-[![Tests](https://img.shields.io/badge/tests-2051%20passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/tests-2076%20passing-success)](tests/)
 
-## What's New in v6.3.6
+## What's New in v6.4.0
 
-- **Install and update work with `$HOME` on a Docker Desktop bind mount**
-  (v6.3.5, v6.3.6). macOS file sharing can renumber an inode on rename; the
-  state writer now recognises its own lock by a per-writer token and checks
-  the swapped-out state by content, instead of failing at random with "state
-  lock identity changed" or "concurrent ai-toolkit state change".
-- **Agents work in containers that mount host projects** (v6.3.4). `guard-path` lets a
-  path through when its `/Users/<name>` or `/home/<name>` directory exists, so
-  a container running as another user can use projects mounted at the host
-  path. A guessed username still does not exist and is still blocked.
-- **MCP servers reach a fresh Antigravity install** (v6.3.4). Antigravity
-  creates its `mcp_config.json` empty; `inject-mcp` and `mcp install` now
-  treat that as no settings instead of stopping with "invalid JSON".
+- **Browser and database MCP templates.** `chrome-devtools`, `playwright` and
+  `mysql` join the catalog (31 templates), each pinned to a package version.
+  The browser templates run headless with a throwaway profile; `mysql` is
+  read-only by default and takes its password only from `env`.
+- **Dart diagnostics in Claude Code.** The `dart-lsp-pack` plugin pack ships a
+  `dart language-server` plugin, and pack manifests can now bundle Claude Code
+  plugins through `includes.claude_plugins`, validated by `validate.py --strict`.
+- **`puppeteer` template deprecated.** Its upstream server is archived; `mcp`
+  commands now warn and point to `chrome-devtools` or `playwright`. The
+  template is removed in the next minor release.
+- **Hooks no longer block when the test runner is missing.** `quality-gate`
+  and `test-cohesion` skip the check and tell the user instead of blocking
+  every Stop or edit.
+- **Codex 0.173/0.174 and Claude Code `Interrupt`.** Generated Codex guards
+  fail closed with `onFailure: "block"`; review and trust `/hooks` again after
+  updating. Hook configuration accepts the new Claude Code `Interrupt` event.
 
 ### v6.3.0 highlights
 
@@ -288,7 +292,7 @@ See [CLI Reference](kb/reference/cli-reference.md) for all commands and options.
 | Codex CLI | Project: `.agents/skills/*` + `.codex/{agents,hooks}/` + `.codex/{hooks.json,config.toml}`; user: `$CODEX_HOME/{AGENTS.md,agents,hooks.json,config.toml}` + `$HOME/.agents/skills/*` | ✅ | project + user |
 | opencode | `.opencode/{agents,commands,plugins,skills}/*` + `opencode.{json,jsonc}`; user `~/.config/opencode/AGENTS.md` | ✅ | project + global (`~/.config/opencode/`) |
 
-The [2026-12-02 compatibility review](kb/planning/ecosystem-sync-20261202.md)
+The [2026-12-02 compatibility review](kb/history/completed/ecosystem-sync-20261202.md)
 covers all 13 registered tools. OpenCode plugins support V2 and V1 1.18.29+;
 Claude's injected-command guard requires Code 2.1.332+. Cursor's Grok Build
 Terminal UI uses a separate `.grok` adapter, while model selections and
@@ -307,7 +311,7 @@ user-owned configuration remain preserved during updates.
 | `skills/` (knowledge) | 51 | Domain knowledge auto-loaded by agents (includes 13 `<lang>-rules` skills) |
 | `agents/` | 44 | Specialized agents across 10 categories |
 | `hooks/` | 29 entries / 15 events + statusLine | Quality gates, injected-command and path safety, prompt governance, loop guard, session lifecycle |
-| `plugins/` | 2 packs | Opt-in packs that install files of their own (memory, enterprise) |
+| `plugins/` | 3 packs | Opt-in packs that install files of their own (memory, enterprise, Dart LSP) |
 | `constitution.md` | 7 articles | Machine-enforced safety rules |
 | `rules/` | auto-synced | Global/project rule files for Claude and other editors |
 | `kb/` | reference docs | Architecture, procedures, and best practices |
@@ -324,7 +328,7 @@ ai-toolkit/
 │   ├── rules/           # Source rules synced into Claude/editor rule files
 │   ├── hooks/           # Hook scripts (29 entries, 15 lifecycle events)
 │   ├── claude-app/      # Generated Chat/Cowork plugin rules, hooks, instructions
-│   ├── plugins/         # 2 experimental plugin packs (opt-in)
+│   ├── plugins/         # 3 experimental plugin packs (opt-in)
 │   ├── output-styles/   # System prompt output style overrides
 │   ├── constitution.md  # 7 immutable safety articles
 │   └── ARCHITECTURE.md  # Full system design
@@ -364,7 +368,7 @@ ai-toolkit/
 
 **70 language rules** — 13 languages + common, 5 categories each. Auto-detected or explicit `--lang`. See [Language Rules](kb/reference/language-rules.md).
 
-**28 MCP templates** — Ready-to-use configs for GitHub, PostgreSQL, Slack, Jira, Sentry, general RAG, and Polish legal RAG. See [MCP Templates](kb/reference/mcp-templates.md).
+**31 MCP templates** — Ready-to-use configs for GitHub, PostgreSQL, MySQL, Slack, Jira, Sentry, Chrome DevTools, Playwright, general RAG, and Polish legal RAG. See [MCP Templates](kb/reference/mcp-templates.md).
 
 See [Unique Features](kb/reference/unique-features.md) for detailed descriptions of all differentiators.
 

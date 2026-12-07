@@ -235,6 +235,7 @@
     "UserPromptSubmit"
   ],
   "plugin_packs": [
+    "dart-lsp-pack",
     "enterprise-pack",
     "memory-pack"
   ],

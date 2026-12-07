@@ -52,7 +52,7 @@ VALID_HOOK_EVENTS = frozenset({
     # Tool lifecycle
     "PreSkillShellCommand", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch",
     # Turn lifecycle
-    "Stop", "StopFailure", "UserPromptExpansion",
+    "Stop", "StopFailure", "UserPromptExpansion", "Interrupt",
     # Subagent lifecycle
     "SubagentStart", "SubagentStop",
     # Compaction
@@ -134,6 +134,17 @@ VALID_KB_CATEGORIES = frozenset({
     "reference", "howto", "procedures", "troubleshooting", "best-practices",
     "decisions", "runbooks", "planning", "business", "templates",
 })
+
+# Plan lifecycle. `kb/planning/` holds work not yet done; a finished plan moves
+# to `kb/history/completed/` and keeps `category: planning`. The `status` field
+# says which, so a completed record left in `kb/planning/` (seven ecosystem sync
+# records until 2026-12-07) fails instead of silently reading as open work.
+OPEN_PLAN_STATUSES = frozenset({"proposed", "approved", "in_progress"})
+CLOSED_PLAN_STATUSES = frozenset({"completed", "superseded", "obsoleted"})
+PLAN_LIFECYCLE_DIRS = {
+    ("planning",): OPEN_PLAN_STATUSES,
+    ("history", "completed"): CLOSED_PLAN_STATUSES,
+}
 
 SKILL_DIRECTORY_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 INVOCATION_BOOLEAN_FIELDS = ("user-invocable", "disable-model-invocation")
@@ -1480,6 +1491,39 @@ def validate_plugin_packs(tk_dir: Path, vr: ValidationResult) -> None:
     print()
 
 
+def _validate_plan_status(
+    kb_name: str, relative: tuple[str, ...], fm_lines: list[str], vr: ValidationResult,
+) -> int:
+    """Check that a plan's `status` matches its lifecycle directory."""
+    allowed = PLAN_LIFECYCLE_DIRS.get(relative[:-1])
+    if allowed is None:
+        return 0
+    status = _fm_field(fm_lines, "status").strip()
+    if not status:
+        vr.error(
+            f"{kb_name} - missing status (open plans: {', '.join(sorted(OPEN_PLAN_STATUSES))}; "
+            f"finished: {', '.join(sorted(CLOSED_PLAN_STATUSES))})"
+        )
+        return 1
+    if status in allowed:
+        return 0
+    if status in CLOSED_PLAN_STATUSES:
+        vr.error(
+            f"{kb_name} - status '{status}' is finished work; move it to "
+            f"kb/history/completed/{relative[-1]} (category stays planning)"
+        )
+    elif status in OPEN_PLAN_STATUSES:
+        vr.error(
+            f"{kb_name} - status '{status}' is open work; set status: completed "
+            f"(or superseded/obsoleted) or move it back to kb/planning/{relative[-1]}"
+        )
+    else:
+        vr.error(
+            f"{kb_name} - invalid status '{status}' (valid here: {', '.join(sorted(allowed))})"
+        )
+    return 1
+
+
 def validate_kb_documents(tk_dir: Path, vr: ValidationResult) -> None:
     """Validate KB document frontmatter."""
     print("## KB Documents")
@@ -1541,6 +1585,8 @@ def validate_kb_documents(tk_dir: Path, vr: ValidationResult) -> None:
                 f"'{kb_category}'; they must agree"
             )
             kb_errors += 1
+
+        kb_errors += _validate_plan_status(kb_name, relative, fm_lines, vr)
 
         # Validate tags is not empty
         tags_val = _fm_field(fm_lines, "tags")

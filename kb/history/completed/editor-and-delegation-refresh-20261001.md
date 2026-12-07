@@ -1,11 +1,12 @@
 ---
 title: "Editor support and Claude-to-Codex delegation refresh"
 category: planning
+status: completed
 service: ai-toolkit
 tags: [editors, claude, codex, antigravity, orchestration, models]
 version: "1.0.0"
 created: "2026-10-01"
-last_updated: "2026-10-01"
+last_updated: "2026-12-07"
 description: "Approved editor priorities, conditional Codex plugin delegation and supervised model tiers, with implementation evidence."
 ---
 

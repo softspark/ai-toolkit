@@ -58,9 +58,12 @@ Example -- adding GitHub to `.mcp.json`:
 | `memory` | Persistent memory via knowledge graph |
 | `sequential-thinking` | Step-by-step reasoning |
 | `postgres` | PostgreSQL database access |
+| `mysql` | MySQL database access, read-only by default (`@benborla29/mcp-server-mysql`) |
 | `sqlite` | SQLite database access |
 | `brave-search` | Web search via Brave API |
-| `puppeteer` | Browser automation |
+| `chrome-devtools` | Chrome DevTools: automation, network/console inspection, performance traces |
+| `playwright` | Playwright browser automation (`@playwright/mcp`) |
+| `puppeteer` | **Deprecated**: archived upstream; use `chrome-devtools` or `playwright`. Removed in the next minor release |
 | `slack` | Slack workspace integration |
 | `google-drive` | Google Drive file management |
 | `google-maps` | Google Maps geocoding and directions |
@@ -105,8 +108,14 @@ localhost binding, use a VPN, or place them behind a restricted reverse proxy.
 }
 ```
 
-2. Use `${ENV_VAR}` syntax for any secrets or tokens
-3. Optional: add `"postInstall": "setup instructions"` for first-time config hints
-4. Keep the `name` field matching the filename (without `.json`)
-5. Update this README table
-6. Run `python3 scripts/validate.py` to verify
+2. Use `${ENV_VAR}` syntax for any secrets or tokens, in `env` only; never put a password or token in `args`
+3. Pin the package version (`package@x.y.z`), never `@latest`
+4. Optional: add `"postInstall": "setup instructions"` for first-time config hints
+5. Keep the `name` field matching the filename (without `.json`)
+6. Update this README table
+7. Run `python3 scripts/validate.py` to verify
+
+To retire a template, add `"deprecated": "<reason and replacement>"`: `mcp list`
+marks it `[deprecated]` and `show`/`add`/`install` print a warning without
+failing. Remove the file in the next minor release at the earliest
+(`BACKWARD_COMPATIBILITY.md`, deprecation path).

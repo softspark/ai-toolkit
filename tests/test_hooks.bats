@@ -451,6 +451,146 @@ PY
     [ "$(cat "$session_log")" = "list --session-id quality-conversation" ]
 }
 
+# Fake toolkit whose cohesion resolver prints $COHESION_COMMAND for one edit.
+make_cohesion_toolkit() {
+    local fake_toolkit="$TEST_TMP/fake-toolkit"
+    mkdir -p "$fake_toolkit/scripts" "$TEST_TMP/project/.claude"
+    touch "$TEST_TMP/project/.claude/test-cohesion-map.json"
+    printf 'print("app/hooks/quality-gate.sh")\n' > "$fake_toolkit/scripts/session_state.py"
+    printf 'import os\nprint(os.environ["COHESION_COMMAND"])\n' > "$fake_toolkit/scripts/test_cohesion.py"
+}
+
+# PATH that keeps every tool except $1, so the test never uninstalls anything.
+path_without() {
+    local missing="$1" bin="$TEST_TMP/no-$1-bin" dir tool
+    mkdir -p "$bin"
+    local IFS=:
+    for dir in $PATH; do
+        [ -d "$dir" ] || continue
+        for tool in "$dir"/*; do
+            [ -x "$tool" ] && [ ! -d "$tool" ] || continue
+            [ "${tool##*/}" = "$missing" ] && continue
+            [ -e "$bin/${tool##*/}" ] || ln -s "$tool" "$bin/${tool##*/}"
+        done
+    done
+    echo "$bin"
+}
+
+# Runs quality-gate with stdout in $output and stderr in $TEST_TMP/stderr.
+run_gate_split() {
+    run bash -c "bash '$HOOKS_DIR/quality-gate.sh' </dev/null 2>'$TEST_TMP/stderr'"
+}
+
+# Asserts $output is exactly one JSON object with a systemMessage holding $1.
+assert_system_message() {
+    printf '%s' "$output" | python3 -c '
+import json, sys
+data = json.loads(sys.stdin.read())
+assert set(data) == {"systemMessage"}, data
+for needle in sys.argv[1:]:
+    assert needle in data["systemMessage"], (needle, data)
+' "$@"
+}
+
+@test "quality-gate: a missing cohesion runner warns as skipped with a systemMessage" {
+    make_cohesion_toolkit
+    local no_bats_path
+    no_bats_path="$(path_without bats)"
+    cd "$TEST_TMP/project"
+    PATH="$no_bats_path" AI_TOOLKIT_DIR="$TEST_TMP/fake-toolkit" \
+        COHESION_COMMAND="bats tests/test_validate.bats" run_gate_split
+    [ "$status" -eq 0 ]
+    grep -q "QUALITY GATE SKIPPED: bats is not installed; cohesion tests not run. Command: bats tests/test_validate.bats" "$TEST_TMP/stderr"
+    ! grep -q "QUALITY GATE FAILED" "$TEST_TMP/stderr"
+    assert_system_message "QUALITY GATE SKIPPED: bats is not installed" "bats tests/test_validate.bats"
+}
+
+@test "quality-gate: a cohesion command exiting 127 warns as skipped" {
+    make_cohesion_toolkit
+    cd "$TEST_TMP/project"
+    AI_TOOLKIT_DIR="$TEST_TMP/fake-toolkit" COHESION_COMMAND="bash -c 'exit 127'" run_gate_split
+    [ "$status" -eq 0 ]
+    grep -q "QUALITY GATE SKIPPED: a command used by the cohesion tests is not installed." "$TEST_TMP/stderr"
+    assert_system_message "a command used by the cohesion tests is not installed"
+}
+
+@test "quality-gate: a missing checker reaches the user as a systemMessage" {
+    cd "$TEST_TMP"
+    printf '[tool.ruff]\nline-length = 100\n' > pyproject.toml
+    local no_ruff_path
+    no_ruff_path="$(path_without ruff)"
+    PATH="$no_ruff_path" run_gate_split
+    [ "$status" -eq 0 ]
+    grep -q "QUALITY GATE SKIPPED: ruff is not installed." "$TEST_TMP/stderr"
+    assert_system_message "QUALITY GATE SKIPPED: ruff is not installed."
+}
+
+@test "quality-gate: checker output moves to stderr so stdout stays one JSON object" {
+    make_cohesion_toolkit
+    printf '[tool.ruff]\nline-length = 100\n' > "$TEST_TMP/project/pyproject.toml"
+    local no_bats_path
+    no_bats_path="$(path_without bats)"
+    printf '#!/usr/bin/env bash\necho "All checks passed!"\n' > "$no_bats_path/ruff"
+    chmod +x "$no_bats_path/ruff"
+    cd "$TEST_TMP/project"
+    PATH="$no_bats_path" AI_TOOLKIT_DIR="$TEST_TMP/fake-toolkit" \
+        COHESION_COMMAND="bats tests/test_validate.bats" run_gate_split
+    [ "$status" -eq 0 ]
+    grep -q "All checks passed!" "$TEST_TMP/stderr"
+    assert_system_message "bats is not installed"
+}
+
+@test "quality-gate: without warnings stdout keeps the checker output" {
+    cd "$TEST_TMP"
+    printf '[tool.ruff]\nline-length = 100\n' > pyproject.toml
+    mkdir -p "$TEST_TMP/bin"
+    printf '#!/usr/bin/env bash\necho "All checks passed!"\n' > "$TEST_TMP/bin/ruff"
+    chmod +x "$TEST_TMP/bin/ruff"
+    PATH="$TEST_TMP/bin:$PATH" run_gate_split
+    [ "$status" -eq 0 ]
+    [ "$output" = "All checks passed!" ]
+}
+
+@test "quality-gate: adapters with their own output format get no systemMessage" {
+    make_cohesion_toolkit
+    cd "$TEST_TMP/project"
+    AI_TOOLKIT_HOOK_FORMAT=json AI_TOOLKIT_DIR="$TEST_TMP/fake-toolkit" \
+        COHESION_COMMAND="bash -c 'exit 127'" run_gate_split
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    grep -q "QUALITY GATE SKIPPED" "$TEST_TMP/stderr"
+}
+
+@test "quality-gate: failing cohesion tests still block without a systemMessage" {
+    make_cohesion_toolkit
+    mkdir -p "$TEST_TMP/bin"
+    printf '#!/usr/bin/env bash\necho "not ok 1 red"\nexit 1\n' > "$TEST_TMP/bin/bats"
+    chmod +x "$TEST_TMP/bin/bats"
+    cd "$TEST_TMP/project"
+    PATH="$TEST_TMP/bin:$PATH" AI_TOOLKIT_DIR="$TEST_TMP/fake-toolkit" \
+        COHESION_COMMAND="bats tests/test_validate.bats" run_gate_split
+    [ "$status" -eq 2 ]
+    [ -z "$output" ]
+    grep -q "QUALITY GATE FAILED: cohesion tests failed." "$TEST_TMP/stderr"
+    grep -q "not ok 1 red" "$TEST_TMP/stderr"
+    ! grep -q "SKIPPED" "$TEST_TMP/stderr"
+}
+
+@test "quality-gate: a skip followed by a failing checker blocks without a systemMessage" {
+    make_cohesion_toolkit
+    printf '[tool.ruff]\nline-length = 100\n' > "$TEST_TMP/project/pyproject.toml"
+    local no_bats_path
+    no_bats_path="$(path_without bats)"
+    printf '#!/usr/bin/env bash\necho "bad.py:1:1: F401"\nexit 1\n' > "$no_bats_path/ruff"
+    chmod +x "$no_bats_path/ruff"
+    cd "$TEST_TMP/project"
+    PATH="$no_bats_path" AI_TOOLKIT_DIR="$TEST_TMP/fake-toolkit" \
+        COHESION_COMMAND="bats tests/test_validate.bats" run_gate_split
+    [ "$status" -eq 2 ]
+    [ "$output" = "bad.py:1:1: F401" ]
+    grep -q "QUALITY GATE FAILED: ruff found errors" "$TEST_TMP/stderr"
+}
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # quality-check.sh
 # ═══════════════════════════════════════════════════════════════════════════════

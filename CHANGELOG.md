@@ -7,6 +7,131 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## v6.4.0 - Browser and MySQL MCP templates, Dart LSP pack (2026-12-07)
+
+### Added
+
+- **MCP templates `chrome-devtools`, `playwright` and `mysql`** (31 templates).
+  All three pin their package version (`chrome-devtools-mcp@1.15.0`,
+  `@playwright/mcp@0.0.86`, `@benborla29/mcp-server-mysql@2.0.9`). The browser
+  templates run headless with a throwaway profile; `chrome-devtools` also turns
+  off usage statistics, CrUX lookups and update checks. `mysql` is read-only by
+  default and reads the password only from `MYSQL_PASS` in `env`, never from
+  `args`. The server choice is compared in `kb/reference/mcp-templates.md`.
+- **`dart-lsp-pack` plugin pack** (3 packs). It ships the Claude Code plugin
+  `dart-lsp`, whose `lspServers` entry runs `dart language-server
+  --protocol=lsp` for `.dart` files, so Claude gets diagnostics after each edit
+  plus definitions and references. `plugin install --editor claude
+  dart-lsp-pack` links it to `~/.claude/skills/dart-lsp`, which Claude Code
+  loads as `dart-lsp@skills-dir` at the next session start (verified with
+  Claude Code 2.1.337). The Dart SDK must be on `PATH`; other editors are
+  skipped.
+- **`includes.claude_plugins` in pack manifests.** A pack can now bundle Claude
+  Code native plugins under `claude-plugins/<name>/`. `validate.py --strict`
+  checks each plugin manifest, rejects a name that collides with a core skill,
+  and validates every language server entry: `command` (one executable) and
+  `extensionToLanguage` (`.ext` keys) are required, and only the documented
+  optional keys are accepted. For packs this is narrower than Claude Code
+  itself: `lspServers` must be an inline object in `plugin.json` and/or a
+  `.lsp.json` file at the plugin root. Claude Code also accepts `lspServers` as
+  a path or an array; the validator rejects both forms for packs.
+- **Claude Code `Interrupt` hook event (Claude Code 2.1.335).** `validate.py`
+  and the plugin manifest schema accept `Interrupt` in hook configuration, and
+  `hook-creator` lists it. The Claude Code changelog announces the event in
+  2.1.335, but the hooks reference
+  (code.claude.com/docs/en/hooks, checked 2026-12-07) does not document it yet,
+  so its payload is unknown and no toolkit script is wired to it.
+
+### Changed
+
+- **`quality-gate` and `test-cohesion` no longer block when the test runner is
+  missing.** A cohesion command whose runner is not installed (`bats` absent,
+  exit 127) used to count as failing tests: `quality-gate.sh` blocked every
+  Stop in a loop and `test-cohesion.sh` blocked every edit of a mapped file.
+  Both now skip that check, keep the warning on stderr for logs, and on exit 0
+  print one `{"systemMessage": ...}` object so Claude Code shows the user
+  `QUALITY GATE SKIPPED` / `test-cohesion: SKIPPED` with the command. Tests
+  that run and fail still block with exit 2. The JSON is emitted only in
+  Claude Code and the Claude app (`AI_TOOLKIT_HOOK_FORMAT` unset); Augment,
+  Gemini CLI and Devin keep the stderr warning.
+- **Codex hooks follow Codex 0.173.0 and 0.174.0.**
+  - Generated `PreToolUse` guards (`guard-destructive.sh`, `guard-path.sh`) set
+    `onFailure: "block"`, so a crashed guard fails closed as in Claude Code.
+    Codex releases before 0.173.0 ignore the key.
+  - User hooks in `hooks.json` may carry `onFailure` (`continue` or `block`)
+    on command and `mcp_tool` handlers; install used to reject the key. Like
+    Codex, the merge rejects `block` on `SessionEnd`, `PreModelRequest`,
+    `PostModelRequest` and on `async` command handlers.
+  - `mcp_tool` handlers accept a non-negative integer `additionalContextLimit`
+    (Codex 0.174.0).
+  - The regenerated `.codex/hooks.json` changes content, so after updating
+    open `/hooks` in Codex and review and trust the definitions again; the
+    installer never bypasses hook trust.
+- **Plan lifecycle is enforced.** `validate.py --strict` rejects a plan in
+  `kb/planning/` without an open status (`proposed`, `approved`,
+  `in_progress`) and a plan in `kb/history/completed/` without a closed one
+  (`completed`, `superseded`, `obsoleted`); `category` stays `planning`.
+  `sop-ecosystem-sync` adds Phase 7 Archive, `sop-release` Phase 0 runs
+  ecosystem-sync Phases 2-7, and `sop-maintenance`, `documentation-standards`,
+  `brainstorm` and `workflow` use the statuses. Nine finished plans moved to
+  `kb/history/completed/`, including the Antigravity harness routing plan.
+- **Skills adopt selected methods from obra/superpowers and mattpocock/skills**
+  (both MIT), written in the toolkit's own words:
+  - `review` adds a spec-conformance axis (missing, unrequested, wrong) and
+    lists untracked files.
+  - `debug` ranks 3–5 falsifiable hypotheses, tags temporary logs, and reports
+    a missing test seam as a finding.
+  - `subagent-development` records the task base, caps fix loops at 5 rounds
+    (Constitution Art. I §4), keeps a checkpoint ledger, and ends with one
+    whole-branch review.
+  - `tdd` asks for the production change that breaks each test, rejects
+    expectations derived from the code under test, and requires the full suite
+    to be reported.
+  - `plan` adds Consumes/Produces lines per task plus a consistency check.
+  - `architecture-audit` scopes by `git log` hot spots and applies the
+    deletion test.
+  - `ubiquitous-language` checks stated behavior against the code.
+- **Third-party attribution.** `NOTICE` now carries both upstream MIT notices.
+  This also covers the `tdd` and `verification-before-completion` passages that
+  were adapted from superpowers earlier without one. Each affected skill ends
+  with a `Sources` note.
+
+### Fixed
+
+- **`plugin init` timeout no longer waits on zombies.** After killing a timed
+  out init script, the process group probe counted a killed grandchild that
+  PID 1 had not reaped yet as alive. `plugin.py` now reads `/proc` and ignores
+  zombie members; without `/proc` (macOS) the signal probe remains.
+
+### Deprecated
+
+- **`puppeteer` MCP template.** `@modelcontextprotocol/server-puppeteer` is
+  archived upstream, deprecated on npm and carries no security guarantees.
+  The template still installs, but `mcp list` marks it `[deprecated]` and
+  `mcp show`, `add` and `install` print a warning. Switch to `chrome-devtools`
+  (Puppeteer-based, maintained by the Chrome DevTools team) or `playwright`.
+  Nothing else is lost: both cover navigation, screenshots and scraping. The
+  template is removed in the next minor release.
+
+### Ecosystem
+
+- **Registry sync of all 13 tools (2026-12-06).** Reviewed releases: Claude
+  Code 2.1.337, Grok Build 3.33.23, Devin 3.16.16, GitHub Copilot 1.0.121,
+  Gemini CLI 0.72.0, Cline 4.1.28, Roo/Zoo Code 3.100.0, aider 0.86.2,
+  Augment 1.2.3, Google Antigravity App 2.38.0, Codex CLI 0.174.0 and
+  opencode 2.4.5; Claude Chat/Cowork has no public semver and its release
+  notes moved to claude.com/changelog. Only Codex and Claude Code needed
+  changes (above). Record: `kb/history/completed/ecosystem-sync-20261206.md`.
+- **Gemini CLI 0.72.1 reviewed (2026-12-07, class A).** The patch only adds a
+  60-second overall limit to the `google_web_search` tool; hooks, agents,
+  settings and extensions are unchanged.
+
+### Release notes
+
+- Skill body budget unchanged: the largest body (`design-engineering`, 17197
+  bytes) is less than 2000 bytes under `SKILL_BODY_BUDGET_WARN` (18000), so the
+  threshold stays. Counts unchanged: 116 skills, 44 agents.
+
 ## v6.3.6 - State publish on Docker Desktop bind mounts (2026-12-05)
 
 ### Fixed
@@ -671,7 +796,7 @@ migration of old DSH project files.
   2.1.289 / Codex 0.160.0. Adopted compatible metadata drift; optional surfaces
   and already-handled deprecations require no new generator migration. Preserved
   selected models, effort levels and tool permissions. See
-  `kb/planning/ecosystem-sync-20261005.md`.
+  `kb/history/completed/ecosystem-sync-20261005.md`.
 - **Catalog and budget:** Skill count remains 116 and agent count 44. No new
   broad-access skill is introduced. The unchanged largest skill body does not
   permit lowering the body-budget threshold in this release.

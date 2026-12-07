@@ -123,6 +123,10 @@ After all tests pass, look for [refactor candidates](reference/refactoring.md):
 [ ] Test would survive internal refactor
 [ ] Code is minimal for this test
 [ ] No speculative features added
+[ ] I can name the production change that turns this test red; if the only
+    one is editing a constant or a message string, it pins text, not behavior
+[ ] Expected values come from a literal, a worked example or the spec, never
+    from the code under test or its helpers (that test passes by construction)
 ```
 
 ## Rules
@@ -166,7 +170,9 @@ Before marking work complete:
 - [ ] Watched each test fail before implementing
 - [ ] Each test failed for expected reason (feature missing, not typo)
 - [ ] Wrote minimal code to pass each test
-- [ ] All tests pass
+- [ ] Ran the project's full test command, not only the new test file, and
+      listed every failure by name in the report, including ones this change
+      did not cause
 - [ ] Output pristine (no errors, warnings)
 - [ ] Tests use real code (mocks only at system boundaries)
 - [ ] Edge cases and errors covered
@@ -178,3 +184,9 @@ Can't check all boxes? You skipped TDD. Start over.
 - Need to plan the feature first? → `/plan` for task breakdown
 - Want a full test coverage sweep? → `/workflow test-coverage`
 - Debugging a test failure? → `/debug` for systematic root cause analysis
+
+## Sources
+The Iron Law, red flags, rationalizations, the "name the break" check and the
+full-suite report adapt [obra/superpowers](https://github.com/obra/superpowers)
+`test-driven-development`; the by-construction check adapts
+[mattpocock/skills](https://github.com/mattpocock/skills) `tdd`. Both MIT; notices in `NOTICE`.

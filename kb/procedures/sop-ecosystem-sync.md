@@ -3,9 +3,9 @@ title: "SOP: Ecosystem Sync"
 category: procedures
 service: ai-toolkit
 tags: [sop, ecosystem, editors, generators, drift-detection, sync]
-version: "1.5.0"
+version: "1.6.0"
 created: "2026-04-23"
-last_updated: "2026-09-24"
+last_updated: "2026-12-07"
 description: "Quarterly or event-triggered sync procedure for the 13 registry tools: Claude Code, Claude app, and 11 default editor integrations."
 ---
 
@@ -224,6 +224,26 @@ Recommended commit messages by class:
 | D | `feat(<tool>): deprecation warning for <old-path>` |
 | E | `refactor(<tool>): remove flag for <feature> (now default)` |
 | F | `feat(<tool>): add <new-surface> generator` |
+
+---
+
+## Phase 7: Archive
+
+The sync record (`kb/planning/ecosystem-sync-<date>.md`, `category: planning`,
+`status: in_progress` while the sync runs) is finished work after the Phase 6
+commit. Archive it so `kb/planning/` lists only open plans:
+
+1. Set `status: completed` in the record's frontmatter (keep `category: planning`)
+   and replace any "uncommitted" or "pending approval" note with the final state.
+2. Move it: `git mv kb/planning/ecosystem-sync-<date>.md kb/history/completed/`.
+3. Fix links to it: the registry (`kb/reference/supported-tools-registry.md`),
+   `README.md`, other plans and KB documents; inside the moved file, relative
+   links gain one `../`. Regenerate `llms.txt`/`llms-full.txt` with
+   `npm run generate:llms`.
+4. Run `python3 scripts/validate.py --strict`. It rejects a `status: completed`
+   plan left in `kb/planning/` and an archived plan without a finished status.
+
+Commit the archive as `docs(kb): archive ecosystem sync <date>`.
 
 ---
 

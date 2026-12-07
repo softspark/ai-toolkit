@@ -263,7 +263,7 @@ Workflow is NOT done until:
 - [ ] Tests pass
 - [ ] Documentation updated in `kb/`
 - [ ] Postmortem written (incident-response only)
-- [ ] Plan archived to `kb/history/completed/`
+- [ ] Plan archived to `kb/history/completed/` with `status: completed` (`validate.py --strict` checks it)
 
 ## Devil's Advocate (workflows >1h)
 

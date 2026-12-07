@@ -1,11 +1,12 @@
 ---
 title: "Model compatibility refresh, 2026-09-23"
 category: planning
+status: completed
 service: ai-toolkit
 tags: [models, skills, agents, compatibility, prompting]
 version: "1.0.0"
 created: "2026-09-23"
-last_updated: "2026-09-23"
+last_updated: "2026-12-07"
 description: "Source-backed review and validation plan for current-model skill and agent guidance."
 ---
 
@@ -59,7 +60,7 @@ release records intact and preserve explicit user model choices and permissions.
 The active catalog and generator mappings were searched for model IDs, model-tier
 orders, prices, effort, cache assumptions and reasoning instructions. Historical
 CHANGELOG entries and preservation-test literals intentionally retain older IDs.
-The dated source matrix is [Model Compatibility](../reference/model-compatibility.md).
+The dated source matrix is [Model Compatibility](../../reference/model-compatibility.md).
 
 | Surface | Change |
 |---------|--------|

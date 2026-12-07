@@ -89,7 +89,7 @@ both, in the same commit.
 
 ### 8. Plugin pack names
 
-`enterprise-pack`, `memory-pack`. `plugin install <name>` is a user-typed string.
+`enterprise-pack`, `memory-pack`, `dart-lsp-pack`. `plugin install <name>` is a user-typed string.
 
 ## Free to change
 

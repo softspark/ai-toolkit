@@ -112,7 +112,7 @@ Pick exactly one and say which, in the user's words, before invoking anything.
 | # | When | Next |
 |---|------|------|
 | 1 | Nothing worth building, or the question is answered | **stop** — no artifact, no handoff |
-| 2 | Worth doing, not now | write a brief to `kb/planning/`, stop |
+| 2 | Worth doing, not now | write a brief to `kb/planning/` with `status: proposed`, stop |
 | 3 | Feature, unknowns resolved | `/write-a-prd` |
 | 4 | Feature, user wants to co-design | `/design-an-interface`, then `/write-a-prd` |
 | 5 | Small and obvious, no spec needed | `/tdd` or `/fix` directly |

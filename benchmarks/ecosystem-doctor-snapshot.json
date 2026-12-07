@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-05T18:36:49Z",
+  "last_run": "2026-12-07T11:19:07Z",
   "schema_version": 1,
   "tools": {
     "aider": {
@@ -57,7 +57,7 @@
       }
     },
     "claude-app": {
-      "docs_hash": "eb82a6d3f3ade0f1",
+      "docs_hash": "40f0fb1e623e2045",
       "headings": [
         "Add global and folder instructions",
         "Availability",
@@ -100,7 +100,7 @@
       }
     },
     "claude-code": {
-      "docs_hash": "f8d9d769ec8425aa",
+      "docs_hash": "b28c01123bfb15d7",
       "headings": [
         "Code review and pull requests",
         "Core concepts",
@@ -174,7 +174,7 @@
       "version": "2.1.337 (Claude Code)"
     },
     "cline": {
-      "docs_hash": "b03c1a3a62d1f0a7",
+      "docs_hash": "5fc0fdb21f20f803",
       "headings": [
         "API Reference",
         "Applications",
@@ -222,7 +222,7 @@
       }
     },
     "codex-cli": {
-      "docs_hash": "d9739f3b87eee567",
+      "docs_hash": "eeb1b3fa65cbc252",
       "headings": [
         "API Reference",
         "Advanced deployment",
@@ -383,7 +383,7 @@
       "version": "codex-cli 0.174.0"
     },
     "cursor": {
-      "docs_hash": "5546b33048ca01a2",
+      "docs_hash": "da893d744c53dc35",
       "headings": [
         "Agents Window",
         "Connect your workflow",
@@ -420,7 +420,7 @@
       }
     },
     "gemini-cli": {
-      "docs_hash": "20e56b84a2de98cb",
+      "docs_hash": "7480dd9eec321416",
       "headings": [
         "Breadcrumbs",
         "Directory actions",
@@ -461,7 +461,7 @@
       "version": "0.57.0"
     },
     "github-copilot": {
-      "docs_hash": "6ad95ff4cffdd64f",
+      "docs_hash": "0f4e41bb1a191220",
       "headings": [
         "About GitHub Copilot",
         "About GitHub Copilot agents",
@@ -533,7 +533,7 @@
       }
     },
     "opencode": {
-      "docs_hash": "ff2150b3a6c5b70c",
+      "docs_hash": "4d36cfef119c84bb",
       "headings": [
         "CLI",
         "Connect",
@@ -596,7 +596,7 @@
       }
     },
     "windsurf": {
-      "docs_hash": "88ee9f1e8c522ec8",
+      "docs_hash": "d080f7717610bdd4",
       "headings": [
         "Accounts",
         "Agent Command Center",

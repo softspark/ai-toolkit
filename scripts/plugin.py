@@ -86,7 +86,11 @@ from plugin_rules import (
     prepare_plugin_rule_install,
     prepare_plugin_rule_removal,
 )
-from plugin_schema import resolve_hook_event
+from plugin_schema import (
+    CLAUDE_PLUGINS_DIRNAME,
+    resolve_hook_event,
+    validate_claude_plugin_dir,
+)
 
 
 PLUGINS_DIR = app_dir / "plugins"
@@ -2245,7 +2249,28 @@ def _is_process_group_alive(process_group: int) -> bool:
         return False
     except PermissionError:  # pragma: no cover - same-user child groups are expected
         return True
-    return True
+    return _has_running_group_member(process_group)
+
+
+def _has_running_group_member(process_group: int, proc_root: Path = Path("/proc")) -> bool:
+    """Ignore zombies, which still answer a group signal probe.
+
+    A killed grandchild is reparented to PID 1 and stays a zombie until PID 1
+    reaps it; a container whose PID 1 is a shell may take seconds to do so.
+    Without /proc (macOS) the signal probe stays the conservative answer.
+    """
+    if not (proc_root / "self" / "stat").is_file():
+        return True
+    for stat_path in proc_root.glob("[0-9]*/stat"):
+        try:
+            stat_line = stat_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        # Fields after the parenthesised command name: state, ppid, pgrp, ...
+        fields = stat_line[stat_line.rfind(")") + 2:].split()
+        if len(fields) > 2 and fields[2] == str(process_group) and fields[0] not in ("Z", "X"):
+            return True
+    return False
 
 
 def _wait_for_init_tree_exit(
@@ -2606,6 +2631,36 @@ def _install_claude_skills(
             print(f"    WARN skill not found: {skill}")
 
 
+def _install_claude_native_plugins(
+    pack: dict, pack_dir: Path, installed_items: list[str]
+) -> None:
+    """Link each bundled Claude Code plugin into ~/.claude/skills/<name>.
+
+    Claude Code loads a directory holding .claude-plugin/plugin.json under
+    ~/.claude/skills/ as a plugin at session start, so no marketplace or
+    settings change is needed. A real directory or a foreign link is user
+    content and is never replaced.
+    """
+    for plugin in pack.get("includes", {}).get("claude_plugins", []):
+        link = CLAUDE_DIR / "skills" / plugin
+        errors = validate_claude_plugin_dir(pack_dir, plugin)
+        if errors:
+            for error in errors:
+                print(f"    WARN {error}")
+            continue
+        source_dir = pack_dir / CLAUDE_PLUGINS_DIRNAME / plugin
+        _clear_dangling_link(link, "Claude plugin")
+        if link.is_symlink() and link.resolve() == source_dir.resolve():
+            print(f"    OK Claude plugin: {plugin}")
+        elif link.exists() or link.is_symlink():
+            print(f"    WARN preserved existing ~/.claude/skills/{plugin}; Claude plugin not linked")
+        else:
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(source_dir)
+            print(f"    Linked Claude plugin: {plugin} (loads at the next session start)")
+            installed_items.append(f"claude-plugin:{plugin}")
+
+
 def _install_claude_agents(
     pack: dict, pack_dir: Path, installed_items: list[str]
 ) -> None:
@@ -2710,6 +2765,7 @@ def install_pack_claude(name: str, pack: dict, pack_dir: Path) -> bool:
     _ensure_core_hook_scripts()
     _install_claude_agents(pack, pack_dir, installed_items)
     _install_claude_skills(pack, pack_dir, installed_items)
+    _install_claude_native_plugins(pack, pack_dir, installed_items)
     _copy_plugin_hook_scripts(name, hook_specs, installed_items)
     _copy_plugin_scripts(name, pack_dir, installed_items)
     _install_claude_rules(name, rule_specs)
@@ -2721,7 +2777,7 @@ def install_pack_claude(name: str, pack: dict, pack_dir: Path) -> bool:
 
 
 def _remove_claude_pack_links(pack: dict, pack_dir: Path) -> None:
-    """Drop skill/agent symlinks this pack owns.
+    """Drop skill, Claude plugin and agent symlinks this pack owns.
 
     Install symlinks both into ~/.claude but removal never did, so every pack
     left them behind. Ownership is decided by where the link resolves: only a
@@ -2730,8 +2786,10 @@ def _remove_claude_pack_links(pack: dict, pack_dir: Path) -> None:
     would have created it anyway, so it stays.
     """
     pack_dir = pack_dir.resolve()
+    includes = pack.get("includes", {})
+    linked_dirs = [*includes.get("skills", []), *includes.get("claude_plugins", [])]
 
-    for skill in pack.get("includes", {}).get("skills", []):
+    for skill in linked_dirs:
         link = CLAUDE_DIR / "skills" / skill
         if not link.is_symlink():
             continue

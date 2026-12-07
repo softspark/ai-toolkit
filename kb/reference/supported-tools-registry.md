@@ -3,29 +3,33 @@ title: "Supported Tools Registry"
 category: reference
 service: ai-toolkit
 tags: [editors, platforms, generators, integration, ecosystem]
-version: "1.24.0"
+version: "1.25.0"
 created: "2026-04-23"
-last_updated: "2026-12-02"
+last_updated: "2026-12-07"
 description: "Human-readable view of scripts/ecosystem_tools.json: Claude Code, Claude Chat/Cowork, and 11 editors."
 ---
 
 # Supported Tools Registry
 
-The canonical data lives in **`scripts/ecosystem_tools.json`** and is consumed by `scripts/ecosystem_doctor.py`. This document is a derived view. Update it whenever the JSON changes. The [2026-09-23 review](../planning/ecosystem-sync-20260923.md) records source-backed classifications for every target; local CLI versions are observations, not claims about the latest upstream release.
+The canonical data lives in **`scripts/ecosystem_tools.json`** and is consumed by `scripts/ecosystem_doctor.py`. This document is a derived view. Update it whenever the JSON changes. The [2026-09-23 review](../history/completed/ecosystem-sync-20260923.md) records source-backed classifications for every target; local CLI versions are observations, not claims about the latest upstream release.
 
 ## Tool Count: 13
 
-The 2026-12-02 review compares each integration with its publisher's release
-feed and configuration reference. It adds the Grok Build Terminal UI beside the
-Agents Window, closes current Claude Code and Augment hook gaps, and mitigates
-the aider Architect Mode advisory in newly generated configuration. Existing
-user configuration and host model choices remain preserved. The review rows
-link to each distribution channel; local doctor probes describe only the
-workstation where they ran.
+The [2026-12-06 review](../history/completed/ecosystem-sync-20261206.md) compares each
+integration with its publisher's release feed and configuration reference
+since the [2026-12-02 sync](../history/completed/ecosystem-sync-20261202.md). Codex hook
+merges now follow the 0.173.0–0.174.0 handler contract (`onFailure`, MCP
+`additionalContextLimit`) and generated guards fail closed; every other target
+is unchanged or gains only host-side features. Existing user
+configuration and host model choices remain preserved. The review rows link to
+each distribution channel; local doctor probes describe only the workstation
+where they ran.
 
-The current execution plan is [December 2](../planning/ecosystem-sync-20261202.md).
-Earlier reviews are available for [November 6](../planning/ecosystem-sync-20261106.md)
-and [October 2](../planning/ecosystem-sync-20261002.md).
+Completed sync records live in `kb/history/completed/`. The latest is
+[December 6](../history/completed/ecosystem-sync-20261206.md), after the full
+[December 2](../history/completed/ecosystem-sync-20261202.md) sync. Earlier reviews
+are available for [November 6](../history/completed/ecosystem-sync-20261106.md)
+and [October 2](../history/completed/ecosystem-sync-20261002.md).
 
 The recommended primary working set is Claude Code, Codex and Antigravity.
 Other listed integrations remain supported and opt-in. This changes neither
@@ -44,7 +48,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `claude-code` |
-| Review 2026-12-02 | Classes A/B/C. GitHub and npm `latest` report 2.1.334; npm `stable` reports 2.1.331. Claude Code 2.1.332 adds `PreSkillShellCommand`, which the toolkit now guards fail-closed with a 2.1.332 minimum version. [Release](https://github.com/anthropics/claude-code/releases/tag/v2.1.334) · [hook contract](https://code.claude.com/docs/en/hooks#preskillshellcommand) · [npm channels](https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags) |
+| Review 2026-12-06 | Classes A/B/C. GitHub and npm `latest` report 2.1.337; npm `stable` reports 2.1.332. 2.1.335 announces an `Interrupt` hook event that the hooks reference does not yet document. The toolkit accepts the event name in hook validation so user and plugin hooks can subscribe, and wires no script to it. Skill `background` frontmatter is already covered by skill-creator; the plugin ZIP has no `bin/` folder and its hooks stay inside `CLAUDE_PLUGIN_ROOT`. The `PreSkillShellCommand` guard (2.1.332 minimum) is unchanged. [2.1.335](https://github.com/anthropics/claude-code/releases/tag/v2.1.335) · [2.1.337](https://github.com/anthropics/claude-code/releases/tag/v2.1.337) · [hooks](https://code.claude.com/docs/en/hooks) · [npm channels](https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags) |
 | Docs | https://code.claude.com/docs (platform.claude.com/docs 307-redirects here) |
 | Release notes | https://github.com/anthropics/claude-code/releases |
 | Changelog | https://code.claude.com/docs/en/changelog; GitHub release feed is authoritative when the generated page lags (local version observed 2026-09-23: 2.1.280; documentation contracts were reviewed independently of the local version) |
@@ -66,9 +70,9 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `claude-app` |
-| Review 2026-12-02 | Classes A/C. Hosted Chat and Cowork still have no single public runtime version, and no new contract changes the plugin ZIP, Cowork hooks or subagents. [Release notes](https://support.claude.com/en/articles/12138966-release-notes) · [Plugin distribution](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) |
+| Review 2026-12-06 | Classes A/C. Hosted Chat and Cowork still have no single public runtime version. Entries through 2026-12-04 add organization inference-hook file checks and sensitivity-label blocking; neither changes the plugin ZIP, Cowork hooks or subagents. [Release notes](https://claude.com/changelog) · [Plugin distribution](https://support.claude.com/en/articles/13837440-use-plugins-in-claude) |
 | Docs | https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork |
-| Release notes | [Claude app releases](https://support.claude.com/en/articles/12138966-release-notes) |
+| Release notes | [Claude changelog](https://claude.com/changelog) (the former support article redirects here) |
 | Plugin docs | https://support.claude.com/en/articles/13837440-use-plugins-in-claude |
 | Config surfaces | `Settings > Cowork > Global instructions`, Cowork folder instructions, `Customize > Skills`, `Customize > Plugins`, plus the one file-based surface: `claude_desktop_config.json` (macOS `~/Library/Application Support/Claude/`, Windows `%APPDATA%/Claude/`, Linux `~/.config/Claude/`; `CLAUDE_USER_DATA_DIR` overrides the root) |
 | Plugin layout | `.claude-plugin/plugin.json`, `skills/*/SKILL.md`, `agents/*.md`, `hooks/hooks.json`; ai-toolkit uses manifest paths under `claude-app/` for its generated app-only rules and hooks |
@@ -86,7 +90,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `cursor` |
-| Review 2026-12-02 | Classes A/B/F. The stable desktop manifest reports Grok Build 3.32.24. Agents Window retains `.cursor/*`; Terminal UI uses distinct `.grok/*` hooks, agents and skills. Both preserve host model selection. [Stable manifest](https://api2.cursor.sh/updates/api/download/stable/darwin-arm64/cursor) · [Agents Window hooks](https://docs.grok.com/build/agents-window/hooks.md) · [Terminal UI hooks](https://docs.grok.com/build/features/hooks) |
+| Review 2026-12-06 | Class A. The stable desktop manifest reports Grok Build 3.33.23; published release notes still end at 3.31, so 3.32–3.33 changes are unverified beyond the manifest. Hook references show no structural change. Agents Window retains `.cursor/*`; Terminal UI uses distinct `.grok/*` hooks, agents and skills. Both preserve host model selection. [Release notes](https://cursor.com/docs/release-notes) · [Stable manifest](https://api2.cursor.sh/updates/api/download/stable/darwin-arm64/cursor) · [Agents Window hooks](https://docs.grok.com/build/agents-window/hooks.md) · [Terminal UI hooks](https://docs.grok.com/build/features/hooks) |
 | Docs | https://cursor.com/docs |
 | Changelog | https://cursor.com/changelog |
 | Stable docs mirror | https://cursor.com/llms.txt (all doc pages have .md twins) |
@@ -102,7 +106,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `windsurf` |
-| Review 2026-12-02 | Classes A/B/C. Devin Desktop is 3.16.11 and the independent CLI manifest reports 3000.16.11. Toolkit adds safe `SessionStart` and `SessionEnd` handlers; `PermissionRequest` and `PostCompaction` remain recorded without invented behavior. [Desktop notes](https://docs.devin.ai/desktop/changelog.md) · [CLI manifest](https://static.devin.ai/cli/current/manifest.json) · [Hook API](https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md) |
+| Review 2026-12-06 | Classes A/C. Devin Desktop is 3.16.16 and the independent CLI manifest reports 3000.16.16. The release fixes cloud MCP servers with shared names and UI issues; the eight-event hook contract is unchanged. Toolkit keeps its `SessionStart` and `SessionEnd` handlers; `PermissionRequest` and `PostCompaction` remain recorded without invented behavior. [Desktop notes](https://docs.devin.ai/desktop/changelog.md) · [CLI manifest](https://static.devin.ai/cli/current/manifest.json) · [Hook API](https://docs.devin.ai/cli/extensibility/hooks/lifecycle-hooks.md) |
 | Docs | https://docs.devin.ai/desktop (Windsurf rebranded to Devin Desktop ~2026-06-02; docs.windsurf.com resolves here) |
 | Changelog | https://docs.devin.ai/desktop/changelog (windsurf.com/changelog 308-permanent-redirects here) |
 | Stable docs mirror | https://docs.devin.ai/desktop/... per-page .md twins. Current Devin loads both `.devin/rules/` and `.windsurf/rules/`; only the global rule file has native-over-legacy precedence. Dual emission supports older clients and may repeat rules on current clients. |
@@ -120,7 +124,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `github-copilot` |
-| Review 2026-12-02 | Classes A/B/C. CLI 1.0.118 is stable; 1.0.119-2 is prerelease. Existing hook output remains compatible, while project settings, local overrides and administrator policy hook paths are now tracked. Toolkit agents omit model overrides. [CLI release](https://github.com/github/copilot-cli/releases/tag/v1.0.118) |
+| Review 2026-12-06 | Classes A/C. CLI 1.0.121 is stable; 1.0.122-1 is prerelease. Releases 1.0.119–1.0.121 change no hook, skill, agent or instruction schema; plugin hooks run again in untrusted folders while folder trust still gates repository hooks. Toolkit agents omit model overrides. [1.0.119](https://github.com/github/copilot-cli/releases/tag/v1.0.119) · [1.0.121](https://github.com/github/copilot-cli/releases/tag/v1.0.121) |
 | Docs | https://docs.github.com/en/copilot |
 | Release notes | https://github.blog/changelog/label/copilot/ |
 | Native docs | [VS Code hooks](https://code.visualstudio.com/docs/agent-customization/hooks), [VS Code skills](https://code.visualstudio.com/docs/agent-customization/agent-skills), [Hooks reference](https://docs.github.com/en/copilot/reference/hooks-reference), [skills](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [CLI config directory](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference) |
@@ -136,7 +140,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `gemini-cli` |
-| Review 2026-12-02 | Classes A/C. Stable CLI 0.72.0 retains eleven hook events. Browser/remote subagents and model steering remain host surfaces; generated native agents use `kind: local` and omit model overrides. [Release](https://github.com/google-gemini/gemini-cli/releases/tag/v0.72.0) · [Tagged hook contract](https://github.com/google-gemini/gemini-cli/blob/v0.72.0/packages/core/src/hooks/types.ts) |
+| Review 2026-12-07 | Class A. Stable 0.72.1 (2026-12-07) only adds a 60-second overall limit to the `google_web_search` tool ([PR 30593](https://github.com/google-gemini/gemini-cli/pull/30593)); 0.73.0 is preview/nightly. Stable CLI 0.72.x retains eleven hook events. Browser/remote subagents and model steering remain host surfaces; generated native agents use `kind: local` and omit model overrides. [Release](https://github.com/google-gemini/gemini-cli/releases/tag/v0.72.0) · [Tagged hook contract](https://github.com/google-gemini/gemini-cli/blob/v0.72.0/packages/core/src/hooks/types.ts) |
 | Docs | https://github.com/google-gemini/gemini-cli/tree/main/docs |
 | Release notes | https://github.com/google-gemini/gemini-cli/releases |
 | Config paths | `GEMINI.md`, `.gemini/settings.json`, `~/.gemini/settings.json`, `.gemini/commands/*.toml`, `.gemini/skills/*/SKILL.md`, `.gemini/agents/*.md`, `.agents/skills/*/SKILL.md`, `~/.gemini/skills/*/SKILL.md`, `~/.gemini/agents/*.md`, `~/.agents/skills/*/SKILL.md` (the `.agents/skills` alias wins over `.gemini/skills` within the same tier). Extension packages keep `gemini-extension.json` at the package root and install below `~/.gemini/extensions/<name>/`. |
@@ -152,7 +156,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `cline` |
-| Review 2026-12-02 | Classes A/C. Extension 4.1.28, CLI 3.0.76 and Desktop 0.0.51 have separate streams. The model catalog changed, but skill, rule and hook contracts remain compatible; toolkit output inherits the host provider and model. [Extension release](https://github.com/cline/cline/releases/tag/v4.1.28) |
+| Review 2026-12-06 | Class A. Extension 4.1.28, CLI 3.0.76 and Desktop 0.0.51 remain the latest releases in their separate streams. Skill, rule and hook contracts are unchanged; toolkit output inherits the host provider and model. [Extension release](https://github.com/cline/cline/releases/tag/v4.1.28) |
 | Docs | https://docs.cline.bot |
 | Release notes | https://github.com/cline/cline/releases |
 | Config paths | **Extension compatibility:** `.clinerules/*.md`, `.clinerules/workflows/*.md`, `.clinerules/skills/*/SKILL.md`, `.clinerules/hooks/` (project), `~/Documents/Cline/Rules/` (global rules), `~/Documents/Cline/Hooks/` (global hooks), `~/.cline/data/settings/cline_mcp_settings.json`. **CLI/SDK primary layout:** `.cline/{rules,hooks,agents,plugins,skills}/`, `~/.cline/{rules,hooks,agents,plugins,skills}/`; CLI `--hooks-dir` defaults to `~/.cline/hooks`. **Cross-tool:** `AGENTS.md` + `~/.agents/AGENTS.md` (rules sources), `.claude/skills/*/SKILL.md` (native skill discovery). |
@@ -167,7 +171,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `roo-code` |
-| Review 2026-12-02 | Classes A/C. Zoo Code 3.98.3 retains project `.roomodes` and fixes rules plus `AGENTS.md` handling after compaction. Provider changes do not alter toolkit mode output. Roo Code's archived repository remains at 3.54.0. [Successor release](https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.98.3) · [Custom modes](https://docs.zoocode.dev/features/custom-modes) |
+| Review 2026-12-06 | Classes A/C. Zoo Code 3.100.0 retains project `.roomodes`; it adds provider models and deployment names and reduces long-conversation memory use. None of it alters toolkit mode, rule or skill output. Roo Code's archived repository remains at 3.54.0. [Successor release](https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.100.0) · [Custom modes](https://docs.zoocode.dev/features/custom-modes) |
 | Docs | https://roocodeinc.github.io/Roo-Code (frozen; docs.roocode.com 301-redirects here). Successor docs: https://docs.zoocode.dev |
 | Release notes | https://github.com/Zoo-Code-Org/Zoo-Code/releases (authoritative). Original RooCodeInc/Roo-Code is archived/read-only since 2026-05-15, frozen at v3.54.0. Follow the successor **Zoo-Code-Org/Zoo-Code** (marketplace `ZooCodeOrganization.zoo-code`); the reviewed release is recorded above. |
 | Config paths | `.roomodes` (JSON still fully supported), `.roo/rules/*.md`, `.roo/rules-{slug}/*.md`, `.roo/skills/*/SKILL.md`, `~/.roo/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md`, `~/.agents/skills/*`, `.roo/commands/*.md`, `~/.roo/commands/*.md`, `.roo/mcp.json`, `~/.roo/rules/`, `mcp_settings.json` + global custom modes live in VS Code globalStorage (`<globalStorage>/rooveterinaryinc.roo-cline/settings/custom_modes.yaml`), NOT `~/.roo/custom_modes.yaml` |
@@ -180,7 +184,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `aider` |
-| Review 2026-12-02 | Classes A/B. Aider 0.86.2 remains current and is affected by CVE-2026-10175 in Architect Mode, with no patched version listed. Fresh toolkit files set `architect: false` and `auto-accept-architect: false`; existing YAML and model selections remain untouched. [PyPI](https://pypi.org/project/aider-chat/0.86.2/) · [GitHub advisory](https://github.com/advisories/GHSA-7w7m-v5vp-w699) · [PyPA advisory](https://github.com/pypa/advisory-database/blob/main/vulns/aider-chat/PYSEC-2026-2335.yaml) |
+| Review 2026-12-06 | Class A. Aider 0.86.2 remains current and is affected by CVE-2026-10175 in Architect Mode; the advisory still lists no patched version, so the 2026-12-02 mitigation stays. Fresh toolkit files set `architect: false` and `auto-accept-architect: false`; existing YAML and model selections remain untouched. [PyPI](https://pypi.org/project/aider-chat/0.86.2/) · [GitHub advisory](https://github.com/advisories/GHSA-7w7m-v5vp-w699) · [PyPA advisory](https://github.com/pypa/advisory-database/blob/main/vulns/aider-chat/PYSEC-2026-2335.yaml) |
 | Docs | https://aider.chat/docs |
 | Changelog | https://aider.chat/HISTORY.html |
 | Config paths | `.aider.conf.yml`, `CONVENTIONS.md`, `~/.aider.conf.yml` |
@@ -195,7 +199,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `augment` |
-| Review 2026-12-02 | Classes B/D/F. npm `latest` is Auggie 1.2.3 and `v0-release` is 0.37.1. Toolkit removes the undocumented 1.x `extensions` field, adds `PromptSubmit`, project MCP, and lossless JSONC updates while retaining the 0.x vocabulary. [npm channels](https://registry.npmjs.org/-/package/@augmentcode/auggie/dist-tags) · [1.x subagents](https://docs.augmentcode.com/cli/subagents.md) · [hooks](https://docs.augmentcode.com/cli/hooks.md) · [settings](https://docs.augmentcode.com/cli/settings.md) |
+| Review 2026-12-06 | Class A. npm `latest` is still Auggie 1.2.3 and `v0-release` 0.37.1; 1.3.0 remains prerelease and was not reviewed. The 2026-12-02 adapters stay current: no 1.x `extensions` field, `PromptSubmit`, project MCP, and lossless JSONC updates, with the 0.x vocabulary retained. The undated whats-new page cannot attribute changes to a release. [npm channels](https://registry.npmjs.org/-/package/@augmentcode/auggie/dist-tags) · [1.x subagents](https://docs.augmentcode.com/cli/subagents.md) · [hooks](https://docs.augmentcode.com/cli/hooks.md) · [settings](https://docs.augmentcode.com/cli/settings.md) |
 | Docs | [Auggie CLI 1.x](https://docs.augmentcode.com/cli/overview.md) · [Auggie CLI 0.x](https://docs.augmentcode.com/cli/v0/overview.md) |
 | Changelog | https://www.augmentcode.com/changelog |
 | Config paths | `.augment/rules/*.md`, `.augment-guidelines` (workspace root, legacy single-file), `~/.augment/user-guidelines.md`, `.augment/agents/*.md`, `.augment/commands/*.md`, `.augment/skills/*/SKILL.md`, `.augment/settings.json`, `.augment/settings.local.json`, `~/.augment/rules/*.md`, `~/.augment/settings.json`, `/etc/augment/settings.json`. Auggie CLI also discovers skills/commands from `.claude/` and `.agents/` (`.augment/` wins on precedence). |
@@ -223,7 +227,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `google-antigravity` |
-| Review 2026-12-02 | Classes B/C. App 2.37.0 and CLI 1.5.22 support bounded headless stream-json execution, exact `--model`/`--agent` selection and Gemini 4 Neon. Current Terms permit the unmodified harness as a tool/subagent from Claude while forbidding credential export and raw-proxy use. [Terms](https://antigravity.google/terms) · [FAQ](https://antigravity.google/docs/faq) · [headless](https://antigravity.google/docs/cli/headless/) |
+| Review 2026-12-06 | Class A. App 2.38.0 fixes Agent Plugins 1.1.0 plugins dropping MCP servers or letting pre-tool hooks bypass confirmation, and excluded subdirectory rules being re-injected; toolkit output is unchanged. The public changelog's newest CLI entry is 1.5.16, while the bridge contract stays on the locally inventoried CLI 1.5.22 (headless stream-json, exact `--model`/`--agent`). Current Terms permit the unmodified harness as a tool/subagent from Claude while forbidding credential export and raw-proxy use. [Changelog](https://antigravity.google/docs/changelog) · [Terms](https://antigravity.google/terms) · [FAQ](https://antigravity.google/docs/faq) · [headless](https://antigravity.google/docs/cli/headless/) |
 | Docs | https://antigravity.google/docs (official hook and configuration pages are now readable through the web index; use feature pages to verify) |
 | Changelog | https://antigravity.google/docs/changelog |
 | Config paths | Rules/workflows: `.agents/rules/*.md` (each needs `trigger:` frontmatter or Antigravity silently discards it; 24,000-byte per-file cap; always-on and global rules share a 20,000-token budget), `.agents/workflows/*.md`. Skills: canonical `.agents/skills/*/SKILL.md`; `.agent/skills/*/SKILL.md` is legacy, no longer written, and the old pointer copy is removed on reinstall. Agents: `.agents/agents/ai-toolkit-*/agent.md`. Hooks: `.agents/hooks.json` plus `.agents/hooks/ai-toolkit-antigravity-hook.py`, invoked as `python3 hooks/…` because handlers run from the `hooks.json` directory. Plugins: `.agents/plugins/<plugin>/plugin.json`. MCP: `.agents/mcp_config.json`. Cross-tool instructions: `AGENTS.md`, `GEMINI.md`. |
@@ -240,7 +244,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `codex-cli` |
-| Review 2026-12-02 | Classes A/C/D. GitHub lists CLI 0.172.0 as stable; 0.174.0-alpha is prerelease. Connected-app approvals and lazy optional MCP startup are host features. The deprecated `code_mode_host_grpc` setting is absent, and generated agent TOML leaves model and effort to the session. [CLI release](https://github.com/openai/codex/releases/tag/rust-v0.172.0) · [Model catalog](https://learn.chatgpt.com/docs/models) |
+| Review 2026-12-06 | Classes A/B/C. npm and GitHub list CLI 0.174.0 as stable; 0.176.0-alpha is prerelease. 0.173.0 adds per-handler `onFailure` (`continue` default, or `block`) for command and MCP tool hooks and refuses `block` on `SessionEnd`, model-request events and async commands; 0.174.0 lets MCP tool hooks set `additionalContextLimit`. Hook merges preserve valid user values and reject what Codex refuses. Generated `PreToolUse` destructive-command and path guards set `onFailure: "block"`, matching Claude Code; 0.172.0 ignores unknown handler fields. The hooks reference does not document these keys yet, so the contract comes from the release notes, PR and tagged sources ([hooks.rs](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/protocol/src/hooks.rs)). Shared MCP connections and Cloud chats are host features; generated agent TOML leaves model and effort to the session. [0.173.0](https://github.com/openai/codex/releases/tag/rust-v0.173.0) · [0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0) · [PR 62831](https://github.com/openai/codex/pull/62831) |
 | Docs | https://learn.chatgpt.com/docs/codex/cli (official Codex CLI documentation; local version observed during the 2026-09-23 review: codex-cli 0.155.1) |
 | Release notes | https://github.com/openai/codex/releases |
 | Config paths | **Instructions:** project `AGENTS.md` (root→cwd chain, closest wins) and global `~/.codex/AGENTS.md` (`$CODEX_HOME/AGENTS.md`; `~/.codex/AGENTS.override.md` takes precedence). NOTE: `~/AGENTS.md` is NOT a global-instruction surface — Codex only reads it if a session's cwd is exactly `$HOME`. Plus `.agents/skills/*/SKILL.md`, `.codex/agents/*.toml`, `~/.codex/agents/*.toml`, `.codex/hooks.json`, `~/.codex/hooks.json`, `.codex/config.toml` (project layers, root→cwd, closest wins, trusted projects only), `~/.codex/config.toml`. **Native plugins:** root `plugin.json` (portable Agent Plugins manifest), `.codex-plugin/plugin.json` (compatibility overlay), root `skills/*/SKILL.md`, default `hooks/hooks.json`, and `.agents/plugins/marketplace.json`. |
@@ -257,7 +261,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `opencode` |
-| Review 2026-12-02 | Classes B/C/D. V2 is `@opencode/cli` 2.4.3; V1 remains 1.19.6. Nested global agents and MCP protocol auto-negotiation are documented, while generated flat agents and the dual V2/V1 plugin remain compatible. Deprecated `ctx.generate.text` is unused. [V2 release](https://github.com/anomalyco/opencode/releases/tag/v2.4.3) · [agents](https://opencode.ai/docs/agents/) · [MCP](https://opencode.ai/docs/mcp-servers/) |
+| Review 2026-12-06 | Classes A/C/D. V2 is `@opencode/cli` 2.4.5; V1 remains 1.19.6. 2.4.4 renames the shell result field `outputPath` to `fullOutputPath` and removes `recommended_api`; 2.4.5 removes the `mcp_resilience` flag. The toolkit plugin reads none of these, so generated agents, commands and the dual V2/V1 plugin are unchanged. [2.4.4](https://github.com/anomalyco/opencode/releases/tag/v2.4.4) · [2.4.5](https://github.com/anomalyco/opencode/releases/tag/v2.4.5) · [agents](https://opencode.ai/docs/agents/) · [MCP](https://opencode.ai/docs/mcp-servers/) |
 | Docs | https://opencode.ai/docs/ |
 | Release notes | https://github.com/sst/opencode/releases (redirects to anomalyco/opencode) |
 | Config paths | `opencode.json`, `opencode.jsonc`, `.opencode/agents/*.md`, `~/.config/opencode/agents/**/*.md`, `.opencode/commands/*.md`, `.opencode/plugins/*`, `.opencode/skills/*/SKILL.md`, `AGENTS.md`; skill fallback discovery: `.claude/skills/`, `.agents/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/`, `~/.agents/skills/`; V2 package/config surfaces: `skills/*.md`, `skills/**/SKILL.md`, `skills` array with local paths or HTTP URLs |

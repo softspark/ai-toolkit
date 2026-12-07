@@ -26,9 +26,67 @@ teardown() {
     [ "$status" -eq 0 ]
 }
 
-@test "mcp list: shows 28 templates" {
+@test "mcp list: shows 31 templates" {
     run $MCP_MANAGER list
-    echo "$output" | grep -q '28 templates available'
+    echo "$output" | grep -q '31 templates available'
+}
+
+@test "browser and MySQL templates pin versions and keep secrets out of args" {
+    run python3 - <<PY
+import json
+import re
+from pathlib import Path
+
+templates = Path("$TOOLKIT_DIR/app/mcp-templates")
+pinned = {
+    "chrome-devtools": "chrome-devtools-mcp@1.15.0",
+    "playwright": "@playwright/mcp@0.0.86",
+    "mysql": "@benborla29/mcp-server-mysql@2.0.9",
+}
+for name, package in pinned.items():
+    data = json.loads((templates / f"{name}.json").read_text(encoding="utf-8"))
+    assert data["name"] == name
+    server = data["mcpServers"][name]
+    assert server["command"] == "npx"
+    assert package in server["args"], (name, server["args"])
+    assert not any(arg.endswith("@latest") for arg in server["args"]), name
+    assert not any(re.search(r"pass|secret|token|\\\$\{", arg, re.I) for arg in server["args"]), name
+
+mysql = json.loads((templates / "mysql.json").read_text(encoding="utf-8"))["mcpServers"]["mysql"]
+assert mysql["env"]["MYSQL_PASS"] == "\${MYSQL_PASS}"
+for flag in ("INSERT", "UPDATE", "DELETE", "DDL"):
+    assert mysql["env"][f"ALLOW_{flag}_OPERATION"] == "false", flag
+assert "MYSQL_DISABLE_READ_ONLY_TRANSACTIONS" not in mysql["env"]
+
+for name in ("chrome-devtools", "playwright"):
+    args = json.loads((templates / f"{name}.json").read_text(encoding="utf-8"))["mcpServers"][name]["args"]
+    assert "--headless" in args and "--isolated" in args, name
+chrome = json.loads((templates / "chrome-devtools.json").read_text(encoding="utf-8"))["mcpServers"]["chrome-devtools"]["args"]
+assert "--no-usage-statistics" in chrome and "--no-performance-crux" in chrome
+PY
+    [ "$status" -eq 0 ]
+}
+
+@test "mcp: deprecated puppeteer template is marked in list and warns without failing" {
+    run $MCP_MANAGER list
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -q '^puppeteer .*\[deprecated\]$'
+    ! echo "$output" | grep -q '^playwright .*\[deprecated\]'
+
+    run $MCP_MANAGER show puppeteer
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -q "WARN template 'puppeteer' is deprecated"
+
+    PROJECT="$TEST_TMP/project"
+    mkdir -p "$PROJECT"
+    run $MCP_MANAGER add puppeteer --target "$PROJECT"
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -q "WARN template 'puppeteer' is deprecated"
+    python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert 'puppeteer' in d['mcpServers']; assert 'deprecated' not in d['mcpServers']['puppeteer']" "$PROJECT/.mcp.json"
+
+    run $MCP_MANAGER add playwright --target "$PROJECT"
+    [ "$status" -eq 0 ]
+    ! echo "$output" | grep -q 'deprecated'
 }
 
 @test "mcp list: exposes general and Polish legal RAG templates" {

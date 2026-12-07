@@ -93,6 +93,22 @@ hook_emit_context() {
     fi
 }
 
+# Print one Claude Code JSON object whose systemMessage the user sees on exit 0.
+# Only for Claude-native invocations: adapters that set AI_TOOLKIT_HOOK_FORMAT
+# (Augment, Gemini, Devin, Codex) have their own output contracts.
+hook_can_emit_system_message() {
+    [ -z "${AI_TOOLKIT_HOOK_FORMAT:-}" ]
+}
+
+hook_emit_system_message() {
+    local message="$1"
+    if command -v jq >/dev/null 2>&1; then
+        jq -nc --arg msg "$message" '{"systemMessage":$msg}'
+    elif command -v python3 >/dev/null 2>&1; then
+        python3 -c 'import json, sys; print(json.dumps({"systemMessage": sys.argv[1]}))' "$message"
+    fi
+}
+
 hook_emit_block() {
     local event="$1"
     local reason="$2"

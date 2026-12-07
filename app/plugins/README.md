@@ -17,9 +17,12 @@ Plugin packs can target:
 These packs are not directly uploadable Claude app plugins. For Claude Chat,
 Desktop, and Cowork use `ai-toolkit claude-app export`.
 
-Current packs (2):
+Current packs (3):
 - `memory-pack` — SQLite cross-session memory. Owns 2 hooks, 2 scripts and its own skill.
 - `enterprise-pack` — owns the `status-line` and `output-style` hooks.
+- `dart-lsp-pack` — owns the Claude Code plugin `dart-lsp` (`lspServers` running
+  `dart language-server --protocol=lsp` for `.dart`). Claude Code only; needs
+  `dart` on `PATH`.
 
 **A pack must install something the core install does not.** `ai-toolkit install`
 links every core skill and agent, so a pack whose manifest names only core assets
@@ -31,7 +34,7 @@ Nothing was lost with them: the language packs never held their own content.
 `rust-patterns`, `java-patterns` and the rest are core skills and stayed where
 they were.
 
-Neither remaining pack fetches anything at install time. `rtk-pack` did, and was
+No remaining pack fetches anything at install time. `rtk-pack` did, and was
 retired in v4.19.0; see `kb/history/completed/rtk-pack-retirement-20260727.md`
 before proposing another pack of that shape.
 

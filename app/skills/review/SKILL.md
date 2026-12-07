@@ -18,6 +18,11 @@ Reviews code changes for quality and issues.
 ## Changed files context
 
 - Changes: !`git diff --stat main...HEAD 2>/dev/null || git diff --cached --stat 2>/dev/null || echo "no changes detected"`
+- Untracked: !`git ls-files --others --exclude-standard 2>/dev/null | head -50`
+
+`git diff` does not list untracked files; review those too. If the base ref
+(`main`) does not resolve, say so and ask for the base instead of reviewing an
+empty diff.
 
 ## Signal Collection (never stop at the first red)
 
@@ -169,6 +174,22 @@ After all reviewers complete:
 - [ ] Edge cases covered
 - [ ] Mocks appropriate
 
+## Spec Conformance
+
+Quality and conformance are separate axes: a change can be clean and still not
+do what was asked. Find the originating spec: an issue referenced in commit
+messages, a path passed as argument, or a PRD/plan under `plans/` or
+`kb/planning/`. If there is none, write "no spec available" and skip this axis.
+
+Otherwise report three lists, each item quoting the spec line it concerns:
+
+1. **Missing or partial** — asked for, not (fully) in the diff
+2. **Unrequested** — in the diff, never asked for (scope creep)
+3. **Wrong** — present, but behaves differently from the spec
+
+Report these under their own heading. Do not merge them into the quality
+findings or re-rank them against those.
+
 ## Severity & Verdict
 
 | Tier | Meaning | Merge impact |
@@ -281,3 +302,7 @@ This skill only analyzes. It does NOT modify any files.
 - Missing tests? → `/tdd` to add test-first coverage
 - Security findings? → `/cve-scan` for dependency vulnerabilities
 - Architecture concerns? → `/analyze` for deeper code quality metrics
+
+## Sources
+The spec-conformance axis adapts [mattpocock/skills](https://github.com/mattpocock/skills)
+`code-review` (MIT; notice in `NOTICE`).

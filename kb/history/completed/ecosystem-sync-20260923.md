@@ -1,11 +1,12 @@
 ---
 title: "Ecosystem sync review, 2026-09-23"
 category: planning
+status: completed
 service: ai-toolkit
 tags: [ecosystem, compatibility, codex, copilot, claude]
 version: "1.0.0"
 created: "2026-09-23"
-last_updated: "2026-09-23"
+last_updated: "2026-12-07"
 description: "Source-backed editor compatibility review, implementation plan and verification evidence."
 ---
 
@@ -14,7 +15,7 @@ description: "Source-backed editor compatibility review, implementation plan and
 ## Scope and plan
 
 Requested priority: Codex, GitHub Copilot, Claude Code and Claude app. Review
-the remaining registry targets too, using the [ecosystem sync SOP](../procedures/sop-ecosystem-sync.md).
+the remaining registry targets too, using the [ecosystem sync SOP](../../procedures/sop-ecosystem-sync.md).
 
 1. Compare the registry and generators with current official documentation.
 2. Classify confirmed differences using SOP classes A through F.

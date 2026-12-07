@@ -1,0 +1,11 @@
+{
+  "name": "playwright",
+  "description": "Playwright browser automation via accessibility snapshots: navigation, forms, screenshots",
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.86", "--headless", "--isolated"]
+    }
+  },
+  "postInstall": "Needs Node.js 20+. Runs headless with an in-memory profile (--isolated). --allowed-origins is not a security boundary."
+}

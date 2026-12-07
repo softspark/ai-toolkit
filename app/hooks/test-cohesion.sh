@@ -23,7 +23,7 @@
 #   CLAUDE_SKIP_COHESION=1    one-off bypass
 #
 # Exit codes:
-#   0  no map / no match / tests passed
+#   0  no map / no match / tests passed / test runner not installed (warned)
 #   2  related test command failed
 
 # shellcheck source=_profile-check.sh
@@ -69,12 +69,33 @@ LOG_FILE="$LOG_DIR/test-cohesion-last.log"
 
 cd "$REAL_REPO" || exit 0
 FAILED=""
+RAN=0
+SKIP_WARNINGS=()
+warn_skipped() {
+    echo "$1" >&2
+    SKIP_WARNINGS+=("$1")
+}
 while IFS= read -r cmd; do
     [ -z "$cmd" ] && continue
-    if ! bash -c "$cmd" >"$LOG_FILE" 2>&1; then
+    # A missing runner is an environment gap, not red tests: warn and keep
+    # the edit instead of blocking every edit of a mapped file.
+    runner="${cmd%% *}"
+    if ! command -v "$runner" >/dev/null 2>&1; then
+        warn_skipped "test-cohesion: SKIPPED — ${runner} is not installed; tests for ${FILE_PATH} not run. Command: $cmd"
+        continue
+    fi
+    bash -c "$cmd" >"$LOG_FILE" 2>&1
+    exit_code=$?
+    if [ "$exit_code" -eq 127 ]; then
+        warn_skipped "test-cohesion: SKIPPED — a command used by the tests for ${FILE_PATH} is not installed. Command: $cmd"
+        tail -5 "$LOG_FILE" >&2
+        continue
+    fi
+    if [ "$exit_code" -ne 0 ]; then
         FAILED="$cmd"
         break
     fi
+    RAN=$((RAN + 1))
 done <<<"$COMMANDS"
 
 if [ -n "$FAILED" ]; then
@@ -94,5 +115,15 @@ EOF
     exit 2
 fi
 
+if [ "${#SKIP_WARNINGS[@]}" -gt 0 ]; then
+    # Claude Code reads stdout as JSON only when it holds nothing else, so the
+    # warnings replace the plain "passed" line rather than follow it.
+    if hook_can_emit_system_message; then
+        hook_emit_system_message "$(printf '%s\n' "${SKIP_WARNINGS[@]}")"
+    fi
+    exit 0
+fi
+
+[ "$RAN" -gt 0 ] || exit 0
 [ "${AI_TOOLKIT_HOOK_FORMAT:-}" = "json" ] || echo "test-cohesion: related tests passed for ${FILE_PATH}"
 exit 0
