@@ -8,9 +8,12 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2077%20passing-success)](tests/)
 
-## What's New in v6.4.1
+## What's New in v6.4.2
 
-- **`quality-gate` blocks a Stop once.** On the continuation its own block
+- **GPT-6.3 Astra for demanding OpenAI work.** `model-routing-patterns` routes
+  an approved read-only Codex review to `gpt-6.3-astra` at `xhigh`, and keeps
+  `gpt-6.2-astra` where the account's picker does not list 6.3 yet.
+- **`quality-gate` blocks a Stop once** (v6.4.1). On the continuation its own block
   caused, a failure that is still there is reported to the user and the stop
   goes through, so an agent that cannot run the checker (a read-only reviewer)
   no longer loops.

@@ -9,16 +9,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-### Changed
-
-- **GPT-6.3 Astra replaces GPT-6.2 Astra as the demanding OpenAI model.**
-  `model-routing-patterns` names `--model gpt-6.3-astra --effort xhigh` for an
-  approved read-only Codex review and keeps `gpt-6.2-astra` where the account's
-  Codex picker does not list 6.3 yet (seen on 2026-12-12: Codex 0.174.0 with a
-  ChatGPT sign-in refused it, 0.177.3 on another account ran it). `model-compatibility.md` 1.7.0 records its effort range (`low` to `max`,
-  no `none`) and prices; `ai-engineer` and `llm-ops-engineer` compare it with
-  `gpt-6.2-sol`.
-
 ### Known Issues
 
 - **The second `ai-toolkit install` adds a trailing newline to
@@ -30,6 +20,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   alone, and the writers that still run (`merge-hooks.py` `save_json()`
   among them) end the file with a newline. From then on the file stays
   identical. 6.3.6 behaves the same way.
+
+## v6.4.2 - GPT-6.3 Astra Routing (2026-12-12)
+
+### Changed
+
+- **GPT-6.3 Astra replaces GPT-6.2 Astra as the demanding OpenAI model.**
+  `model-routing-patterns` names `--model gpt-6.3-astra --effort xhigh` for an
+  approved read-only Codex review and keeps `gpt-6.2-astra` where the account's
+  Codex picker does not list 6.3 yet (seen on 2026-12-12: Codex 0.174.0 with a
+  ChatGPT sign-in refused it, 0.177.3 on another account ran it).
+  `model-compatibility.md` 1.7.0 records its effort range (`low` to `max`, no
+  `none`) and prices; `ai-engineer` and `llm-ops-engineer` compare it with
+  `gpt-6.2-sol`.
 
 ## v6.4.1 - quality-gate blocks a Stop once (2026-12-12)
 
