@@ -156,8 +156,8 @@ layout exists. Keep model identity separate from credentials and reasoning effor
 
 For current model capabilities consult `model-routing-patterns` and official
 model documentation. An approved evaluation can compare `gpt-6.2-sol` with
-`gpt-6.2-astra` on the same workload and budget. Both require Responses for
-tool calling. Check each model's supported effort and keep earlier conversation
+`gpt-6.3-astra` on the same workload and budget. Use Responses for tool
+calling. Check each model's supported effort and keep earlier conversation
 items in order to preserve eligible cached input and reasoning context.
 
 ## Cost Optimization Strategies

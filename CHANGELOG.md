@@ -9,6 +9,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Changed
+
+- **GPT-6.3 Astra replaces GPT-6.2 Astra as the demanding OpenAI model.**
+  `model-routing-patterns` names `--model gpt-6.3-astra --effort xhigh` for an
+  approved read-only Codex review and keeps `gpt-6.2-astra` where the account's
+  Codex picker does not list 6.3 yet (seen on 2026-12-12: Codex 0.174.0 with a
+  ChatGPT sign-in refused it, 0.177.3 on another account ran it). `model-compatibility.md` 1.7.0 records its effort range (`low` to `max`,
+  no `none`) and prices; `ai-engineer` and `llm-ops-engineer` compare it with
+  `gpt-6.2-sol`.
+
 ### Known Issues
 
 - **The second `ai-toolkit install` adds a trailing newline to

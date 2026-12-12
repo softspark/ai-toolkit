@@ -72,7 +72,7 @@ different settings. Preserve an explicitly requested model and approved fallback
 policy; do not silently switch providers, models or agent permissions.
 
 For new OpenAI reasoning evaluations, compare `gpt-6.2-sol` for routine work
-and `gpt-6.2-astra` for demanding tasks. Both use Responses for tool calling.
+and `gpt-6.3-astra` for demanding tasks. Use Responses for tool calling.
 When migrating from `none` or `minimal` effort, use `low` if the change is approved.
 Use `client.responses.create(...)`, handle response status and structured output
 items, and preserve tool-call IDs and reasoning items through multi-step flows.

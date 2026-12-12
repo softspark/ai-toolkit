@@ -3,15 +3,15 @@ title: "Model compatibility for skills and agents"
 category: reference
 service: ai-toolkit
 tags: [models, skills, agents, codex, copilot, claude, effort]
-version: "1.6.0"
+version: "1.7.0"
 created: "2026-09-23"
-last_updated: "2026-12-07"
+last_updated: "2026-12-12"
 description: "Dated model snapshot and rules separating runtime selection, API parameters and prompt guidance."
 ---
 
 # Model compatibility for skills and agents
 
-Reviewed 2026-12-02. Check the active client's picker, project policy and user
+Reviewed 2026-12-12. Check the active client's picker, project policy and user
 selection before choosing a model. Account access varies by provider and client.
 
 ## Runtime selection and API examples are different surfaces
@@ -44,13 +44,14 @@ later, Sonnet 5.5 requires 2.1.284 and Haiku 5.5 requires 2.1.293. See
 
 | Provider/surface | Current examples at review time | Important boundary |
 |------------------|---------------------------------|--------------------|
-| OpenAI API | `gpt-6.2-astra` and `gpt-6.2-sol` | Both require Responses for tool calling. Use `low` when migrating a request from `none` or `minimal`. Keep prefix history stable across turns. |
-| Codex | `gpt-6.2-sol` for everyday coding, `gpt-6.2-astra` for demanding work, `gpt-6.1-terra` for visual and writing tasks, `gpt-6-luna` for focused work | Earlier Astra and Sol IDs remain in the model catalog. Preserve configured choices within the account's available models. |
+| OpenAI API | `gpt-6.3-astra`, `gpt-6.2-astra` and `gpt-6.2-sol` | Use Responses for tool calling. Use `low` when migrating a request from `none` or `minimal`; `gpt-6.3-astra` takes `low`, `medium`, `high`, `xhigh` or `max` (no `none`) and $8 / $40 per million input / output tokens, with long-context rates above 272,000 input tokens. Keep prefix history stable across turns. |
+| Codex | `gpt-6.2-sol` for everyday coding, `gpt-6.3-astra` for demanding work where the account's picker lists it, `gpt-6.1-terra` for visual and writing tasks, `gpt-6-luna` for focused work | `gpt-6.2-astra` and earlier Sol IDs remain in the model catalog. Preserve configured choices within the account's available models. |
 | Claude API | `claude-opus-5-5`, `claude-fable-5-2`, `claude-sonnet-5-5`, `claude-haiku-5-5` | Opus and Haiku default to `medium`. Fable and Sonnet default to `high`. All four support `low`, `medium`, `high`, `xhigh` and `max`. Fable 5.1 remains selectable by ID. |
 | GitHub Copilot | Offers models from multiple providers, including current GPT-6 and Claude families | Plan, organization policy and client determine the actual list; utility models are not selectable session models |
 | Antigravity CLI 1.5.22 | `gemini-4-neon-low`, `medium`, `high`, `xhigh`, plus `gemini-pro-orchestrator-neon` when available | Availability depends on account/plan. The unmodified harness is a task executor, not a Gemini API or Claude model override. |
 
 Sources: [OpenAI latest model guide](https://developers.openai.com/api/docs/guides/latest-model),
+[GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra),
 [Codex models](https://learn.chatgpt.com/docs/models),
 [Claude models](https://platform.claude.com/docs/en/models/overview),
 [Claude effort](https://platform.claude.com/docs/en/build-with-claude/effort),
@@ -105,8 +106,8 @@ the current model or force a cross-provider call merely to satisfy routing.
 Explicit task-level model choices take precedence.
 
 When available, Codex can own an implementation task before Claude gets stuck.
-An approved read-only review of source or configuration may use `gpt-6.2-astra`
-at `xhigh`. The review returns static evidence, mitigations and safe regression
+An approved read-only review of source or configuration may use `gpt-6.3-astra`
+at `xhigh`, or `gpt-6.2-astra` where the account's picker does not list 6.3 yet. The review returns static evidence, mitigations and safe regression
 checks. If the model is unavailable, report it and use the configured native
 auditor only within the approved routing policy. An access denial or safety
 refusal ends that route. Hard debugging uses `xhigh` or the native debugger.

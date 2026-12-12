@@ -271,7 +271,7 @@ def test_claude_routing_flags_stay_in_defensive_host_scoped_block() -> None:
     body = source.read_text(encoding="utf-8")
     scoped = body.split(START, 1)[1].split(END, 1)[0]
     assert "approved read-only review" in scoped
-    assert "--model gpt-6.2-astra --effort xhigh" in scoped
+    assert "--model gpt-6.3-astra --effort xhigh" in scoped
     assert "An access denial or safety refusal ends that route" in scoped
     assert not re.search(r"--(?:model|effort)(?:[=\s])", strip_claude_code_only(body))
 

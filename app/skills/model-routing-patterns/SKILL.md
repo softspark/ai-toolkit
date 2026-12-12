@@ -53,8 +53,9 @@ agents or to the supervisor; it never silently substitutes another provider.
 
 Dispatch with `Agent(subagent_type="codex:codex-rescue", prompt="--fresh ...")`.
 Include task, cwd, owned paths, evidence, acceptance criteria and verification.
-For an approved read-only review, `--model gpt-6.2-astra --effort xhigh` is a
-Codex worker setting, not a Claude model override.
+For an approved read-only review, `--model gpt-6.3-astra --effort xhigh` is a
+Codex worker setting, not a Claude model override. Where the account's Codex
+picker does not list it yet, the approved route names `gpt-6.2-astra` instead.
 An access denial or safety refusal ends that route. A background job identifier, empty output or partial
 result is not completion; collect the documented result and verify its diff.
 
@@ -129,10 +130,11 @@ runtime's sandbox, authentication and permission restrictions.
 | Claude Sonnet 5.5 | `claude-sonnet-5-5` | `high` |
 | Claude Haiku 5.5 | `claude-haiku-5-5` | `medium` |
 
-Codex lists `gpt-6.2-astra` for demanding work and `gpt-6.2-sol` for everyday
-coding. `gpt-6.1-terra` covers writing, visual understanding and computer use,
-and `gpt-6-luna` covers focused tasks. Earlier Astra and Sol models remain
-listed. Check the account's model picker for actual availability.
+Codex lists `gpt-6.3-astra` for demanding work, where it appears in the
+account's picker, and `gpt-6.2-sol` for everyday coding. `gpt-6.2-astra` stays
+listed as the earlier Astra. `gpt-6.1-terra` covers writing, visual
+understanding and computer use, and `gpt-6-luna` covers focused tasks. Check
+the account's model picker for actual availability.
 
 These are dated identifiers, not a runtime upgrade policy. Check the provider's
 model availability and current [pricing](https://platform.claude.com/docs/en/about-claude/pricing)
@@ -209,12 +211,13 @@ confidence thresholds, traffic percentages or cost multipliers as universal rule
 
 ## Sources and related skills
 
-Reviewed 2026-12-02.
+Reviewed 2026-12-12.
 - [Claude model overview](https://platform.claude.com/docs/en/models/overview)
 - [Effort](https://platform.claude.com/docs/en/build-with-claude/effort)
 - [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
 - [Sonnet 5.5 prompting](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5)
 - [Codex models](https://learn.chatgpt.com/docs/models)
+- [GPT-6.3 Astra model](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
 - [GPT-6.2 Astra model](https://developers.openai.com/api/docs/models/gpt-6.2-astra)
 - [Latest OpenAI model guide](https://developers.openai.com/api/docs/guides/latest-model)
 - [Models and Trusted Access](https://learn.chatgpt.com/docs/cyber-safety)
