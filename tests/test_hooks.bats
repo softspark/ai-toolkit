@@ -408,6 +408,20 @@ EOF
     echo "$output" | grep -q "QUALITY GATE FAILED: ruff found errors"
 }
 
+@test "quality-gate: a Stop continuation reports a failure again but does not block twice" {
+    cd "$TEST_TMP"
+    printf '[tool.ruff]\nline-length = 100\n' > pyproject.toml
+    mkdir -p "$TEST_TMP/bin"
+    printf '#!/usr/bin/env bash\necho "bad.py:1:1: F401"\nexit 1\n' > "$TEST_TMP/bin/ruff"
+    chmod +x "$TEST_TMP/bin/ruff"
+    printf '{"stop_hook_active":true}' > "$TEST_TMP/stop-continuation.json"
+    PATH="$TEST_TMP/bin:$PATH" run bash -c \
+        "bash '$HOOKS_DIR/quality-gate.sh' <'$TEST_TMP/stop-continuation.json' 2>'$TEST_TMP/stderr'"
+    [ "$status" -eq 0 ]
+    grep -q "QUALITY GATE STILL FAILED: ruff found errors" "$TEST_TMP/stderr"
+    assert_system_message "QUALITY GATE STILL FAILED: ruff found errors"
+}
+
 @test "quality-gate: ruff.toml also counts as a ruff-configured project" {
     cd "$TEST_TMP"
     touch pyproject.toml ruff.toml
@@ -530,6 +544,8 @@ for needle in sys.argv[1:]:
     printf '[tool.ruff]\nline-length = 100\n' > "$TEST_TMP/project/pyproject.toml"
     local no_bats_path
     no_bats_path="$(path_without bats)"
+    # Drop the link to an installed ruff; writing through it would replace the real binary.
+    rm -f "$no_bats_path/ruff"
     printf '#!/usr/bin/env bash\necho "All checks passed!"\n' > "$no_bats_path/ruff"
     chmod +x "$no_bats_path/ruff"
     cd "$TEST_TMP/project"
@@ -581,6 +597,8 @@ for needle in sys.argv[1:]:
     printf '[tool.ruff]\nline-length = 100\n' > "$TEST_TMP/project/pyproject.toml"
     local no_bats_path
     no_bats_path="$(path_without bats)"
+    # Drop the link to an installed ruff; writing through it would replace the real binary.
+    rm -f "$no_bats_path/ruff"
     printf '#!/usr/bin/env bash\necho "bad.py:1:1: F401"\nexit 1\n' > "$no_bats_path/ruff"
     chmod +x "$no_bats_path/ruff"
     cd "$TEST_TMP/project"

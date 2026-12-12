@@ -6,7 +6,8 @@
 # quality-gate.sh — Block task completion if lint/type errors found.
 #
 # Fires on: Stop, TaskCompleted
-# Exit 2 = block completion/stop. Skipped when TOOLKIT_HOOK_PROFILE=minimal.
+# Exit 2 = block completion/stop, once: a Stop continuation (stop_hook_active)
+# only reports the failure. Skipped when TOOLKIT_HOOK_PROFILE=minimal.
 # A missing checker or test runner is a warning (stderr, plus a Claude Code
 # systemMessage on exit 0), never a block.
 # Strict profile also runs mypy. PHPStan remains advisory.
@@ -54,6 +55,20 @@ warn_skipped() {
     SKIP_WARNINGS+=("$1")
 }
 
+# Block a stop once. On the continuation that block caused (stop_hook_active),
+# report the failure again, to the user as well, but let the stop through: an
+# agent whose tools cannot run the checker (a read-only reviewer has no shell)
+# would otherwise loop.
+gate_fail() {
+    local label="$1"
+    if [ "$(hook_json '.stop_hook_active // false')" = "true" ]; then
+        warn_skipped "QUALITY GATE STILL FAILED: ${label}. Not blocking again; report it."
+        exit 0
+    fi
+    echo "QUALITY GATE FAILED: ${label}. Fix it before completing." >&2
+    exit 2
+}
+
 run_required() {
     local label="$1"
     local preview_cmd="$2"
@@ -67,8 +82,7 @@ run_required() {
     rm -f "$tmp"
 
     if [ $exit_code -ne 0 ]; then
-        echo "QUALITY GATE FAILED: ${label}. Fix it before completing." >&2
-        exit 2
+        gate_fail "$label"
     fi
 }
 
@@ -123,11 +137,10 @@ cohesion_for_session_edits() {
             continue
         fi
         if [ "$exit_code" -ne 0 ]; then
-            echo "QUALITY GATE FAILED: cohesion tests failed." >&2
             echo "Command: $cmd" >&2
             tail -25 "$tmp" >&2
             rm -f "$tmp"
-            exit 2
+            gate_fail "cohesion tests failed"
         fi
     done <<<"$commands"
     rm -f "$tmp"
