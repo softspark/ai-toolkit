@@ -4,6 +4,7 @@
 """The explainer's source pinning runs against a throwaway Git repository."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -33,9 +34,9 @@ def repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def pin(repo: Path, *refs: str) -> tuple[int, dict]:
+def pin(repo: Path, *refs: str, env: dict[str, str] | None = None) -> tuple[int, dict]:
     done = subprocess.run([sys.executable, str(SCRIPT), "--repo", str(repo), *refs],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, env=env)
     return done.returncode, json.loads(done.stdout)
 
 
@@ -66,6 +67,19 @@ def test_a_gitlab_remote_gets_a_gitlab_permalink(repo: Path) -> None:
 
     sha = git(repo, "rev-parse", "HEAD")
     assert result["sources"][0]["url"] == f"https://gitlab.example.com/group/project/-/blob/{sha}/src/app.py#L4-5"
+
+
+def test_an_ssh_alias_is_resolved_to_its_host(repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    bin_dir = tmp_path_factory.mktemp("bin")
+    fake_ssh = bin_dir / "ssh"
+    fake_ssh.write_text('#!/bin/sh\n[ "$1" = "-G" ] && [ "$2" = "work" ] && echo "hostname github.com"\n')
+    fake_ssh.chmod(0o755)
+    git(repo, "remote", "set-url", "origin", "work:owner/project.git")
+
+    _, result = pin(repo, "src/app.py:1", env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"})
+
+    sha = git(repo, "rev-parse", "HEAD")
+    assert result["sources"][0]["url"] == f"https://github.com/owner/project/blob/{sha}/src/app.py#L1"
 
 
 def test_an_unknown_host_pins_without_a_link(repo: Path) -> None:

@@ -33,11 +33,26 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
 
 
+def ssh_hostname(alias: str) -> str:
+    """The host an SSH config alias stands for (`ssh -G` reads config, never connects)."""
+    try:
+        shown = subprocess.run(["ssh", "-G", alias], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return alias
+    for line in shown.stdout.splitlines():
+        key, _, value = line.partition(" ")
+        if key == "hostname" and value:
+            return value.strip()
+    return alias
+
+
 def permalink(remote: str, sha: str, path: str, start: int, end: int) -> str | None:
     match = REMOTE.match(remote.strip())
     if not match:
         return None
     host, name = match["host"], match["repo"]
+    if not remote.startswith(("http://", "https://")):
+        host = ssh_hostname(host)  # an alias such as `work` or `github.com-work`
     if host == "github.com":
         lines = f"L{start}" if start == end else f"L{start}-L{end}"
         return f"https://github.com/{name}/blob/{sha}/{path}#{lines}"

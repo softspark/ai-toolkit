@@ -18,7 +18,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   commit it was read at (`app/skills/explain/reference/explainer.md`). The new
   `scripts/pin_sources.py` checks each range against `HEAD` (file in the
   commit, lines present, working copy unchanged) and returns GitHub and GitLab
-  permalinks; it exits 1 when a source is not backed by the commit. The skill
+  permalinks (an SSH config alias in the remote is resolved with `ssh -G`,
+  which does not connect); it exits 1 when a source is not backed by the commit. The skill
   now allows `Bash` to run it.
 
 ### Known Issues
