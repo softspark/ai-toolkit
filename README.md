@@ -6,11 +6,15 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-116-brightgreen)](app/skills/)
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
-[![Tests](https://img.shields.io/badge/tests-2076%20passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/tests-2077%20passing-success)](tests/)
 
-## What's New in v6.4.0
+## What's New in v6.4.1
 
-- **Browser and database MCP templates.** `chrome-devtools`, `playwright` and
+- **`quality-gate` blocks a Stop once.** On the continuation its own block
+  caused, a failure that is still there is reported to the user and the stop
+  goes through, so an agent that cannot run the checker (a read-only reviewer)
+  no longer loops.
+- **Browser and database MCP templates** (v6.4.0). `chrome-devtools`, `playwright` and
   `mysql` join the catalog (31 templates), each pinned to a package version.
   The browser templates run headless with a throwaway profile; `mysql` is
   read-only by default and takes its password only from `env`.

@@ -16110,9 +16110,9 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.24.0"
+version: "1.24.1"
 created: "2026-03-27"
-last_updated: "2026-12-07"
+last_updated: "2026-12-12"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
 ---
 
@@ -16432,11 +16432,11 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | Script | `~/.softspark/ai-toolkit/hooks/quality-gate.sh` |
 | Fires | Before Claude is allowed to finish a response |
 
-**Action:** Runs lint/typecheck. **Blocks stopping (exit 2)** if errors found, so Claude must continue and fix the issues. Missing local tooling is reported as skipped rather than blocking the session. Ruff runs only when the project configured it (`ruff.toml`, `.ruff.toml`, or a `[tool.ruff]` table in `pyproject.toml`); a `pyproject.toml` that only carries build or pytest/mypy metadata does not trigger `ruff check .` under whatever configuration the machine resolves (v4.32.0).
+**Action:** Runs lint/typecheck. **Blocks stopping (exit 2)** if errors found, so Claude must continue and fix the issues. It blocks once: on the continuation it caused (`stop_hook_active: true`) a failure is reported as `QUALITY GATE STILL FAILED`, on stderr and in the user-visible `systemMessage` described below, and the stop goes through, so an agent whose tools cannot run the checker (a read-only reviewer without a shell) does not loop. Missing local tooling is reported as skipped rather than blocking the session. Ruff runs only when the project configured it (`ruff.toml`, `.ruff.toml`, or a `[tool.ruff]` table in `pyproject.toml`); a `pyproject.toml` that only carries build or pytest/mypy metadata does not trigger `ruff check .` under whatever configuration the machine resolves (v4.32.0).
 
 In repositories with a test cohesion map, the gate first runs the tests mapped to files edited this session. A failing test command blocks (exit 2, `QUALITY GATE FAILED: cohesion tests failed.`). When the command's runner (its first word, for example `bats`) is not on `PATH`, or the command exits 127, the gate prints `QUALITY GATE SKIPPED: ... cohesion tests not run. Command: ...` on stderr and continues. Before 2026-12-07 a missing runner counted as failed tests and blocked every Stop in a loop.
 
-**Skip warnings reach the user.** Claude never sees stderr from a hook that exits 0, so every `QUALITY GATE SKIPPED` line (a missing checker from `require_command` or a missing cohesion runner) is also collected. When the gate exits 0 with at least one warning, it prints a single `{"systemMessage": "..."}` object on stdout; the [hooks reference](https://code.claude.com/docs/en/hooks) defines `systemMessage` as a warning shown to the user for synchronous hooks. Claude Code reads stdout as JSON only when it holds nothing else, so the gate buffers all other stdout (checker previews, the delegated PHPStan pass): with warnings the buffer goes to stderr, without them it is replayed on stdout unchanged. On exit 2 no JSON is printed and the failure stays on stderr. The JSON is emitted only when `AI_TOOLKIT_HOOK_FORMAT` is unset, i.e. for Claude Code and the Claude app plugin, the only runtimes that run this gate.
+**Skip warnings reach the user.** Claude never sees stderr from a hook that exits 0, so every `QUALITY GATE SKIPPED` line (a missing checker from `require_command` or a missing cohesion runner) and every `QUALITY GATE STILL FAILED` line (a failure on a Stop continuation) is also collected. When the gate exits 0 with at least one warning, it prints a single `{"systemMessage": "..."}` object on stdout; the [hooks reference](https://code.claude.com/docs/en/hooks) defines `systemMessage` as a warning shown to the user for synchronous hooks. Claude Code reads stdout as JSON only when it holds nothing else, so the gate buffers all other stdout (checker previews, the delegated PHPStan pass): with warnings the buffer goes to stderr, without them it is replayed on stdout unchanged. On exit 2 no JSON is printed and the failure stays on stderr. The JSON is emitted only when `AI_TOOLKIT_HOOK_FORMAT` is unset, i.e. for Claude Code and the Claude app plugin, the only runtimes that run this gate.
 
 PHPStan is an advisory exception: the gate delegates `quality-check.sh --php-only` before its blocking checks. PHP findings are shown without blocking; the shared checkers still run once.
 

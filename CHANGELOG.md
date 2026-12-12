@@ -21,6 +21,24 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   among them) end the file with a newline. From then on the file stays
   identical. 6.3.6 behaves the same way.
 
+## v6.4.1 - quality-gate blocks a Stop once (2026-12-12)
+
+### Fixed
+
+- **`quality-gate` no longer loops an agent that cannot fix the failure.** It
+  blocked every Stop while a checker failed, including the continuation its own
+  block caused (`stop_hook_active: true`). An agent without a shell, such as a
+  read-only reviewer run with `claude --agent code-reviewer`, could neither run
+  nor fix the checker and was sent back again and again. On that continuation
+  the gate now prints `QUALITY GATE STILL FAILED: <check>. Not blocking again;
+  report it.` on stderr and in the user-visible `systemMessage`, and exits 0.
+  The first Stop still blocks with exit 2.
+- **Two `quality-gate` tests no longer write through a link to the installed
+  `ruff`.** `path_without bats` links every tool on `PATH`, so on a machine
+  with ruff installed the stub was written through the link into the real
+  binary (it failed with `Permission denied` on a Homebrew install). The tests
+  remove the link before writing the stub.
+
 ## v6.4.0 - Browser and MySQL MCP templates, Dart LSP pack (2026-12-07)
 
 ### Added
