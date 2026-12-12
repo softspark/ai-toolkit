@@ -1,12 +1,12 @@
 ---
 name: explain
-description: "Explains code/architecture with Mermaid diagrams and sequence flows. Triggers: what does X do, how does Y work, explain code, sequence diagram."
+description: "Explains code/architecture with Mermaid diagrams and sequence flows, or as a one-page explainer with commit-pinned sources. Triggers: what does X do, how does Y work, explain code, sequence diagram, explainer page."
 user-invocable: true
 effort: medium
 argument-hint: "[file or module path]"
 agent: code-archaeologist
 context: fork
-allowed-tools: Read, Grep, Glob
+allowed-tools: Read, Grep, Glob, Bash
 ---
 
 # Explain
@@ -51,6 +51,19 @@ Run the bundled script to extract imports and generate a Mermaid diagram:
 
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/dependency-graph.py src/auth.py
+```
+
+## Explainer Page
+
+When the question has several parts, will be shared, or the user asks for a
+page or write-up, answer with one explainer page instead of the format above:
+the answer first, one panel per sub-question, diagrams inside the panel they
+illustrate, a *Not verified* section, and every source pinned to the commit it
+was read at. Read [reference/explainer.md](reference/explainer.md) in full
+before writing one, and pin the sources with:
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/pin_sources.py --repo . src/auth.py:41-58 config/app.toml:12
 ```
 
 ## Rules

@@ -9,6 +9,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **`/explain` writes a one-page explainer.** For a question with several
+  parts, or one whose answer will be shared, the skill answers first, gives
+  one panel per sub-question with diagrams inside the panel they illustrate,
+  lists what it did not verify, and pins every `path:line` source to the
+  commit it was read at (`app/skills/explain/reference/explainer.md`). The new
+  `scripts/pin_sources.py` checks each range against `HEAD` (file in the
+  commit, lines present, working copy unchanged) and returns GitHub and GitLab
+  permalinks; it exits 1 when a source is not backed by the commit. The skill
+  now allows `Bash` to run it.
+
 ### Known Issues
 
 - **The second `ai-toolkit install` adds a trailing newline to

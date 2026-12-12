@@ -83,7 +83,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | **analyze** | `/analyze` | medium | Analyze code quality, complexity, and patterns |
 | **cve-scan** | `/cve-scan` | medium | Scan project dependencies for known CVEs using native audit tools (npm, pip, composer, cargo, go, ruby, dart) |
 | **docs** | `/docs` | high | Generate/update docs: README, API docs, architecture notes, changelogs (Tier 1 — single agent) |
-| **explain** | `/explain` | medium | Explain architecture of a file/module using Mermaid diagrams |
+| **explain** | `/explain` | medium | Explain architecture of a file/module using Mermaid diagrams, or as a one-page explainer with commit-pinned sources |
 | **orchestrate** | `/orchestrate` | max | Custom multi-agent parallelism — Tier 3, native in Claude, Codex-adapted with semantic subagent guidance |
 | **swarm** | `/swarm` | max | Massive parallelism: map-reduce, consensus, relay — Tier 3 |
 | **workflow** | `/workflow` | max | 16 workflow routes, including autonomous software delivery; adapted to the current client's orchestration |
@@ -325,6 +325,7 @@ Profile `offline-slm` in `manifest.json` — installs core only, then compiles.
 | **debug** | `scripts/error-parser.py` | Parse stack traces |
 | **explore** | `scripts/visualize.py` | Interactive HTML codebase tree |
 | **explain** | `scripts/dependency-graph.py` | Import graph → Mermaid |
+| **explain** | `scripts/pin_sources.py` | Check `path:line` sources against HEAD, permalinks |
 | **docs** | `scripts/doc-inventory.py` | Inventory docs, measure coverage |
 | **refactor** | `scripts/refactor-scan.py` | Detect code smells |
 | **health** | `scripts/health_check.py` | JSON health report |

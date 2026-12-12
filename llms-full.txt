@@ -140,7 +140,7 @@
 - **edit-discipline**: Change files with the edit and write tools, never by rewriting them through bash (sed, awk, tee, heredoc, redirection), and show `git diff` before reporting a file-changing task as done. Triggers: edit, write, modify, refactor, patch, fix, diff, review changes.
 - **evaluate**: Evaluates RAG retrieval and LLM-as-judge metrics (faithfulness, relevancy, context precision). Triggers: measure RAG quality, knowledge gap, RAG eval, golden dataset.
 - **evolve**: Analyzes agent/skill failures, drafts prompt/permission fixes. Triggers: improve agent, refine skill, system prompt, optimize agent.
-- **explain**: Explains code/architecture with Mermaid diagrams and sequence flows. Triggers: what does X do, how does Y work, explain code, sequence diagram.
+- **explain**: Explains code/architecture with Mermaid diagrams and sequence flows, or as a one-page explainer with commit-pinned sources. Triggers: what does X do, how does Y work, explain code, sequence diagram, explainer page.
 - **explore**: Explores codebase structure, stack, and architecture. Triggers: explore codebase, project structure, stack overview, architecture map.
 - **fix**: Applies targeted fix to known bug/lint error, verifies with same command that surfaced it. Triggers: fix, apply fix, fix bug, fix lint, targeted fix.
 - **flutter-patterns**: Flutter/Dart: widgets, state mgmt (Riverpod/Bloc), navigation, platform channels. Triggers: Flutter, Dart, widget, Riverpod, Bloc, pubspec, hot reload.
@@ -19920,7 +19920,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | **analyze** | `/analyze` | medium | Analyze code quality, complexity, and patterns |
 | **cve-scan** | `/cve-scan` | medium | Scan project dependencies for known CVEs using native audit tools (npm, pip, composer, cargo, go, ruby, dart) |
 | **docs** | `/docs` | high | Generate/update docs: README, API docs, architecture notes, changelogs (Tier 1 — single agent) |
-| **explain** | `/explain` | medium | Explain architecture of a file/module using Mermaid diagrams |
+| **explain** | `/explain` | medium | Explain architecture of a file/module using Mermaid diagrams, or as a one-page explainer with commit-pinned sources |
 | **orchestrate** | `/orchestrate` | max | Custom multi-agent parallelism — Tier 3, native in Claude, Codex-adapted with semantic subagent guidance |
 | **swarm** | `/swarm` | max | Massive parallelism: map-reduce, consensus, relay — Tier 3 |
 | **workflow** | `/workflow` | max | 16 workflow routes, including autonomous software delivery; adapted to the current client's orchestration |
@@ -20162,6 +20162,7 @@ Profile `offline-slm` in `manifest.json` — installs core only, then compiles.
 | **debug** | `scripts/error-parser.py` | Parse stack traces |
 | **explore** | `scripts/visualize.py` | Interactive HTML codebase tree |
 | **explain** | `scripts/dependency-graph.py` | Import graph → Mermaid |
+| **explain** | `scripts/pin_sources.py` | Check `path:line` sources against HEAD, permalinks |
 | **docs** | `scripts/doc-inventory.py` | Inventory docs, measure coverage |
 | **refactor** | `scripts/refactor-scan.py` | Detect code smells |
 | **health** | `scripts/health_check.py` | JSON health report |
