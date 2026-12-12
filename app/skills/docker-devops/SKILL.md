@@ -1,6 +1,6 @@
 ---
 name: docker-devops
-description: "Docker/K8s: Dockerfile, multi-stage, compose, manifests, Helm. Triggers: Docker, Dockerfile, container, Kubernetes, k8s, compose, Helm, pod."
+description: "Docker: Dockerfile, multi-stage builds, Compose, image hygiene. Triggers: Docker, Dockerfile, container, image, compose, docker-compose.yml."
 effort: medium
 user-invocable: false
 allowed-tools: Read
@@ -325,6 +325,6 @@ HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
 
 - For **CI/CD pipeline** design that uses Docker — use `/ci-cd-patterns`
 - For generating a project-specific Dockerfile — use `/app-builder`
-- For Kubernetes-specific manifests beyond Docker — this skill covers compose + basics; use `/devops-implementer` agent for k8s depth
+- For Kubernetes manifests, Helm charts and Kustomize overlays — use `kubernetes-patterns`
 - For **observability** of containers (metrics, logs, traces) — use `/observability-patterns`
 - For **secret management** at runtime — use `/security-patterns`

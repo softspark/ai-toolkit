@@ -248,10 +248,11 @@ installed. See `kb/howto/autonomous-development.md` for the public contract.
 | `ruby-patterns` | Blocks, Rails conventions, RSpec, ActiveRecord |
 | `brand-voice` | Anti-trope list, voice principles, LLM rhetoric prevention |
 
-### Knowledge Skills - Infrastructure (6)
+### Knowledge Skills - Infrastructure (7)
 | Skill | Purpose |
 |-------|---------|
 | `docker-devops` | Docker, CI/CD |
+| `kubernetes-patterns` | Kubernetes manifests, Helm, Kustomize by failure mode |
 | `security-patterns` | Auth, validation, security |
 | `ci-cd-patterns` | GitHub Actions, GitLab CI, Kubernetes |
 | `observability-patterns` | Logging, metrics, tracing, monitoring |

@@ -256,7 +256,7 @@ provide background execution. See [the usage guide](../howto/autonomous-developm
 |------|-------|-----------|-------|
 | Task | `disable-model-invocation: true` | User via `/skill` only | 32 |
 | Hybrid | (neither) | User via `/skill` + agent knowledge | 33 |
-| Knowledge | `user-invocable: false` | Claude auto-loads | 51 |
+| Knowledge | `user-invocable: false` | Claude auto-loads | 52 |
 
 ## Multi-Agent Execution
 

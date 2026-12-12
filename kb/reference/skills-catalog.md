@@ -152,6 +152,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | Skill | Directory | Domain |
 |-------|-----------|--------|
 | **docker-devops** | `skills/docker-devops/` | Docker, deployment, infrastructure |
+| **kubernetes-patterns** | `skills/kubernetes-patterns/` | Kubernetes manifests, Helm, Kustomize reviewed by failure mode; references load per mode |
 | **security-patterns** | `skills/security-patterns/` | OWASP, auth, encryption, vulnerability prevention |
 | **ci-cd-patterns** | `skills/ci-cd-patterns/` | GitHub Actions, GitLab CI, Docker builds, Kubernetes |
 | **observability-patterns** | `skills/observability-patterns/` | Logging, metrics, tracing, monitoring, SLOs |

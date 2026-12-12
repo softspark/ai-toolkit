@@ -11,6 +11,25 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **`kubernetes-patterns` knowledge skill.** It reviews manifests, Helm charts and
+  Kustomize overlays by failure mode before generating YAML. The six modes are:
+  - insecure pod defaults;
+  - privilege sprawl;
+  - resource starvation;
+  - fragile rollouts;
+  - network exposure;
+  - removed APIs.
+
+  Each mode has a reference that loads only when the mode is in play.
+  `reference/api-drift.md` holds the removed-API table from the Kubernetes migration
+  guide and Helm 4's renamed flags. Every answer ends with an output contract:
+  assumptions and version floor, modes addressed, trade-offs, validation, and
+  rollback (including what cannot be rolled back).
+
+  Other changes that come with it:
+  - `devops-implementer` preloads the skill;
+  - `docker-devops` no longer claims Kubernetes triggers, so k8s work routes here.
+
 - **`/explain` writes a one-page explainer.** For a question with several
   parts, or one whose answer will be shared, the skill answers first, gives
   one panel per sub-question with diagrams inside the panel they illustrate,
