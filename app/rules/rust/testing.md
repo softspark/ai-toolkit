@@ -1,7 +1,7 @@
 ---
 language: rust
 category: testing
-version: "1.0.0"
+version: "1.1.0"
 ---
 
 # Rust Testing
@@ -52,3 +52,4 @@ version: "1.0.0"
 - Add `cargo audit` for vulnerability scanning.
 - Use `cargo nextest` for parallel test execution and better output.
 - Enable `-Z randomize-layout` in nightly CI to catch layout-dependent code.
+- A gate whose tool is missing (`cargo-audit`, `cargo-nextest`, `miri` not installed) is reported as skipped, never as passed.

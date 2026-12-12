@@ -54,11 +54,21 @@ reviewing Rust code.
 - Use `clippy` with `-D warnings` in CI. Fix all warnings.
 - Set MSRV (Minimum Supported Rust Version) in `Cargo.toml`.
 
+## Lints
+- Configure lints once in `Cargo.toml` (`[workspace.lints]` plus `lints.workspace = true` in each crate), not in scattered crate attributes.
+- Deny `clippy::unwrap_used`, `clippy::expect_used` and `clippy::allow_attributes_without_reason`; set `allow-unwrap-in-tests = true` and `allow-expect-in-tests = true` in `clippy.toml` so tests keep them.
+- Every `#[allow]` or `#[expect]` carries `reason = "..."`. Prefer `#[expect]` (Rust 1.81+): it warns once the suppressed lint no longer fires.
+- Silencing a lint to get CI green is not a fix. Change the code, or write down in `reason` why the lint is wrong here.
+
 ## Cargo
 - Use workspace dependencies to unify versions across crates.
 - Use feature flags for optional functionality.
 - Set `edition = "2021"` (or latest stable edition).
 - Use `[profile.release]` with `lto = true` and `codegen-units = 1` for production.
+
+## Build Cache
+- Set at most one compiler wrapper (`RUSTC_WRAPPER` or `build.rustc-wrapper`, e.g. `sccache`). Check the environment and `.cargo/config.toml` before adding one; a second wrapper replaces the first instead of stacking.
+- `target/` grows by gigabytes in long edit-build loops and across worktrees. Check its size before a long session and prune with `cargo clean` (or `cargo clean -p <crate>`) rather than letting the disk fill mid-build.
 
 # Rust Frameworks
 
@@ -145,6 +155,7 @@ reviewing Rust code.
 - Use `tokio` as the async runtime for most applications.
 - Use `tokio::spawn` for concurrent tasks, `tokio::select!` for racing.
 - Use `tokio::sync::mpsc` for channels, `tokio::sync::Mutex` for async locks.
+- Never hold a `std::sync::Mutex` guard across `.await` (`clippy::await_holding_lock`): drop it in an inner block first, or use `tokio::sync::Mutex` when the lock must span the await.
 - Prefer `async fn` in traits (Rust 1.75+) over manual `Pin<Box<dyn Future>>`.
 - Use `tower` middleware pattern for layered request processing.
 
@@ -171,7 +182,7 @@ reviewing Rust code.
 
 ## Memory Safety
 - Rust's ownership system prevents most memory bugs. Do not circumvent it.
-- Minimize `unsafe` blocks. Document every safety invariant with `// SAFETY:`.
+- Minimize `unsafe` blocks. Document every safety invariant with `// SAFETY:`; enforce it with `clippy::undocumented_unsafe_blocks`.
 - Use `#![forbid(unsafe_code)]` in library crates when possible.
 - Audit all `unsafe` code during review. Treat it as a security boundary.
 - Use `miri` in CI for detecting undefined behavior in unsafe code.
@@ -274,3 +285,4 @@ reviewing Rust code.
 - Add `cargo audit` for vulnerability scanning.
 - Use `cargo nextest` for parallel test execution and better output.
 - Enable `-Z randomize-layout` in nightly CI to catch layout-dependent code.
+- A gate whose tool is missing (`cargo-audit`, `cargo-nextest`, `miri` not installed) is reported as skipped, never as passed.

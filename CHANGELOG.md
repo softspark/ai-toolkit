@@ -22,6 +22,23 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   which does not connect); it exits 1 when a source is not backed by the commit. The skill
   now allows `Bash` to run it.
 
+### Changed
+
+- **Rust rules cover the mistakes agents make in Rust.** `app/rules/rust/`
+  (and the generated `rust-rules` skill) now:
+  - configure lints once in `[workspace.lints]`;
+  - deny `unwrap_used`, `expect_used` and `allow_attributes_without_reason`,
+    while tests keep `unwrap` and `expect` through `clippy.toml`;
+  - require a `reason` on every `#[allow]` or `#[expect]`;
+  - allow one compiler wrapper only;
+  - say to keep `target/` from filling the disk;
+  - forbid a `std::sync::Mutex` guard across `.await`;
+  - enforce `// SAFETY:` with `undocumented_unsafe_blocks`;
+  - report a gate whose tool is missing as skipped, not passed.
+
+  `verification-before-completion` states the same rule for every check: a
+  gate that could not run did not pass.
+
 ### Known Issues
 
 - **The second `ai-toolkit install` adds a trailing newline to

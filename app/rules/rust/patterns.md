@@ -1,7 +1,7 @@
 ---
 language: rust
 category: patterns
-version: "1.0.0"
+version: "1.1.0"
 ---
 
 # Rust Patterns
@@ -35,6 +35,7 @@ version: "1.0.0"
 - Use `tokio` as the async runtime for most applications.
 - Use `tokio::spawn` for concurrent tasks, `tokio::select!` for racing.
 - Use `tokio::sync::mpsc` for channels, `tokio::sync::Mutex` for async locks.
+- Never hold a `std::sync::Mutex` guard across `.await` (`clippy::await_holding_lock`): drop it in an inner block first, or use `tokio::sync::Mutex` when the lock must span the await.
 - Prefer `async fn` in traits (Rust 1.75+) over manual `Pin<Box<dyn Future>>`.
 - Use `tower` middleware pattern for layered request processing.
 

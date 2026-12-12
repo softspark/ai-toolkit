@@ -1,7 +1,7 @@
 ---
 language: rust
 category: coding-style
-version: "1.0.0"
+version: "1.1.0"
 ---
 
 # Rust Coding Style
@@ -45,8 +45,18 @@ version: "1.0.0"
 - Use `clippy` with `-D warnings` in CI. Fix all warnings.
 - Set MSRV (Minimum Supported Rust Version) in `Cargo.toml`.
 
+## Lints
+- Configure lints once in `Cargo.toml` (`[workspace.lints]` plus `lints.workspace = true` in each crate), not in scattered crate attributes.
+- Deny `clippy::unwrap_used`, `clippy::expect_used` and `clippy::allow_attributes_without_reason`; set `allow-unwrap-in-tests = true` and `allow-expect-in-tests = true` in `clippy.toml` so tests keep them.
+- Every `#[allow]` or `#[expect]` carries `reason = "..."`. Prefer `#[expect]` (Rust 1.81+): it warns once the suppressed lint no longer fires.
+- Silencing a lint to get CI green is not a fix. Change the code, or write down in `reason` why the lint is wrong here.
+
 ## Cargo
 - Use workspace dependencies to unify versions across crates.
 - Use feature flags for optional functionality.
 - Set `edition = "2021"` (or latest stable edition).
 - Use `[profile.release]` with `lto = true` and `codegen-units = 1` for production.
+
+## Build Cache
+- Set at most one compiler wrapper (`RUSTC_WRAPPER` or `build.rustc-wrapper`, e.g. `sccache`). Check the environment and `.cargo/config.toml` before adding one; a second wrapper replaces the first instead of stacking.
+- `target/` grows by gigabytes in long edit-build loops and across worktrees. Check its size before a long session and prune with `cargo clean` (or `cargo clean -p <crate>`) rather than letting the disk fill mid-build.

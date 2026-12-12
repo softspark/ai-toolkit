@@ -60,6 +60,8 @@ When search, KB lookup, or tool calls come back with nothing relevant, the corre
 - Do not promote a half-remembered detail to a definite claim just because the gap feels uncomfortable. An unverified recollection is a hypothesis; label it as one or leave it out.
 - If the missing piece blocks the task, surface the gap and ask — do not paper over it with a guess dressed as a finding.
 
+The same holds for checks. A gate that could not run (the linter, audit tool or test runner is not installed, the service is down, the command timed out) did not pass. Report it as skipped or degraded, name the missing piece, and never fold it into "all checks green".
+
 ## Common Failures
 
 | Claim | Requires | Not Sufficient |

@@ -1,14 +1,14 @@
 ---
 language: rust
 category: security
-version: "1.0.0"
+version: "1.1.0"
 ---
 
 # Rust Security
 
 ## Memory Safety
 - Rust's ownership system prevents most memory bugs. Do not circumvent it.
-- Minimize `unsafe` blocks. Document every safety invariant with `// SAFETY:`.
+- Minimize `unsafe` blocks. Document every safety invariant with `// SAFETY:`; enforce it with `clippy::undocumented_unsafe_blocks`.
 - Use `#![forbid(unsafe_code)]` in library crates when possible.
 - Audit all `unsafe` code during review. Treat it as a security boundary.
 - Use `miri` in CI for detecting undefined behavior in unsafe code.
