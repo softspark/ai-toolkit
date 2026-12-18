@@ -154,7 +154,9 @@ import json
 import sys
 
 with open(sys.argv[1], encoding="utf-8") as fh:
-    package = json.load(fh)[0]
+    report = json.load(fh)
+# npm <= 11 prints a list of packages, npm 12 an object keyed by package name.
+package = report[0] if isinstance(report, list) else next(iter(report.values()))
 
 paths = {entry["path"] for entry in package["files"]}
 assert "kb/reference/guide.md" in paths, sorted(paths)
@@ -195,7 +197,9 @@ tracked = {
     if path
 }
 with open(pack_path, encoding="utf-8") as fh:
-    package = json.load(fh)[0]
+    report = json.load(fh)
+# npm <= 11 prints a list of packages, npm 12 an object keyed by package name.
+package = report[0] if isinstance(report, list) else next(iter(report.values()))
 packed = {
     entry["path"]
     for entry in package["files"]
