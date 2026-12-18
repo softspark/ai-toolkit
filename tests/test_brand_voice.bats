@@ -3,7 +3,8 @@
 # Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
 # Source: https://github.com/softspark/ai-toolkit
 #
-# Tests for brand-voice skill: structural integrity, output modes, measure.py.
+# Tests for brand-voice skill: structural integrity, output modes, measure.py,
+# writing rules and tells.py (unit tests: tests/python/test_writing_tells.py).
 #
 # Covers:
 #   - SKILL.md frontmatter required fields
@@ -112,4 +113,24 @@ MEASURE="python3 $SKILL_DIR/scripts/measure.py"
     [ "$status" -eq 0 ]
     ratio=$(echo "$output" | python3 -c 'import json,sys; print(json.load(sys.stdin)["aggregate"]["concise_ratio"])')
     python3 -c "import sys; sys.exit(0 if float('$ratio') <= 0.30 else 1)"
+}
+
+# ── Writing rules ───────────────────────────────────────────────────────────
+
+@test "brand-voice: SKILL.md links the writing rules and the rewrite mode" {
+    grep -q '(reference/writing-rules.md)' "$SKILL_DIR/SKILL.md"
+    grep -q '(modes/rewrite.md)' "$SKILL_DIR/SKILL.md"
+    [ -f "$SKILL_DIR/reference/writing-rules.md" ]
+    [ -f "$SKILL_DIR/modes/rewrite.md" ]
+}
+
+@test "brand-voice: output-mode points to the writing rules instead of copying them" {
+    grep -q 'brand-voice. skill first and follow its writing rules' "$TOOLKIT_DIR/app/rules/output-mode.md"
+    ! grep -q 'Warto zauważyć' "$TOOLKIT_DIR/app/rules/output-mode.md"
+}
+
+@test "brand-voice: tells.py finds fewer tells and equal facts in every rewrite pair" {
+    run python3 "$SKILL_DIR/scripts/tells.py" --pairs "$TOOLKIT_DIR/tests/fixtures/writing-rules"
+    [ "$status" -eq 0 ]
+    ! echo "$output" | grep -q FAIL
 }

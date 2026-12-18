@@ -94,6 +94,7 @@
 - [Config Sync](kb/reference/sync.md)
 - [Unique Features & Differentiators](kb/reference/unique-features.md)
 - [Windows Support](kb/reference/windows-support.md)
+- [Writing Rules: Plain Prose in English and Polish](kb/reference/writing-rules.md)
 - [Troubleshooting](kb/troubleshooting/README.md)
 - [Claude Teammates Wait at Startup or Remain Idle](kb/troubleshooting/claude-teammate-startup.md)
 - [Claude App Plugin Loads Twice in Claude Code](kb/troubleshooting/plugin-double-load.md)

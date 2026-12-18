@@ -21,7 +21,7 @@ TOOLKIT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
     skill="$TOOLKIT_DIR/app/skills/brand-voice/SKILL.md"
     grep -qi "anti" "$skill"
     grep -qi "trope" "$skill"
-    grep -q "game-changer" "$skill"
+    grep -q "game-changer" "$TOOLKIT_DIR/app/skills/brand-voice/reference/writing-rules.md"
 }
 
 @test "introspect skill enumerates recovery-oriented failure patterns" {

@@ -157,7 +157,8 @@ def render_generator(config: dict) -> None:
     print()
     print("Default response mode is **concise**. Skip preamble, lead with the result, "
           "max 3 sentences per closed question, prefer tables/lists over prose, no "
-          "trailing summaries, drop filler adjectives, cite as `path:line`. Escalate "
+          "trailing summaries, drop filler adjectives, cite as `path:line`. For prose people "
+          "read (docs, comments, UI copy), load the `brand-voice` skill if present. Escalate "
           "to verbose only for architecture / RFC / ADR / trade-off documents or when "
           "the user asks for detail.")
     print()

@@ -74,6 +74,7 @@ Stale counts = broken user trust. This is non-negotiable.
 ## Key Conventions
 - Write checkpoint decisions, next steps and repository-relative artifact references on separate labelled lines. Redact sensitive information before appending to the checkpoint file. See the [session save contract](kb/reference/hooks-catalog.md#stop-session-save--save-sessionsh).
 - Claude agent tiers, editor model inheritance and the optional Codex review route are documented in `kb/reference/model-compatibility.md`. Reviewed editor releases and native configuration formats are in `kb/reference/supported-tools-registry.md`.
+- This repository is public. Test fixtures, examples and docs never carry client material, not even anonymised: no text from Jira, Confluence, tickets, contracts or documents of a client project. Use invented text or our own public texts (this repository's README, CHANGELOG and KB).
 - All scripts live in `scripts/` (Python) and `app/hooks/` (Bash) — never at repo root
 - `install` / `update` = global (`~/.claude/` and every global editor surface); `--local` runs that global layer first, then what only the project can hold
 - The `cursor` selection covers both Grok Build surfaces: Agents Window keeps `.cursor/*`, while Terminal UI uses its distinct `.grok/*` adapters. Never copy one hook schema into the other.

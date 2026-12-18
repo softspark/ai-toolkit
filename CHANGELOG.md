@@ -41,6 +41,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   which does not connect); it exits 1 when a source is not backed by the commit. The skill
   now allows `Bash` to run it.
 
+- **One writing rule set for English and Polish** in
+  `app/skills/brand-voice/reference/writing-rules.md`: 18 rules with the tells
+  of each language, plus Polish calques and officialese. It loads on prose
+  tasks only; `output-mode` and `documentation-standards` point to it.
+- **`/brand-voice rewrite <text or file>`** rewrites a text so it reads like a
+  person wrote it, with the same meaning and in the same language.
+- **`tells.py`**, a checker that lists the tells in a text and compares
+  before/after pairs for lost or added facts. See
+  `kb/reference/writing-rules.md`.
+
 ### Changed
 
 - **Rust rules cover the mistakes agents make in Rust.** `app/rules/rust/`
@@ -57,6 +67,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
   `verification-before-completion` states the same rule for every check: a
   gate that could not run did not pass.
+
+- `brand-voice` now covers Polish text and no longer holds its own phrase list.
+  Its description has new triggers, so it loads for comments, UI copy and
+  rewrite requests too.
 
 ### Known Issues
 

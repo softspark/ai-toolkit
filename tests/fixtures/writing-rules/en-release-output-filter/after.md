@@ -1,0 +1,3 @@
+- Added an opt-in, dependency-free Claude Code `PostToolUse` filter for native tool output. It has three modes: `off`, `observe` and `safe`. The initial version handles only allowlisted Bash test and validation output from successful runs, through the deterministic profiles `repeat-lines` and `tap-success`.
+- Before every safe replacement the filter keeps a private, bounded copy of the exact native response object. The copy is temporary and belongs to one session. You recover or clean up a copy by its opaque handle. This puts no commands, paths, session IDs or raw output in telemetry.
+- `ai-toolkit output-filter` has new entry points: inspect, status, recover and clean. A new deterministic benchmark script covers the built-in profiles.

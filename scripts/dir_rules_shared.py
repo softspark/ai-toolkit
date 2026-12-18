@@ -116,6 +116,7 @@ Default response mode is **concise**. The `brand-voice` skill (when present) aut
 * No trailing summaries — if the diff or output already shows what changed, do not restate it.
 * Drop filler adjectives — no "nice", "great", "powerful", "robust" unless the user asked for evaluation.
 * Cite as `path:line` — instead of paragraphs describing where things live.
+* Prose for people (docs, comments, release notes, UI copy) — load the `brand-voice` skill if present and follow its writing rules, in English and Polish.
 * Escalate to verbose only for: architecture / RFC / ADR / trade-off documents, or when the user asks for detail.
 """
 

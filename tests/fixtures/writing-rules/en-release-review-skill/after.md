@@ -1,0 +1,3 @@
+- 15 core skills have a new `## Common Rationalizations` section, a table of domain-specific excuses with a rebuttal for each. It prevents agent drift and shortcut-taking.
+- `/review` now gives every finding a confidence score (1-10) and a severity (critical/major/minor/nit), with a calibration guide.
+- After a review, `/review` now runs a structured LLM-as-Judge self-check for blind spots, anchoring bias and the calibration of confidence.

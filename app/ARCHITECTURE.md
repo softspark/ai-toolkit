@@ -246,7 +246,7 @@ installed. See `kb/howto/autonomous-development.md` for the public contract.
 | `kotlin-patterns` | Coroutines, DSLs, sealed classes, Ktor, MockK |
 | `swift-patterns` | Protocol-oriented, SwiftUI, async/await, SPM |
 | `ruby-patterns` | Blocks, Rails conventions, RSpec, ActiveRecord |
-| `brand-voice` | Anti-trope list, voice principles, LLM rhetoric prevention |
+| `brand-voice` | Shared writing rules (English, Polish), rewrite mode, output modes, tells checker |
 
 ### Knowledge Skills - Infrastructure (7)
 | Skill | Purpose |

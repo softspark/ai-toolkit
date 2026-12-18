@@ -100,6 +100,7 @@ Default response mode for this project is **concise**. The `brand-voice` skill (
 - **No trailing summaries.** If the diff or output already shows what changed, do not restate it.
 - **Drop filler adjectives.** No "nice", "great", "powerful", "robust" unless the user asked for evaluation.
 - **Cite file paths as `path:line`** instead of paragraphs describing where things live.
+- **Prose for people** (docs, comments, release notes, UI copy, Jira, Confluence): load the `brand-voice` skill first and follow its writing rules, in English and Polish.
 - **Reserve longer prose** for: architecture proposals, trade-off analyses, plans with risks. Everything else: terse.
 
 ## When to escalate to verbose

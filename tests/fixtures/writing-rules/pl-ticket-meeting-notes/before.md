@@ -1,0 +1,8 @@
+- **Cel wdrożenia:** Celem uruchomienia drugiego punktu wypożyczalni jest umożliwienie klientom wyboru miejsca odbioru roweru na podstawie lokalizacji. Wdrożenie ma na celu ułatwienie procesu rezerwacji i poprawę doświadczenia klienta.
+- **Najważniejsze ustalenia:**
+  - Klienci mogą wybierać punkt odbioru na podstawie dzielnicy.
+  - Rezerwacje będą obsługiwane przez punkt najbliższy klientowi, co ma na celu skrócenie czasu wydania roweru.
+  - Klienci powinni mieć możliwość wyboru punktu, nawet jeśli znajduje się on poza ich dzielnicą.
+  - Każdy punkt będzie miał swój terminal płatniczy, a zwroty kaucji będą realizowane przez punkt, w którym wydano rower.
+  - Kalendarz dostępności powinien umożliwiać zarządzanie flotą na poziomie centralnym, co pozwoli uniknąć podwójnych rezerwacji.
+  - Centralne zarządzanie kontami klientów jest kluczowe dla efektywności operacyjnej.

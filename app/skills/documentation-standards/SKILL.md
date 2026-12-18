@@ -109,6 +109,7 @@ list, and a change belongs in all three.
 - [ ] Written in English
 - [ ] Title is clear and descriptive
 - [ ] Content is actionable (not just placeholders)
+- [ ] Prose follows the writing rules of the `brand-voice` skill (`reference/writing-rules.md`)
 
 ### Required for procedural docs (howto, procedures):
 - [ ] Prerequisites listed
