@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-07T11:19:07Z",
+  "last_run": "2026-12-18T21:23:56Z",
   "schema_version": 1,
   "tools": {
     "aider": {
@@ -24,7 +24,7 @@
       }
     },
     "augment": {
-      "docs_hash": "e7c22acc13b68f77",
+      "docs_hash": "020d23523ce3c570",
       "headings": [
         "Getting started",
         "Introducing Auggie CLI",
@@ -57,7 +57,7 @@
       }
     },
     "claude-app": {
-      "docs_hash": "40f0fb1e623e2045",
+      "docs_hash": "ee2761e6915d6c98",
       "headings": [
         "Add global and folder instructions",
         "Availability",
@@ -100,7 +100,7 @@
       }
     },
     "claude-code": {
-      "docs_hash": "b28c01123bfb15d7",
+      "docs_hash": "cde8c5760f2a5d26",
       "headings": [
         "Code review and pull requests",
         "Core concepts",
@@ -171,40 +171,31 @@
         "userConfig": false,
         "workflows": true
       },
-      "version": "2.1.337 (Claude Code)"
+      "version": "2.1.348 (Claude Code)"
     },
     "cline": {
-      "docs_hash": "5fc0fdb21f20f803",
+      "docs_hash": "3a9f3f624082879a",
       "headings": [
-        "API Reference",
-        "Applications",
         "Best Practices",
-        "Bring Your Own Key",
-        "CLI",
-        "Cline (usage-billing)",
-        "Cline Desktop App",
-        "Cline Overview",
-        "ClinePass",
+        "Cline is joining Replit",
         "Configurations",
+        "Credits, subscriptions, and refunds",
         "Documentation Index",
-        "Enterprise Solutions",
         "Features",
+        "Get help",
         "Getting Started",
         "IDE Specific Features",
-        "JetBrains Plugin",
-        "Kanban",
-        "Model access",
-        "Observability",
+        "Keep using Cline",
+        "Local models",
         "On this page",
-        "Other IDE Supports",
+        "OpenRouter",
         "Resources",
-        "SDK",
-        "Security &amp; Governance",
-        "Team Management",
+        "Timeline",
         "Troubleshooting",
         "Usage",
-        "VS Code Extension",
-        "What is Cline?"
+        "Vercel AI Gateway",
+        "What happens to the open source project",
+        "Your data"
       ],
       "markers": {
         "AGENTS.md": false,
@@ -222,7 +213,7 @@
       }
     },
     "codex-cli": {
-      "docs_hash": "eeb1b3fa65cbc252",
+      "docs_hash": "b0fa6a30b87810c2",
       "headings": [
         "API Reference",
         "Advanced deployment",
@@ -241,9 +232,9 @@
         "Build with voice",
         "Capabilities",
         "Categories",
+        "ChatGPT",
         "ChatGPT EDU",
         "ChatGPT Space",
-        "ChatGPT Work",
         "ChatGPT plan usage",
         "ChatGPT web",
         "ChatKit",
@@ -297,7 +288,6 @@
         "Linux",
         "Measurement",
         "Media",
-        "Move work to Codex cloud",
         "Operations",
         "Other ChatGPT and Codex surfaces",
         "Performance and quality",
@@ -337,6 +327,8 @@
         "Third-party integrations",
         "Topics",
         "Training",
+        "Training by product",
+        "Training by role",
         "Usage and analytics",
         "Use Codex CLI when\u2026",
         "Use skills and plugins",
@@ -345,7 +337,6 @@
         "Workflows",
         "You need scripting or CI",
         "You want a local code review",
-        "You want to hand work to the cloud",
         "You work from the terminal",
         "dots"
       ],
@@ -380,26 +371,16 @@
         "plugin.json": false,
         "sandbox": true
       },
-      "version": "codex-cli 0.174.0"
+      "version": "codex-cli 0.177.4"
     },
     "cursor": {
-      "docs_hash": "da893d744c53dc35",
+      "docs_hash": "af06c7cc287a25f1",
       "headings": [
         "Agents Window",
-        "Connect your workflow",
-        "Customize the Agents Window",
-        "Downloads",
-        "Find and fix bugs",
-        "Get started",
-        "Help",
-        "Models and pricing",
+        "Explore the Agents Window documentation",
+        "For admins",
         "More resources",
-        "Open the Agents Window",
-        "Plan and build features",
-        "Release notes",
-        "Review changes",
         "Start here",
-        "Understand your code",
         "What you can do"
       ],
       "markers": {
@@ -408,7 +389,7 @@
         ".grok/hooks": false,
         ".grok/skills": false,
         "AGENTS.md": false,
-        "Agent Mode": false,
+        "Agent Mode": true,
         "Composer": true,
         "Grok Build Terminal UI": false,
         "cursorrules": false,
@@ -420,7 +401,7 @@
       }
     },
     "gemini-cli": {
-      "docs_hash": "7480dd9eec321416",
+      "docs_hash": "16ec5feb46404a51",
       "headings": [
         "Breadcrumbs",
         "Directory actions",
@@ -458,10 +439,10 @@
         "settings.json": false,
         "tools": true
       },
-      "version": "0.57.0"
+      "version": "0.73.0"
     },
     "github-copilot": {
-      "docs_hash": "0f4e41bb1a191220",
+      "docs_hash": "b188dd35bef93ace",
       "headings": [
         "About GitHub Copilot",
         "About GitHub Copilot agents",
@@ -499,41 +480,64 @@
       }
     },
     "google-antigravity": {
-      "docs_hash": "809a33a74e601d37",
-      "headings": [],
+      "docs_hash": "afd28c91373ffeb4",
+      "headings": [
+        "Additional resources",
+        "Authentication configuration",
+        "Automated testing and sandboxing",
+        "Common CLI commands",
+        "Common SDK methods and configuration",
+        "Core slash commands",
+        "Core web commands and controls",
+        "Data pipelines and SQL engineering",
+        "Editor commands and shortcuts",
+        "Enterprise governance and team workflows",
+        "Explore by use case",
+        "Frontend and live browser QA",
+        "Full-stack and implementation plans",
+        "Get started",
+        "How did you hear about us?",
+        "Keyboard shortcuts",
+        "Legacy migrations and agent swarms",
+        "Navigation shortcuts",
+        "On this page",
+        "Setup",
+        "Shortcuts and commands",
+        "Start a project"
+      ],
       "markers": {
         "--agent": false,
         "--model": false,
         "AGENTS.md": false,
         "GEMINI.md": false,
-        "Gemini 4 Neon": false,
-        "MCP": false,
+        "Gemini 4 Neon": true,
+        "MCP": true,
         "PostInvocation": false,
         "PostToolUse": false,
         "PreInvocation": false,
         "PreToolUse": false,
         "SessionStart": false,
-        "Stop": false,
+        "Stop": true,
         "agent manager": false,
         "agent permissions": false,
-        "artifacts": false,
+        "artifacts": true,
         "global agents": false,
         "global hooks": false,
         "global skills": false,
-        "headless mode": false,
-        "hooks": false,
-        "plugins": false,
-        "rules": false,
+        "headless mode": true,
+        "hooks": true,
+        "plugins": true,
+        "rules": true,
         "serverUrl": false,
-        "skills": false,
+        "skills": true,
         "stream-json": false,
-        "subagents": false,
+        "subagents": true,
         "third-party harness": false,
-        "workflows": false
+        "workflows": true
       }
     },
     "opencode": {
-      "docs_hash": "4d36cfef119c84bb",
+      "docs_hash": "bf5376bd0813372f",
       "headings": [
         "CLI",
         "Connect",
@@ -542,6 +546,7 @@
         "Docker",
         "Intro",
         "Learn",
+        "System requirements",
         "Web"
       ],
       "markers": {
@@ -596,7 +601,7 @@
       }
     },
     "windsurf": {
-      "docs_hash": "d080f7717610bdd4",
+      "docs_hash": "53fa9f23c0695189",
       "headings": [
         "Accounts",
         "Agent Command Center",

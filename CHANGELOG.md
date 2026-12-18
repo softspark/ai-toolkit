@@ -7,7 +7,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## Unreleased
+## v6.5.0 - Writing Rules, Explainers and Kubernetes (2026-12-18)
 
 ### Added
 
@@ -29,6 +29,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   Other changes that come with it:
   - `devops-implementer` preloads the skill;
   - `docker-devops` no longer claims Kubernetes triggers, so k8s work routes here.
+
+  Skill count: 116 → 117.
 
 - **`/explain` writes a one-page explainer.** For a question with several
   parts, or one whose answer will be shared, the skill answers first, gives
@@ -71,6 +73,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - `brand-voice` now covers Polish text and no longer holds its own phrase list.
   Its description has new triggers, so it loads for comments, UI copy and
   rewrite requests too.
+- **Contributor rule: no client material in this public repository.** Test
+  fixtures, examples and docs use invented text or our own public texts
+  (`AGENTS.md`).
+
+### Ecosystem
+
+- Phase 0 sync of 13 tools: 11 drifted, all class A or C, no generator change
+  (`kb/history/completed/ecosystem-sync-20261218.md`). Cline's hosted service
+  winds down after its move to Replit; the open-source extension and its
+  configuration contract are unchanged.
 
 ### Known Issues
 

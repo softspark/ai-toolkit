@@ -60,6 +60,7 @@
     "json-mode-patterns",
     "kotlin-patterns",
     "kotlin-rules",
+    "kubernetes-patterns",
     "lint",
     "mcp-builder",
     "mcp-patterns",

@@ -8,46 +8,21 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2080%20passing-success)](tests/)
 
-## What's New in v6.4.2
+## What's New in v6.5.0
 
-- **GPT-6.3 Astra for demanding OpenAI work.** `model-routing-patterns` routes
-  an approved read-only Codex review to `gpt-6.3-astra` at `xhigh`, and keeps
-  `gpt-6.2-astra` where the account's picker does not list 6.3 yet.
-- **`quality-gate` blocks a Stop once** (v6.4.1). On the continuation its own block
-  caused, a failure that is still there is reported to the user and the stop
-  goes through, so an agent that cannot run the checker (a read-only reviewer)
-  no longer loops.
-- **Browser and database MCP templates** (v6.4.0). `chrome-devtools`, `playwright` and
-  `mysql` join the catalog (31 templates), each pinned to a package version.
-  The browser templates run headless with a throwaway profile; `mysql` is
-  read-only by default and takes its password only from `env`.
-- **Dart diagnostics in Claude Code.** The `dart-lsp-pack` plugin pack ships a
-  `dart language-server` plugin, and pack manifests can now bundle Claude Code
-  plugins through `includes.claude_plugins`, validated by `validate.py --strict`.
-- **`puppeteer` template deprecated.** Its upstream server is archived; `mcp`
-  commands now warn and point to `chrome-devtools` or `playwright`. The
-  template is removed in the next minor release.
-- **Hooks no longer block when the test runner is missing.** `quality-gate`
-  and `test-cohesion` skip the check and tell the user instead of blocking
-  every Stop or edit.
-- **Codex 0.173/0.174 and Claude Code `Interrupt`.** Generated Codex guards
-  fail closed with `onFailure: "block"`; review and trust `/hooks` again after
-  updating. Hook configuration accepts the new Claude Code `Interrupt` event.
-
-### v6.3.0 highlights
-
-- **Supervise Antigravity from Claude.** Claude Code can dispatch one bounded
-  task to the unmodified `agy` harness with an exact Neon model and canonical
-  agent role. The audited POSIX/WSL bridge keeps credentials inside Antigravity,
-  enforces isolated worktrees and verifies the structured result and diff.
-- **Use current editor contracts.** Claude Code protects injected skill shell
-  commands on 2.1.332+, Cursor also emits Grok Build Terminal UI surfaces, and
-  Augment preserves JSONC while adding project MCP and `PromptSubmit` tracking.
-- **Keep fresh Aider installs safe.** New configuration disables Architect Mode
-  while the current advisory is unpatched; existing user YAML is preserved.
-- **Refresh every integration.** All 13 registered tools were reviewed against
-  their current official contracts without changing user-selected models,
-  effort, permissions or budgets.
+- **Writing rules for English and Polish.** One rule set in `brand-voice` lists
+  the tells of machine-written prose in both languages, and
+  `/brand-voice rewrite <text or file>` rewrites a text in the same language
+  with the same facts. `tells.py` counts the tells and fails a rewrite that
+  lost a fact.
+- **`/explain` writes a one-page explainer** with one panel per sub-question
+  and every `path:line` source pinned to the commit it was read at
+  (`scripts/pin_sources.py`).
+- **`kubernetes-patterns` skill.** Reviews manifests, Helm charts and Kustomize
+  overlays by six failure modes before generating YAML. Skill count: 116 → 117.
+- **Rust rules for agent mistakes.** Workspace lints, no `unwrap` outside
+  tests, a reason on every `#[allow]`, and a gate whose tool is missing is
+  reported as skipped, not passed.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
