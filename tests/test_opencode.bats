@@ -632,7 +632,7 @@ const path = require("path");
   process.env.HOME = fixture;
   const hooksDir = path.join(fixture, ".softspark/ai-toolkit/hooks");
   fs.mkdirSync(hooksDir, { recursive: true });
-  for (const name of ["guard-destructive.sh", "_hook-io.sh"]) {
+  for (const name of ["guard-destructive.sh", "_hook-io.sh", "_project-guards.sh"]) {
     fs.copyFileSync(path.join(process.argv[3], "app/hooks", name), path.join(hooksDir, name));
   }
   const source = fs.readFileSync(process.argv[2]);
@@ -749,7 +749,7 @@ const path = require("node:path");
         '#!/usr/bin/env bash\ncat >> "$AI_TOOLKIT_TEST_DIR/' + name + '.jsonl"\n' +
         'printf "\\n" >> "$AI_TOOLKIT_TEST_DIR/' + name + '.jsonl"\n');
     }
-    for (const name of ["guard-destructive.sh", "_hook-io.sh"]) {
+    for (const name of ["guard-destructive.sh", "_hook-io.sh", "_project-guards.sh"]) {
       fs.copyFileSync(path.join(process.argv[3], "app/hooks", name), path.join(hookDir, name));
     }
     const source = fs.readFileSync(process.argv[2]);

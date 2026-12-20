@@ -74,6 +74,11 @@ VALID_EVENTS = frozenset({
 
 EXPECTED_HOOKS = [
     "_devin-file-hook.py",
+    "_guard_commands.py",
+    "_guard_rules.py",
+    "_guard_shell.py",
+    "_project-guards.py",
+    "_project-guards.sh",
     "_session-handoff.py",
     "_hook-io.sh",
     "_locate-toolkit.sh",

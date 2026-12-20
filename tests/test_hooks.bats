@@ -292,6 +292,53 @@ run_hook_with_input() {
     [ "$status" -eq 0 ]
 }
 
+# Project rules (.claude/guards.json). tests/python/test_project_guards.py covers
+# the matching; these run the guards under each platform's bash.
+guarded_project() {
+    mkdir -p "$TEST_TMP/app/.claude"
+    git init -q "$TEST_TMP/app"
+    printf '%s' "$1" > "$TEST_TMP/app/.claude/guards.json"
+}
+
+GUARD_RULES='{"version":1,"rules":[
+  {"id":"e2e","command":"make e2e","decision":"ask","message":"Needs a go."},
+  {"id":"keys","path":"keys/*","decision":"deny","message":"Keys are read-only."}]}'
+
+@test "project guards: ask prompts in an interactive session and denies in a headless one" {
+    guarded_project "$GUARD_RULES"
+    unset CLAUDE_CODE_SESSION_ATTENDED DISPATCH_SESSION_ID CI AI_TOOLKIT_HOOK_FORMAT AI_TOOLKIT_HOOK_QUIET
+    input="{\"hook_event_name\":\"PreToolUse\",\"cwd\":\"$TEST_TMP/app\",\"tool_input\":{\"command\":\"cd . && make e2e\"}}"
+
+    CLAUDE_CODE_ENTRYPOINT=cli run_hook_with_input "guard-destructive.sh" "$input"
+    [ "$status" -eq 0 ]
+    [ "$(echo "$output" | jq -r .hookSpecificOutput.permissionDecision)" = "ask" ]
+
+    CLAUDE_CODE_ENTRYPOINT=sdk-cli run_hook_with_input "guard-destructive.sh" "$input"
+    [ "$status" -eq 2 ]
+    echo "$output" | grep -q "Needs a go."
+}
+
+@test "project guards: a path rule denies a file edit" {
+    guarded_project "$GUARD_RULES"
+    run_hook_with_input "guard-path.sh" "{\"tool_name\":\"Write\",\"cwd\":\"$TEST_TMP/app\",\"tool_input\":{\"file_path\":\"$TEST_TMP/app/keys/a\"}}"
+    [ "$status" -eq 2 ]
+    echo "$output" | grep -q "Keys are read-only."
+}
+
+@test "project guards: a project without a rule file is not affected" {
+    git init -q "$TEST_TMP/app"
+    run_hook_with_input "guard-destructive.sh" "{\"cwd\":\"$TEST_TMP/app\",\"tool_input\":{\"command\":\"make e2e\"}}"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+}
+
+@test "project guards: an invalid rule file blocks commands" {
+    guarded_project '{"version":1}'
+    run_hook_with_input "guard-destructive.sh" "{\"cwd\":\"$TEST_TMP/app\",\"tool_input\":{\"command\":\"ls\"}}"
+    [ "$status" -eq 2 ]
+    echo "$output" | grep -q "must be a list"
+}
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # guard-path.sh
 # ═══════════════════════════════════════════════════════════════════════════════

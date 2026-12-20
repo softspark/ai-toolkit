@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "push-main",
+      "command": "git push",
+      "branch": "main",
+      "decision": "ask",
+      "message": "Commit/push na main tylko na wyraźną prośbę w tej turze."
+    },
+    {
+      "id": "commit-main",
+      "command": "git commit",
+      "branch": "main",
+      "decision": "ask",
+      "message": "Commit/push na main tylko na wyraźną prośbę w tej turze."
+    },
+    {
+      "id": "qa-all",
+      "command": "make qa-all",
+      "decision": "ask",
+      "message": "Pełny zestaw QA uruchamiamy tylko za zgodą właściciela."
+    },
+    {
+      "id": "flutter-e2e",
+      "command": "make flutter-e2e*",
+      "decision": "ask",
+      "message": "Testy E2E Fluttera uruchamiamy tylko za zgodą właściciela."
+    },
+    {
+      "id": "api-e2e",
+      "command": "make api-e2e",
+      "decision": "ask",
+      "message": "Testy E2E API uruchamiamy tylko za zgodą właściciela."
+    },
+    {
+      "id": "deploy-worktree",
+      "command": "make deploy",
+      "checkout": "worktree",
+      "decision": "deny",
+      "message": "Deploy tylko z głównego checkoutu, nigdy z git worktree."
+    },
+    {
+      "id": "deploy-main",
+      "command": "make deploy",
+      "checkout": "main",
+      "decision": "ask",
+      "message": "Deploy tylko za zgodą właściciela."
+    },
+    {
+      "id": "deploy-script-worktree",
+      "command": "hetzner/deploy.py",
+      "checkout": "worktree",
+      "decision": "deny",
+      "message": "Deploy tylko z głównego checkoutu, nigdy z git worktree."
+    },
+    {
+      "id": "deploy-script-main",
+      "command": "hetzner/deploy.py",
+      "checkout": "main",
+      "decision": "ask",
+      "message": "Deploy tylko za zgodą właściciela."
+    },
+    {
+      "id": "release-worktree",
+      "command": "make release*",
+      "checkout": "worktree",
+      "decision": "deny",
+      "message": "Release tylko z głównego checkoutu, nigdy z git worktree."
+    },
+    {
+      "id": "release-main",
+      "command": "make release*",
+      "checkout": "main",
+      "decision": "ask",
+      "message": "Release tylko za zgodą właściciela."
+    },
+    {
+      "id": "env-secrets",
+      "path": "hetzner/.env.secrets",
+      "decision": "deny",
+      "message": "Plik z sekretami produkcji zmienia tylko właściciel."
+    },
+    {
+      "id": "device-secrets",
+      "path": "hetzner/devices/*.secrets",
+      "decision": "deny",
+      "message": "Sekrety urządzeń zmienia tylko właściciel."
+    },
+    {
+      "id": "prod-sql-write",
+      "command": "psql",
+      "host": "*play-reserve-prod*",
+      "contains": "\\b(UPDATE|DELETE|INSERT|ALTER|DROP|TRUNCATE)\\b(?!['\"])",
+      "decision": "ask",
+      "message": "Zmiana danych w bazie produkcyjnej tylko za zgodą właściciela."
+    }
+  ]
+}

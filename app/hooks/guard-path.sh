@@ -3,7 +3,8 @@
 # Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
 # Source: https://github.com/softspark/ai-toolkit
 #
-# guard-path.sh — Prevent Claude from guessing/hallucinating user home directory paths.
+# guard-path.sh — Prevent Claude from guessing/hallucinating user home directory paths,
+# and apply the path rules of the project's .claude/guards.json when it has one.
 #
 # Fires on: PreToolUse (Bash|Read|Edit|Write|MultiEdit|Glob|Grep|NotebookEdit|mcp__filesystem__.*)
 # Exit 2 = block the tool call. Stderr message goes to Claude as feedback.
@@ -18,6 +19,10 @@
 # GUARD_PATH_FS_ROOT prefixes that existence check; tests point it at a temp dir.
 
 INPUT=$(cat)
+# shellcheck source=_hook-io.sh
+source "$(dirname "$0")/_hook-io.sh"
+# shellcheck source=_project-guards.sh
+source "$(dirname "$0")/_project-guards.sh"
 REAL_HOME="$HOME"
 FS_ROOT="${GUARD_PATH_FS_ROOT:-}"
 
@@ -89,4 +94,6 @@ while IFS= read -r P; do
     fi
 done <<< "$ALL_PATHS"
 
-exit 0
+# guard-destructive.sh checks shell commands, including the files they write.
+[ -n "$(hook_command)" ] && exit 0
+project_guards_exit path "$ALL_PATHS"

@@ -3,15 +3,19 @@
 # Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
 # Source: https://github.com/softspark/ai-toolkit
 #
-# guard-destructive.sh — Block destructive bash commands.
+# guard-destructive.sh — Block destructive bash commands, then apply the
+# command rules of the project's .claude/guards.json when it has one.
 #
 # Fires on: PreToolUse (Bash)
 # Exit 2 = block the command. Stderr message goes to Claude as feedback.
+# Exit 0 with permissionDecision "ask" = a project rule wants the user's go.
 
 # shellcheck disable=SC2034  # INPUT is consumed via sourced _hook-io.sh
 INPUT=$(cat)
 # shellcheck source=_hook-io.sh
 source "$(dirname "$0")/_hook-io.sh"
+# shellcheck source=_project-guards.sh
+source "$(dirname "$0")/_project-guards.sh"
 COMMAND=$(hook_command)
 
 if [ -z "$COMMAND" ]; then
@@ -30,7 +34,7 @@ NORMALIZED=$(printf '%s' "$COMMAND" | tr -s '[:space:]' ' ' | sed 's/\\//g')
 # chained commands like `git commit -m x && rm -rf /tmp` are still inspected.
 if ! printf '%s' "$NORMALIZED" | grep -qE '(&&|\|\||;|\|)'; then
     if printf '%s' "$NORMALIZED" | grep -qE '^[[:space:]]*(echo|printf|git[[:space:]]+(commit|tag))([[:space:]]|$)'; then
-        exit 0
+        project_guards_exit command "$COMMAND"
     fi
 fi
 
@@ -114,4 +118,4 @@ if echo "$SAFE_STRIPPED" | grep -qE "($REGEX)" \
     exit 2
 fi
 
-exit 0
+project_guards_exit command "$COMMAND"

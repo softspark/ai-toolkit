@@ -160,9 +160,14 @@ CODEX_HOOKS: dict[str, list[tuple[str, str]]] = {
 HELPER_ASSETS = frozenset(
     {
         "_codex-hook-dedup.py",
+        "_guard_commands.py",
+        "_guard_rules.py",
+        "_guard_shell.py",
         "_hook-io.sh",
         "_locate-toolkit.sh",
         "_profile-check.sh",
+        "_project-guards.py",
+        "_project-guards.sh",
         "_prompt-intent.py",
         "_search-capability.sh",
         "_session-handoff.py",

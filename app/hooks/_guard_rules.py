@@ -1,0 +1,208 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
+# Source: https://github.com/softspark/ai-toolkit
+"""Load, validate and match the rules of a project's .claude/guards.json.
+
+Schema and matching are documented in kb/procedures/sop-project-guard-rules.md.
+Used by _project-guards.py.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import os
+import re
+from dataclasses import dataclass, field
+
+from _guard_commands import Segment, git_path, push_destinations
+
+RULE_FILE = os.path.join(".claude", "guards.json")
+SCHEMA_VERSION = 1
+DECISIONS = ("deny", "ask")
+CHECKOUTS = ("main", "worktree")
+REQUIRED = ("id", "decision", "message")
+CONDITIONS = ("branch", "checkout", "host", "contains")
+KNOWN_KEYS = frozenset({*REQUIRED, *CONDITIONS, "command", "path"})
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    decision: str
+    message: str
+    command: str = ""
+    path: str = ""
+    branch: str = ""
+    checkout: str = ""
+    host: str = ""
+    contains: str = ""
+
+
+@dataclass
+class RuleFile:
+    """One guards.json and the project directory it belongs to."""
+
+    file: str
+    root: str
+    rules: list[Rule] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+
+
+def _rule_errors(entry: object, label: str) -> list[str]:
+    if not isinstance(entry, dict):
+        return [f"{label}: must be an object"]
+    errors = [f"{label}: unknown key '{key}'" for key in entry if key not in KNOWN_KEYS]
+    errors += [f"{label}: '{key}' must be a non-empty string" for key in sorted(KNOWN_KEYS)
+               if (key in entry or key in REQUIRED)
+               and not (isinstance(entry.get(key), str) and entry[key].strip())]
+    if ("command" in entry) == ("path" in entry):
+        errors.append(f"{label}: needs exactly one of 'command' and 'path'")
+    if "path" in entry:
+        errors += [f"{label}: '{key}' works only with 'command'" for key in CONDITIONS if key in entry]
+    if errors:
+        return errors
+    if entry["decision"] not in DECISIONS:
+        errors.append(f"{label}: 'decision' must be one of: {', '.join(DECISIONS)}")
+    if entry.get("checkout", "main") not in CHECKOUTS:
+        errors.append(f"{label}: 'checkout' must be one of: {', '.join(CHECKOUTS)}")
+    if entry.get("path", "").startswith(("/", "~", "./", "../")):
+        errors.append(f"{label}: 'path' must be relative to the project root, without a leading './'")
+    try:
+        re.compile(entry.get("contains", ""))
+    except re.error as error:
+        errors.append(f"{label}: 'contains' is not a valid regular expression: {error}")
+    return errors
+
+
+def parse_rules(text: str) -> tuple[list[Rule], list[str]]:
+    """Return the rules and every problem found; rules are empty on any problem."""
+    try:
+        data = json.loads(text)
+    except ValueError as error:
+        return [], [f"not valid JSON: {error}"]
+    if not isinstance(data, dict):
+        return [], ["the top level must be an object"]
+    errors = [f"unknown top-level key '{key}'" for key in data if key not in ("version", "rules")]
+    if data.get("version") != SCHEMA_VERSION or isinstance(data.get("version"), bool):
+        errors.append(f"'version' must be {SCHEMA_VERSION}")
+    entries = data.get("rules")
+    if not isinstance(entries, list):
+        return [], [*errors, "'rules' must be a list"]
+    seen: set[str] = set()
+    for number, entry in enumerate(entries):
+        name = entry.get("id") if isinstance(entry, dict) else None
+        label = f"rule '{name}'" if isinstance(name, str) and name else f"rule #{number + 1}"
+        errors += _rule_errors(entry, label)
+        if isinstance(name, str):
+            if name in seen:
+                errors.append(f"{label}: duplicate id")
+            seen.add(name)
+    return ([] if errors else [Rule(**entry) for entry in entries]), errors
+
+
+def load_rule_file(path: str) -> RuleFile:
+    root = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+    try:
+        with open(path, encoding="utf-8") as handle:
+            rules, errors = parse_rules(handle.read())
+    except (OSError, UnicodeDecodeError) as error:
+        rules, errors = [], [f"cannot be read: {error}"]
+    return RuleFile(path, root, rules, errors)
+
+
+def find_rule_files(start: str) -> list[str]:
+    """Rule files from `start` up to the root of its git work tree.
+
+    $HOME is never a project: ~/.claude holds user-level configuration.
+    """
+    found: list[str] = []
+    directory = os.path.normpath(start)
+    home = os.path.normpath(os.path.expanduser("~"))
+    while directory != home:
+        candidate = os.path.join(directory, RULE_FILE)
+        if os.path.lexists(candidate):
+            found.append(candidate)
+        parent = os.path.dirname(directory)
+        if parent == directory or os.path.lexists(os.path.join(directory, ".git")):
+            break
+        directory = parent
+    return found
+
+
+# -- matching ----------------------------------------------------------------
+
+def _path_regex(pattern: str) -> re.Pattern[str]:
+    """`*` and `?` stay inside one directory, `**` crosses directories."""
+    parts = re.split(r"(\*\*/|\*\*|\*|\?)", pattern)
+    table = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
+    return re.compile("".join(table.get(part, re.escape(part)) for part in parts), re.IGNORECASE | re.DOTALL)
+
+
+def path_matches(rule: Rule, root: str, target: str) -> bool:
+    """Compare the path as written and with symlinks resolved."""
+    regex = _path_regex(rule.path)
+    pairs = ((os.path.normpath(target), root), (os.path.realpath(target), os.path.realpath(root)))
+    return any(regex.fullmatch(os.path.relpath(path, base)) for path, base in pairs)
+
+
+def _argv_matches(pattern: str, segment: Segment) -> bool:
+    program, *wanted = pattern.split()
+    if "/" in program:
+        script = os.path.normpath(os.path.join(segment.cwd, segment.argv[0]))
+        if not fnmatch.fnmatchcase(script, "*/" + program.removeprefix("./")):
+            return False
+    elif not fnmatch.fnmatchcase(os.path.basename(segment.argv[0]), program):
+        return False
+    words = list(segment.argv[1:])
+    if program == "git" and wanted:
+        # The subcommand has a fixed place: `git log commit` is not a commit.
+        if not words or not fnmatch.fnmatchcase(words.pop(0), wanted.pop(0)):
+            return False
+    remaining = iter(words)
+    return all(any(fnmatch.fnmatchcase(word, item) for word in remaining) for item in wanted)
+
+
+def _same_repository(directory: str, root: str) -> bool:
+    common = git_path(directory, "--git-common-dir")
+    return common is not None and common == git_path(root, "--git-common-dir")
+
+
+def _branch_matches(rule: Rule, root: str, segment: Segment) -> bool:
+    if segment.host is None and not _same_repository(segment.cwd, root):
+        return False
+    is_push = segment.argv[:2] == ("git", "push")
+    branches = push_destinations(segment) if is_push else [segment.branch]
+    for branch in branches:
+        if branch is None:
+            # Detached HEAD has no branch; a remote directory is unknown.
+            if segment.host is not None:
+                return True
+        elif fnmatch.fnmatchcase(branch, rule.branch) or fnmatch.fnmatchcase(rule.branch, branch):
+            return True
+    return False
+
+
+def _checkout_matches(rule: Rule, root: str, segment: Segment) -> bool:
+    if segment.host is not None:
+        return True
+    directory = segment.cwd if _same_repository(segment.cwd, root) else root
+    is_worktree = git_path(directory, "--git-dir") != git_path(directory, "--git-common-dir")
+    return rule.checkout == ("worktree" if is_worktree else "main")
+
+
+def command_matches(rule: Rule, root: str, segment: Segment) -> bool:
+    if not _argv_matches(rule.command, segment):
+        return False
+    if rule.host:
+        host = segment.host or ""
+        names = (host, host.rpartition("@")[2])
+        if not host or not any(fnmatch.fnmatchcase(name, rule.host) for name in names):
+            return False
+    if rule.contains:
+        text = " ".join(segment.argv) + "\n" + segment.stdin
+        if not re.search(rule.contains, text, re.IGNORECASE):
+            return False
+    if rule.branch and not _branch_matches(rule, root, segment):
+        return False
+    return not rule.checkout or _checkout_matches(rule, root, segment)
