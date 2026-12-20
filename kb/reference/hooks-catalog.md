@@ -4,7 +4,7 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.26.0"
+version: "1.27.0"
 created: "2026-03-27"
 last_updated: "2026-12-20"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
@@ -191,6 +191,7 @@ A project can add its own `deny` and `ask` rules to `guard-destructive.sh` and `
 | `ask` rule matches, Claude Code session under SoftSpark Dispatch | The same output; Dispatch shows it to the owner as a question card |
 | `ask` rule matches, nobody can answer | Blocked (exit 2) |
 | An existing rule file or a guard script would be changed, moved or deleted | Built-in `ask` rule `guard-files`, in every project |
+| A change to the hooks or `disableAllHooks` in Claude Code's settings | Built-in `ask` rule `guard-settings`, in every project ([what counts](../procedures/sop-project-guard-rules.md#4-the-rules-protect-themselves)) |
 | Rule file invalid, or `python3` missing | Commands and file edits blocked (exit 2); editing the rule file with a file tool asks |
 
 A session counts as interactive only when the event is `PreToolUse`, `CLAUDE_CODE_ENTRYPOINT` is `cli`, `claude-vscode` or `claude-desktop`, `CLAUDE_CODE_SESSION_ATTENDED` is `1`, and neither `CI` nor `dontAsk` mode says otherwise. A Dispatch session is recognized by `DISPATCH_SESSION_ID` ([contract](../procedures/sop-project-guard-rules.md#contract-with-softspark-dispatch)). Claude Code documents no such marker, so anything unknown is treated as headless.

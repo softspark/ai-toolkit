@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.3.1"
+version: "1.4.0"
 created: "2026-12-20"
 last_updated: "2026-12-20"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -120,7 +120,7 @@ message, a `grep` pattern, an `echo`, a quoted here-document) do not match.
 {
   "id": "prod-sql",
   "command": "psql",
-  "host": ["db.example.com", "203.0.113.7"],
+  "host": ["db.example.com", "203.0.113.10"],
   "sql": "write",
   "decision": "ask",
   "message": "The owner approves every change to production data."
@@ -199,6 +199,21 @@ the file tools and in the shell (`>`, `sed -i`, `mv`, `rm`, `chmod`,
 guard scripts (`guard-*`, `_guard_*`, `_project-guards*`, `_hook-io.sh`).
 Reading them, and writing the first rule file of a project, stay free. To forbid
 changes altogether, add a `deny` rule for the path `.claude/guards.json`.
+
+Switching the guards off is the same risk, so a second built-in `ask`
+(`guard-settings`) covers Claude Code's settings, also in projects without a
+rule file:
+
+- a file tool that changes `hooks` or `disableAllHooks` in
+  `~/.claude/settings.json`, or `disableAllHooks` in any other
+  `.claude/settings.json` or `.claude/settings.local.json`. An edit whose result
+  cannot be worked out (text not found, not JSON, a patch) counts as a change;
+- deleting or moving one of these files with a file tool;
+- any shell command that writes, moves or deletes one of them, since the guard
+  cannot tell what a command writes into the file.
+
+Reading the settings, and file-tool edits of their other keys (`model`,
+`permissions`, project hooks), stay free.
 
 ## Who answers an `ask`
 
