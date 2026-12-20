@@ -148,7 +148,7 @@ Default response mode for this project is **concise**. The `brand-voice` skill (
 - Collections use plural nouns (`users`, `orderItems`).
 
 ## Functions
-- Max 20-30 lines per function. If longer, extract.
+- Max 50 lines per function. If longer, extract.
 - Max 3 parameters. Beyond that, use an options/config object.
 - Single responsibility: one function does one thing.
 - Pure functions preferred: same input, same output, no side effects.
@@ -158,7 +158,7 @@ Default response mode for this project is **concise**. The `brand-voice` skill (
 - One primary concept per file (class, module, component).
 - Group imports: stdlib, external, internal, relative.
 - Constants at top, public API before private helpers.
-- Keep files under 300 lines. Split when they grow.
+- Keep files under 500 lines. Split when they grow.
 
 ## Comments
 - Code should be self-documenting. Comment *why*, not *what*.

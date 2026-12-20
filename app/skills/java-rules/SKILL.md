@@ -43,7 +43,7 @@ reviewing Java code.
 - Records over POJOs for value types. Lombok only if records are insufficient.
 
 ## Methods
-- Max 20-30 lines per method. Extract when longer.
+- Max 50 lines per method. Extract when longer.
 - Use `@Override` on every overridden method.
 - Return empty collections over `null`. Use `Collections.emptyList()` or `List.of()`.
 - Avoid checked exceptions for programming errors. Use runtime exceptions.
