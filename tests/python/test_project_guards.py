@@ -25,6 +25,8 @@ EXAMPLE = ROOT / "tests/fixtures/guards/play-reserve.json"
 PROD = "root@play-reserve-prod.example.net"
 INTERACTIVE = {"CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CODE_SESSION_ATTENDED": "1"}
 HEADLESS = {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}
+# What a session started by SoftSpark Dispatch has: headless, with an owner who answers cards.
+DISPATCH = {**HEADLESS, "CLAUDE_CODE_SESSION_ATTENDED": "0", "DISPATCH_SESSION_ID": "148"}
 
 
 @dataclass(frozen=True)
@@ -319,7 +321,11 @@ def test_shell_reads_of_protected_files_are_allowed(command: str, places: Places
     ({"CLAUDE_CODE_ENTRYPOINT": "something-new"}, {}),
     ({"PATH_IS_ENOUGH": "1"}, {}),
     ({**INTERACTIVE, "CLAUDE_CODE_SESSION_ATTENDED": "0"}, {}),
-    ({**INTERACTIVE, "DISPATCH_SESSION_ID": "1"}, {}),
+    ({**HEADLESS, "DISPATCH_SESSION_ID": ""}, {}),
+    ({"DISPATCH_SESSION_ID": "1"}, {}),
+    ({**DISPATCH, "CI": "true"}, {}),
+    ({**DISPATCH, "AI_TOOLKIT_HOOK_QUIET": "1"}, {}),
+    (DISPATCH, {"permission_mode": "dontAsk"}),
     ({**INTERACTIVE, "CI": "true"}, {}),
     ({**INTERACTIVE, "AI_TOOLKIT_HOOK_FORMAT": "json"}, {}),
     ({**INTERACTIVE, "AI_TOOLKIT_HOOK_QUIET": "1"}, {}),
@@ -332,6 +338,14 @@ def test_ask_becomes_deny_when_nobody_can_answer(session: dict[str, str], payloa
     assert decision(result) == "deny"
     assert "za zgodą właściciela" in result.stderr
     assert "nobody can answer" in result.stderr
+
+
+def test_ask_reaches_the_owner_of_a_dispatch_session(places: Places) -> None:
+    result = bash("make qa-all", places.main, places, DISPATCH, permission_mode="bypassPermissions")
+    assert decision(result) == "ask"
+    reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+    assert reason.endswith("(project rule 'qa-all')")
+    assert decision(bash("make deploy", places.worktree, places, DISPATCH)) == "deny"
 
 
 def test_ask_prompts_even_when_permissions_are_bypassed(places: Places) -> None:
@@ -398,6 +412,9 @@ INVALID = {
     "works only with 'command'": rule(path="x", branch="main"),
     "'checkout' must be one of": rule(command="x", checkout="any"),
     "'path' must be relative": rule(path="/etc/passwd"),
+    "or start with '$HOME/'": rule(path="~/.ssh/*"),
+    "'access' must be one of": rule(path="x", access="read"),
+    "'access' works only with 'path'": rule(command="x", access="any"),
     "regular expression": rule(command="x", contains="("),
     "'command' must be": rule(command=["make"]),
     "must be an object": '{"version": 1, "rules": ["x"]}',
@@ -420,12 +437,13 @@ def test_invalid_rule_file_blocks_and_names_the_problem(problem: str, text: str,
 
 def test_invalid_rule_file_can_be_read_and_repaired(project: Path, places: Places) -> None:
     target = write_rules(project, "{")
-    assert decision(file_tool("Edit", {"file_path": str(target)}, project, places)) == "allow"
+    assert decision(file_tool("Read", {"file_path": str(target)}, project, places)) == "allow"
+    assert decision(file_tool("Edit", {"file_path": str(target)}, project, places)) == "ask"
     assert decision(file_tool("Read", {"file_path": str(project / "a")}, project, places)) == "allow"
     assert decision(file_tool("Write", {"file_path": str(project / "a")}, project, places)) == "deny"
 
 
-def test_rule_file_can_protect_itself(project: Path, places: Places) -> None:
+def test_a_project_can_forbid_changes_to_its_rule_file(project: Path, places: Places) -> None:
     target = write_rules(project, rule(path=".claude/guards.json"))
     assert decision(file_tool("Edit", {"file_path": str(target)}, project, places)) == "deny"
     assert decision(bash("rm .claude/guards.json", project, places)) == "deny"

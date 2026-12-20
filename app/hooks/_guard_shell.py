@@ -121,6 +121,7 @@ class Simple:
     words: list[str] = field(default_factory=list)
     assignments: dict[str, list[str]] = field(default_factory=dict)
     writes: list[str] = field(default_factory=list)
+    reads: list[str] = field(default_factory=list)
     stdin: Output = field(default_factory=Output)
 
 
@@ -373,6 +374,7 @@ class ShellReader:
         if operator == "<<<":
             command.stdin = Output(target)
         elif operator == "<":
+            command.reads.append(target)
             command.stdin = Output(read_text(os.path.join(self.state.cwd, target)))
         elif operator != "<&" and not re.fullmatch(r"[0-9]+-?|-", target):
             command.writes.append(target)
@@ -438,7 +440,7 @@ class ShellReader:
             return
         if not words:
             self.state.variables.update(command.assignments)
-            if not command.writes:
+            if not command.writes and not command.reads:
                 return
         cwd = self.state.cwd
         self.handler(command, self.state, self.depth)

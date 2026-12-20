@@ -88,6 +88,51 @@
       "message": "Sekrety urządzeń zmienia tylko właściciel."
     },
     {
+      "id": "local-test-pins",
+      "path": ".local/local-test-pins.env",
+      "decision": "deny",
+      "message": "Plik z danymi testowymi zmienia tylko właściciel; odczyt jest dozwolony."
+    },
+    {
+      "id": "staging-test-pins",
+      "path": ".local/staging-test-pins.env",
+      "decision": "deny",
+      "message": "Plik z danymi testowymi zmienia tylko właściciel; odczyt jest dozwolony."
+    },
+    {
+      "id": "staging-test-accounts",
+      "path": ".local/staging-test-accounts.env",
+      "decision": "deny",
+      "message": "Plik z danymi testowymi zmienia tylko właściciel; odczyt jest dozwolony."
+    },
+    {
+      "id": "local-test-player",
+      "path": ".local/local-test-player.env",
+      "decision": "deny",
+      "message": "Plik z danymi testowymi zmienia tylko właściciel; odczyt jest dozwolony."
+    },
+    {
+      "id": "ssh-keys",
+      "path": "$HOME/.ssh/**",
+      "access": "any",
+      "decision": "deny",
+      "message": "Kluczy SSH agent nie czyta ani nie zmienia."
+    },
+    {
+      "id": "jira-credentials",
+      "path": "$HOME/.softspark/jira-mcp/credentials.json",
+      "access": "any",
+      "decision": "deny",
+      "message": "Danych logowania do Jiry agent nie czyta ani nie zmienia."
+    },
+    {
+      "id": "github-login",
+      "path": "$HOME/.config/gh/**",
+      "access": "any",
+      "decision": "deny",
+      "message": "Danych logowania do GitHuba agent nie czyta ani nie zmienia."
+    },
+    {
       "id": "prod-sql-write",
       "command": "psql",
       "host": "*play-reserve-prod*",

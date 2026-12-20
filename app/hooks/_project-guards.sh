@@ -6,9 +6,11 @@
 # _project-guards.sh — apply a project's .claude/guards.json rules.
 #
 # Sourced by guard-destructive.sh (commands) and guard-path.sh (file tools),
-# after _hook-io.sh. Without a rule file nothing runs and nothing changes.
+# after _hook-io.sh. Without a rule file only these scripts themselves are
+# protected; nothing else runs or changes.
 
 PROJECT_GUARDS_MAX_WORDS=2000
+PROJECT_GUARDS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 # True when a rule file exists between a directory and its git root.
 _project_guards_near() {
@@ -28,14 +30,19 @@ _project_guards_near() {
     return 1
 }
 
-# _project_guards_at TARGET CWD — the same for a path as a command or tool names it.
+# _project_guards_at TARGET CWD — the same for a path as a command or tool names
+# it; also true when the path is, lies in or holds the directory of the guards.
 _project_guards_at() {
+    local path
     # shellcheck disable=SC2088 # the tilde is text to compare here
     case "$1" in
-        /*) _project_guards_near "$1" ;;
-        '~/'*) _project_guards_near "$HOME/${1#??}" ;;
-        *) _project_guards_near "$2/$1" ;;
+        /*) path="${1%/}" ;;
+        '~/'*) path="$HOME/${1#??}" ;;
+        *) path="$2/${1%/}" ;;
     esac
+    case "$path/" in "$PROJECT_GUARDS_DIR"/*) return 0 ;; esac
+    case "$PROJECT_GUARDS_DIR/" in "$path"/*) return 0 ;; esac
+    _project_guards_near "$path"
 }
 
 # True when the command may reach a project that has rules. Cheap on purpose: a
@@ -43,8 +50,9 @@ _project_guards_at() {
 _project_guards_named() {
     local text="$1" cwd="$2" word count=0
     case "$text" in
-        *cd\ *|*pushd\ *|*\ -C*|*--directory*|*--git-dir*|*GIT_DIR*|*--chdir*|*\\\ *) return 0 ;;
+        *cd\ *|*pushd\ *|*\ -C*|*--directory*|*--git-dir*|*GIT_DIR*|*--chdir*|*\\\ *|*.softspark*) return 0 ;;
     esac
+    case "$cwd/" in "$PROJECT_GUARDS_DIR"/*) return 0 ;; esac
     while IFS= read -r word; do
         count=$((count + 1))
         [ "$count" -le "$PROJECT_GUARDS_MAX_WORDS" ] || return 0
@@ -58,7 +66,7 @@ _project_guards_named() {
         case "$word" in
             *'$'*/*|-*/*) return 0 ;;
             */*) _project_guards_at "$word" "$cwd" && return 0 ;;
-            ?*) [ -d "$cwd/$word" ] && _project_guards_near "$cwd/$word" && return 0 ;;
+            ?*) [ -d "$cwd/$word" ] && _project_guards_at "$word" "$cwd" && return 0 ;;
         esac
     done < <(printf '%s\n' "$text" | grep -oE "'[^']*/[^']*'|\"[^\"]*/[^\"]*\""
              printf '%s\n' "$text" | grep -oE "[^][:space:]\"'<>|;&()=\`]+")
@@ -85,10 +93,10 @@ project_guards_exit() {
     [ "$needed" -eq 1 ] || exit 0
 
     if ! command -v python3 >/dev/null 2>&1; then
-        echo "BLOCKED: this project has .claude/guards.json, but python3 is not installed to check it." >&2
+        echo "BLOCKED: .claude/guards.json and the guard scripts are protected, but python3 is not installed to check this." >&2
         exit 2
     fi
-    printf '%s' "$INPUT" | python3 -I -S "$(dirname "${BASH_SOURCE[0]}")/_project-guards.py" "$mode"
+    printf '%s' "$INPUT" | python3 -I -S "$PROJECT_GUARDS_DIR/_project-guards.py" "$mode"
     case $? in
         0) exit 0 ;;
         *) exit 2 ;;

@@ -25,13 +25,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from _guard_commands import CommandResolver, Segment  # noqa: E402
 from _guard_rules import (  # noqa: E402
-    RULE_FILE, Rule, RuleFile, command_matches, find_rule_files, load_rule_file, path_matches,
+    RULE_FILE, SELF_RULE, Rule, RuleFile, command_matches, find_rule_files, is_guard_file, load_rule_file,
+    path_matches, read_matches,
 )
 
 # Claude Code entry points with a person who can answer a permission prompt.
-# Anything else (sdk-cli for `claude -p`, sdk-ts, sdk-py, unset) gets a denial.
+# Anything else (sdk-cli for `claude -p`, sdk-ts, sdk-py, unset) gets a denial,
+# except under Dispatch, which puts the question to its owner.
 INTERACTIVE_ENTRYPOINTS = frozenset({"cli", "claude-vscode", "claude-desktop"})
-READ_ONLY_TOOLS = ("read", "glob", "grep", "find", "ls", "view", "list", "get", "search", "directory_tree")
+NAME_TOOLS = ("glob", "find", "ls", "list", "get", "search", "directory_tree")
+CONTENT_TOOLS = ("read", "grep", "view")
+REMOVING_TOOLS = ("move", "rename", "delete", "remove")
 PATH_KEYS = ("file_path", "path", "notebook_path", "source", "destination")
 
 
@@ -55,24 +59,25 @@ class Project:
         return local + [item for item in self.session if item not in local]
 
 
-def is_interactive(payload: dict[str, Any]) -> bool:
-    """True only when an `ask` is sure to reach a person."""
+def reaches_a_person(payload: dict[str, Any]) -> bool:
+    """True only when an `ask` is sure to wait for a person's answer."""
     env = os.environ
-    return (
-        payload.get("hook_event_name") == "PreToolUse"
-        and payload.get("permission_mode") != "dontAsk"
-        and env.get("CLAUDE_CODE_ENTRYPOINT") in INTERACTIVE_ENTRYPOINTS
-        and env.get("CLAUDE_CODE_SESSION_ATTENDED") == "1"
-        # Adapters for other editors set these; they read exit codes only.
-        and not any(env.get(name) for name in
-                    ("DISPATCH_SESSION_ID", "CI", "AI_TOOLKIT_HOOK_FORMAT", "AI_TOOLKIT_HOOK_QUIET"))
-    )
+    if payload.get("hook_event_name") != "PreToolUse" or payload.get("permission_mode") == "dontAsk":
+        return False
+    # Adapters for other editors set the last two; they read exit codes only.
+    if any(env.get(name) for name in ("CI", "AI_TOOLKIT_HOOK_FORMAT", "AI_TOOLKIT_HOOK_QUIET")):
+        return False
+    entrypoint = env.get("CLAUDE_CODE_ENTRYPOINT")
+    if env.get("DISPATCH_SESSION_ID"):
+        # Dispatch shows a question card. Without one Claude Code itself denies.
+        return bool(entrypoint)
+    return entrypoint in INTERACTIVE_ENTRYPOINTS and env.get("CLAUDE_CODE_SESSION_ATTENDED") == "1"
 
 
 def invalid_message(item: RuleFile) -> str:
     problems = "\n".join(f"  - {error}" for error in item.errors)
     return (f"BLOCKED: {item.file} is invalid, so its rules cannot be checked.\n{problems}\n"
-            f"Fix it with the file editing tool; edits to that file stay allowed.")
+            f"Fix it with the file editing tool; that edit asks the user first.")
 
 
 def decide(hits: list[Rule], broken: list[RuleFile], payload: dict[str, Any]) -> int:
@@ -82,7 +87,7 @@ def decide(hits: list[Rule], broken: list[RuleFile], payload: dict[str, Any]) ->
     if not hits:
         return 0
     denied = [rule for rule in hits if rule.decision == "deny"]
-    if not denied and is_interactive(payload):
+    if not denied and reaches_a_person(payload):
         reason = "\n".join(f"{rule.message} (project rule '{rule.id}')" for rule in hits)
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
@@ -108,14 +113,26 @@ def path_hits(target: str, project: Project) -> tuple[list[Rule], list[RuleFile]
     return hits, broken
 
 
-def check_paths(targets: list[str], project: Project) -> tuple[list[Rule], list[RuleFile]]:
+def check_paths(targets: list[str], project: Project, removed: list[str]) -> tuple[list[Rule], list[RuleFile]]:
+    """Rules for written files; `removed` are the ones taken away."""
     hits: list[Rule] = []
     broken: list[RuleFile] = []
     for target in targets:
         found, invalid = path_hits(target, project)
         hits += [rule for rule in found if rule not in hits]
         broken += [item for item in invalid if item not in broken]
+    if any(is_guard_file(path, False) for path in targets) or any(is_guard_file(path, True) for path in removed):
+        hits.append(SELF_RULE)
     return hits, broken
+
+
+def check_reads(targets: list[tuple[str, bool]], project: Project) -> list[Rule]:
+    hits: list[Rule] = []
+    for target, walks in dict.fromkeys(targets):
+        for item in project.covering(target if os.path.isdir(target) else os.path.dirname(target)):
+            hits += [rule for rule in item.rules if rule.path and rule not in hits
+                     and read_matches(rule, item.root, target, walks)]
+    return hits
 
 
 def places(segment: Segment) -> list[str]:
@@ -127,7 +144,8 @@ def places(segment: Segment) -> list[str]:
 def check_command(command: str, cwd: str, project: Project) -> tuple[list[Rule], list[RuleFile]]:
     resolver = CommandResolver(cwd)
     resolver.read(command)
-    hits, broken = check_paths(resolver.writes, project)
+    hits, broken = check_paths(resolver.writes, project, resolver.removed)
+    hits += [rule for rule in check_reads(resolver.reads, project) if rule not in hits]
     broken += [item for item in project.session if item.errors and item not in broken]
     for segment in resolver.segments:
         for item in project.covering(*places(segment)) if segment.host is None else project.session:
@@ -146,16 +164,31 @@ def tool_input(payload: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
-def written_paths(payload: dict[str, Any], cwd: str) -> list[str]:
-    name = str(payload.get("tool_name") or "").rpartition("__")[2].lower()
-    if name.startswith(READ_ONLY_TOOLS):
-        return []
+def named_paths(payload: dict[str, Any], cwd: str) -> list[str]:
     fields = tool_input(payload)
     values = [fields.get(key) for key in PATH_KEYS]
+    if isinstance(fields.get("paths"), list):
+        values += fields["paths"]
     for change in payload.get("file_changes") or []:
         values.append(change.get("path") if isinstance(change, dict) else None)
     return [os.path.join(cwd, os.path.expanduser(value)) for value in values
             if isinstance(value, str) and value]
+
+
+def check_file_tool(payload: dict[str, Any], cwd: str, project: Project) -> tuple[list[Rule], list[RuleFile]]:
+    name = str(payload.get("tool_name") or "").rpartition("__")[2].lower()
+    if name.startswith(NAME_TOOLS):
+        return [], []
+    paths = named_paths(payload, cwd)
+    if name.startswith(CONTENT_TOOLS):
+        walks = name.startswith("grep")
+        return check_reads([(path, walks) for path in paths or [cwd]], project), []
+    hits, broken = check_paths(paths, project, paths if name.startswith(REMOVING_TOOLS) else [])
+    # A copy or a move shows the content at its new place.
+    source = tool_input(payload).get("source")
+    if isinstance(source, str) and source:
+        hits += check_reads([(os.path.join(cwd, os.path.expanduser(source)), True)], project)
+    return hits, broken
 
 
 def run_hook(mode: str) -> int:
@@ -165,7 +198,7 @@ def run_hook(mode: str) -> int:
     cwd = str(payload.get("cwd") or os.getcwd())
     project = Project([cwd, os.environ.get("CLAUDE_PROJECT_DIR") or cwd])
     if mode == "path":
-        hits, broken = check_paths(written_paths(payload, cwd), project)
+        hits, broken = check_file_tool(payload, cwd, project)
     else:
         fields = tool_input(payload)
         command = fields.get("command") or fields.get("command_line") or os.environ.get("CLAUDE_TOOL_INPUT")

@@ -23,7 +23,12 @@ DECISIONS = ("deny", "ask")
 CHECKOUTS = ("main", "worktree")
 REQUIRED = ("id", "decision", "message")
 CONDITIONS = ("branch", "checkout", "host", "contains")
-KNOWN_KEYS = frozenset({*REQUIRED, *CONDITIONS, "command", "path"})
+ACCESSES = ("write", "any")
+KNOWN_KEYS = frozenset({*REQUIRED, *CONDITIONS, "command", "path", "access"})
+# A path rule may name files in the user's home directory, never a fixed user.
+HOME_PREFIX = "$HOME/"
+GUARD_DIR = os.path.dirname(os.path.abspath(__file__))
+GUARD_SCRIPT = re.compile(r"(guard-|_guard_|_project-guards|_hook-io)[^/]*", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -33,10 +38,16 @@ class Rule:
     message: str
     command: str = ""
     path: str = ""
+    access: str = "write"
     branch: str = ""
     checkout: str = ""
     host: str = ""
     contains: str = ""
+
+
+# Built in: the rules would mean little if they could be edited away.
+SELF_RULE = Rule("guard-files", "ask", "This changes the project's guard rules or the guard scripts. "
+                                       "Only the owner decides that.")
 
 
 @dataclass
@@ -60,14 +71,19 @@ def _rule_errors(entry: object, label: str) -> list[str]:
         errors.append(f"{label}: needs exactly one of 'command' and 'path'")
     if "path" in entry:
         errors += [f"{label}: '{key}' works only with 'command'" for key in CONDITIONS if key in entry]
+    elif "access" in entry:
+        errors.append(f"{label}: 'access' works only with 'path'")
     if errors:
         return errors
     if entry["decision"] not in DECISIONS:
         errors.append(f"{label}: 'decision' must be one of: {', '.join(DECISIONS)}")
     if entry.get("checkout", "main") not in CHECKOUTS:
         errors.append(f"{label}: 'checkout' must be one of: {', '.join(CHECKOUTS)}")
-    if entry.get("path", "").startswith(("/", "~", "./", "../")):
-        errors.append(f"{label}: 'path' must be relative to the project root, without a leading './'")
+    if entry.get("access", "write") not in ACCESSES:
+        errors.append(f"{label}: 'access' must be one of: {', '.join(ACCESSES)}")
+    if entry.get("path", "").removeprefix(HOME_PREFIX).startswith(("/", "~", "$", "./", "../")):
+        errors.append(f"{label}: 'path' must be relative to the project root, without a leading './', "
+                      f"or start with '{HOME_PREFIX}'")
     try:
         re.compile(entry.get("contains", ""))
     except (re.error, OverflowError, RecursionError) as error:
@@ -149,11 +165,52 @@ def _path_regex(pattern: str) -> re.Pattern[str]:
     return re.compile("".join(table.get(part, re.escape(part)) for part in parts), re.IGNORECASE | re.DOTALL)
 
 
-def path_matches(rule: Rule, root: str, target: str) -> bool:
-    """Compare the path as written and with symlinks resolved."""
-    regex = _path_regex(rule.path)
+def _relative(rule: Rule, root: str, target: str) -> tuple[str, list[str]]:
+    """Pattern and target below the same directory, the target as written and with symlinks resolved."""
+    if rule.path.startswith(HOME_PREFIX):
+        root = os.path.expanduser("~")
     pairs = ((os.path.normpath(target), root), (os.path.realpath(target), os.path.realpath(root)))
-    return any(regex.fullmatch(os.path.relpath(path, base)) for path, base in pairs)
+    return rule.path.removeprefix(HOME_PREFIX), [os.path.relpath(path, base) for path, base in pairs]
+
+
+def path_matches(rule: Rule, root: str, target: str) -> bool:
+    pattern, names = _relative(rule, root, target)
+    regex = _path_regex(pattern)
+    return any(regex.fullmatch(name) for name in names)
+
+
+def read_matches(rule: Rule, root: str, target: str, walks: bool) -> bool:
+    """True when reading the target shows a file that nobody but the user may read."""
+    if rule.access != "any":
+        return False
+    pattern, names = _relative(rule, root, target)
+    regex = _path_regex(pattern)
+    fixed = re.split(r"[*?]", pattern.lower())[0]
+    for name in names:
+        # The directory that holds the protected files counts as the files.
+        if regex.fullmatch(name) or regex.fullmatch(name + "/"):
+            return True
+        if walks and (set(name.split("/")) <= {".", ".."} or fixed.startswith(name.lower() + "/")):
+            return True
+    return False
+
+
+def is_guard_file(target: str, removed: bool) -> bool:
+    """True for an existing rule file and for the scripts that apply it.
+
+    `removed` also covers taking away a directory that holds them.
+    """
+    rule_folder, rule_name = os.path.split(RULE_FILE)
+    for path in (os.path.normpath(target), os.path.realpath(target)):
+        folder, name = os.path.split(path)
+        if name.lower() == rule_name and os.path.basename(folder).lower() == rule_folder and os.path.lexists(path):
+            return True
+        if folder.lower() == GUARD_DIR.lower() and GUARD_SCRIPT.fullmatch(name):
+            return True
+        if removed and ((GUARD_DIR + "/").lower().startswith(path.lower().rstrip("/") + "/")
+                        or (name.lower() == rule_folder and os.path.lexists(os.path.join(path, rule_name)))):
+            return True
+    return False
 
 
 def _argv_matches(pattern: str, segment: Segment) -> bool:

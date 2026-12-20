@@ -67,7 +67,7 @@ def test_regex_the_engine_cannot_compile_is_a_rule_error(contains: str, project:
     result = bash("ls", project, places)
     assert decision(result) == "deny"
     assert "regular expression" in result.stderr
-    assert decision(file_tool("Edit", {"file_path": str(target)}, project, places)) == "allow"
+    assert decision(file_tool("Edit", {"file_path": str(target)}, project, places)) == "ask"
 
 
 @pytest.mark.parametrize(("text", "key"), [

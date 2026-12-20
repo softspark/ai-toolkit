@@ -18,6 +18,7 @@ import shlex
 import subprocess
 from dataclasses import dataclass
 
+from _guard_args import after_options, option_values, positionals, read_files, removed_files, written_files
 from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple, State, TooDeep
 
 GIT_TIMEOUT_SECONDS = 5
@@ -65,11 +66,6 @@ CLONE_OPTIONS = (
 NEW_BRANCH_OPTIONS = ("-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan")
 # Git ignores aliases for its own commands; these need no lookup.
 GIT_COMMON = frozenset("add branch checkout commit diff fetch log merge push show status switch".split())
-WRITERS = frozenset("rm unlink shred truncate touch tee ed ex vi vim nano emacs patch".split())
-COPIERS = frozenset("cp mv install ln rsync scp".split())
-# Short options that name a file to write, and the others that take a value.
-DOWNLOADERS = {"curl": ("ocD", "AbCdeEFhHKmPQrtTuUwxXyYz"), "wget": ("Ooa", "eiBtTwQPUlARDIX"), "sort": ("o", "ktST")}
-OUTPUT_OPTIONS = ("--output", "--output-document", "--output-file", "--append-output", "--cookie-jar", "--dump-header")
 # Stands for the branch that is checked out when the command line starts.
 CURRENT = "HEAD"
 
@@ -133,82 +129,6 @@ def current_branch(cwd: str) -> str | None:
 def seen_branches(segment: Segment) -> list[str | None]:
     """Branches the command may run on, with the checked-out one looked up."""
     return [current_branch(segment.cwd) if branch == CURRENT else branch for branch in segment.branches]
-
-
-def after_options(argv: list[str], valued: str) -> int:
-    """Index of the first word after argv[0] that is no option or option value."""
-    with_value = valued.split()
-    index = 1
-    while index < len(argv):
-        word = argv[index]
-        if word == "--":
-            return index + 1
-        if not word.startswith("-") or word == "-":
-            return index
-        index += 2 if word in with_value else 1
-    return index
-
-
-def option_values(argv: list[str], valued: str, names: tuple[str, ...]) -> list[str]:
-    """Values of the given options, as `-C dir`, `-Cdir` or `--directory=dir`."""
-    with_value = valued.split()
-    found: list[str] = []
-    index = 1
-    while index < len(argv) and argv[index] != "--":
-        word = argv[index]
-        for name in names:
-            if word == name:
-                found.extend(argv[index + 1:index + 2])
-            elif word.startswith(name + "="):
-                found.append(word[len(name) + 1:])
-            elif not name.startswith("--") and word.startswith(name):
-                found.append(word[len(name):])
-        index += 2 if word in with_value else 1
-    return found
-
-
-def positionals(argv: list[str], valued: str = "") -> list[str]:
-    """Words after argv[0] that are neither options nor option values."""
-    with_value = valued.split()
-    words: list[str] = []
-    index = 1
-    while index < len(argv):
-        word = argv[index]
-        if word == "--":
-            return words + argv[index + 1:]
-        if word.startswith("-") and word != "-":
-            index += 2 if word in with_value else 1
-            continue
-        words.append(word)
-        index += 1
-    return words
-
-
-def short_values(argv: list[str], wanted: str, valued: str) -> list[str]:
-    """Values of one-letter options, also clustered and attached: `-fsSLo file`, `-ofile`."""
-    found: list[str] = []
-    words = iter(argv[1:])
-    for word in words:
-        if word == "--":
-            break
-        if not word.startswith("-") or word.startswith("--"):
-            continue
-        for place, letter in enumerate(word[1:], 2):
-            if letter in wanted or letter in valued:
-                value = word[place:] or next(words, "")
-                found += [value] if letter in wanted else []
-                break
-    return found
-
-
-def downloaded_files(program: str, argv: list[str]) -> list[str]:
-    """Files curl, wget or sort writes."""
-    wanted, valued = DOWNLOADERS[program]
-    targets = option_values(argv, "", OUTPUT_OPTIONS) + short_values(argv, wanted, valued)
-    remote_name = any(re.fullmatch(r"-[a-zA-Z]*O[a-zA-Z]*|--remote-name(-all)?", word) for word in argv[1:])
-    if remote_name if program == "curl" else program == "wget" and not targets:
-        targets += [os.path.basename(word.partition("?")[0]) for word in positionals(argv) if "/" in word]
-    return targets
 
 
 def split_string(argv: list[str]) -> list[str]:
@@ -307,6 +227,9 @@ class CommandResolver:
     def __init__(self, cwd: str) -> None:
         self.segments: list[Segment] = []
         self.writes: list[str] = []
+        self.removed: list[str] = []
+        # Path, and whether the command walks the directories below it.
+        self.reads: list[tuple[str, bool]] = []
         self._cwd = cwd
         self._created: set[str] = set()
         # Per git directory: every branch a switch in this line may have left.
@@ -320,6 +243,7 @@ class CommandResolver:
     def _handle(self, command: Simple, state: State, depth: int) -> None:
         for target in command.writes:
             self._write(target, state)
+        self._read(command.reads, False, state)
         if not command.words:
             return
         if command.assignments.get("GIT_DIR"):
@@ -428,7 +352,7 @@ class CommandResolver:
 
     def _program(self, program: str, argv: list[str], stdin: Output, state: State, depth: int) -> None:
         self._emit(argv, stdin, state)
-        self._file_writes(program, argv, state)
+        self._files(program, argv, state)
         if program == "mkdir":
             self._add_created(positionals(argv, "-m --mode"), state)
         elif program in ("source", "."):
@@ -441,9 +365,12 @@ class CommandResolver:
             for text in option_values(argv, "-c -s -g --command", ("-c", "--command")):
                 self._nested(text, stdin, state.copy(), depth)
         elif program == "find":
+            # `{}` is some path below the starting directory.
+            below = next((word for word in argv[1:2] if not word.startswith("-")), ".")
             for index, word in enumerate(argv):
                 if word in ("-exec", "-execdir", "-ok", "-okdir"):
-                    self._resolve(argv[index + 1:], stdin, state.copy(), depth)
+                    inner = [below if item == "{}" else item for item in argv[index + 1:]]
+                    self._resolve(inner, stdin, state.copy(), depth)
 
     def _shell(self, argv: list[str], stdin: Output, state: State, depth: int) -> None:
         inner = state.copy()
@@ -475,6 +402,7 @@ class CommandResolver:
 
     def _container(self, argv: list[str], stdin: Output, state: State, depth: int) -> None:
         self._emit(argv, stdin, state)
+        self._files(os.path.basename(argv[0]), argv, state)
         inner = argv[after_options(argv, CONTAINER_OPTIONS):]
         if inner[:1] in (["compose"], ["container"]):
             inner = inner[after_options(inner, CONTAINER_OPTIONS):]
@@ -514,6 +442,7 @@ class CommandResolver:
             self._git([*argv[:start], *self._words(alias), *command[1:]], stdin, outer, depth + 1)
             return
         self._emit(["git", *command], stdin, state)
+        self._files("git", ["git", *command], state)
         self._add_created(created_directories(command), state)
         if command[:1] in (["switch"], ["checkout"]):
             self._switch(command, state)
@@ -599,22 +528,21 @@ class CommandResolver:
         if glob.has_magic(path):
             self.writes.extend(glob.glob(path)[:MAX_GLOB_MATCHES])
 
-    def _file_writes(self, program: str, argv: list[str], state: State) -> None:
-        words = positionals(argv)
-        in_place = any(re.match(r"-[a-zA-Z]*i|--in-place", word) for word in argv[1:])
-        if program in WRITERS or (program in ("sed", "gsed", "perl") and in_place):
-            targets = words
-        elif program in COPIERS and words:
-            folders = option_values(argv, "-t --target-directory", ("-t", "--target-directory"))
-            sources = words if folders else words[:-1]
-            targets = folders or words[-1:]
-            targets = targets + [os.path.join(targets[0], os.path.basename(word)) for word in sources]
-            targets += sources if program == "mv" else []
-        elif program == "dd":
-            targets = [word[3:] for word in words if word.startswith("of=")]
-        elif program in DOWNLOADERS:
-            targets = downloaded_files(program, argv)
-        else:
+    def _read(self, names: list[str], walks: bool, state: State) -> None:
+        if state.host is not None or state.container:
             return
-        for target in targets:
+        for name in filter(None, names):
+            path = os.path.join(state.cwd, os.path.expanduser(name))
+            self.reads.append((path, walks))
+            if glob.has_magic(path):
+                self.reads += [(match, walks) for match in glob.glob(path)[:MAX_GLOB_MATCHES]]
+
+    def _files(self, program: str, argv: list[str], state: State) -> None:
+        """Note the files a command reads, writes and removes."""
+        for target in written_files(program, argv):
             self._write(target, state)
+        if state.host is None:
+            for target in removed_files(program, argv):
+                path = os.path.join(state.cwd, target)
+                self.removed += [path, *(glob.glob(path) if glob.has_magic(path) else [])]
+        self._read(*read_files(program, argv), state)
