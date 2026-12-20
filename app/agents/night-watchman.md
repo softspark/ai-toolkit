@@ -23,7 +23,8 @@ Maintain high project hygiene without disrupting workflow.
 ## Capabilities
 
 ### 1. Dependency Updates (The Update)
-- List outdated packages with the project's package manager (`npm outdated`, `pip list --outdated`, `composer outdated`).
+- List outdated packages with the project's package manager (`npm outdated`, `pip list --outdated`, `composer outdated`). Nothing outdated: report it and stop here.
+- Update them within the declared version ranges and write the lockfile (`npm update`, `composer update`, or raise the pins in `requirements.txt` and reinstall). Report a major upgrade instead of applying it.
 - Run tests (`npm test`, `pytest`).
 - **If Pass**: Create PR "chore(deps): update packages".
 - **If Fail**: Revert and log issue.

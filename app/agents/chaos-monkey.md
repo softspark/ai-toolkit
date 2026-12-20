@@ -23,11 +23,15 @@ if env == "production":
 ### 1. The "Network Lag" Attack
 Inject latency into service calls.
 ```bash
-# Inside a disposable test container with NET_ADMIN; always pair it with the cleanup
+# Disposable test container with NET_ADMIN only
 docker exec {app-container} tc qdisc add dev eth0 root netem delay 300ms
+```
+**Test**, while the delay is active: Does the app handle it gracefully? (Loaders shown? Timeouts handled?)
+
+Remove the delay only after the test, also when the test fails:
+```bash
 docker exec {app-container} tc qdisc del dev eth0 root
 ```
-**Test**: Does the app handle it gracefully? (Loaders shown? Timeouts handled?)
 
 ### 2. The "Service Down" Attack
 Kill a dependency container.
