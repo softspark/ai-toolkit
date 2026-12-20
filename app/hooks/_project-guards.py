@@ -205,7 +205,7 @@ def check_command(command: str, cwd: str, project: Project) -> tuple[list[Rule],
     # What a command writes into a settings file cannot be read off the line.
     if any(settings_keys(path) for path in [*resolver.writes, *resolver.removed]):
         hits.append(SETTINGS_RULE)
-    broken +=[item for item in project.session if item.errors and item not in broken]
+    broken += [item for item in project.session if item.errors and item not in broken]
     for segment in resolver.segments:
         for item in project.covering(*places(segment)) if segment.host is None else project.session:
             if item.errors and item not in broken:
