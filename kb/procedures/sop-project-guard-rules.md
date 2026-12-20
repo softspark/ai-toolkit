@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.2.0"
+version: "1.3.0"
 created: "2026-12-20"
 last_updated: "2026-12-20"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -71,7 +71,9 @@ A complete example is `tests/fixtures/guards/play-reserve.json` in the
 | `access` | no, `path` only | `write` (default): the file may be read, not changed. `any`: neither read nor changed |
 | `branch` | no, `command` only | For `git push`, the branch written on the remote. For any other command, the branch checked out where it runs |
 | `checkout` | no, `command` only | `main` or `worktree`: the kind of git checkout the command runs in |
-| `host` | no, `command` only | The command must run on this host through `ssh`. Compared with `user@host` and `host` |
+| `host` | no, `command` only | The command must run on this host through `ssh`. One pattern or a list of them, compared with `user@host` and `host`. List every name and address of the server |
+| `container` | no, `command` only | The command must run in this container or compose service, through `docker exec`, `docker run` or their compose forms. One pattern or a list |
+| `sql` | no, command `psql` only | `"write"`: the SQL may change the database, see below |
 | `contains` | no, `command` only | Regular expression, case-insensitive, searched in the arguments and in what the command reads on stdin |
 
 All conditions of a rule must hold. When several rules match, `deny` wins.
@@ -101,13 +103,38 @@ was, as in the shell.
   interpreter, from any directory.
 - The other words must appear among the arguments in that order; other arguments
   may stand between them. `make qa-all` matches `make -j4 build qa-all`.
-- The word after `git` must be the subcommand.
+- The word after `git` or `docker` must be the subcommand, and after
+  `docker compose` the next one too: `docker compose build` does not match
+  `docker compose exec app npm run build`. Options before the subcommand are
+  left out, and `docker-compose` is read as `docker compose`.
 
 The guard reads the command line the way a shell does, so a pattern also matches
 behind `&&`, `;`, a pipe, a subshell, `cd dir &&`, `make -C dir`, `git -C dir`,
 `VAR=1`, `env`, `sudo`, `timeout`, `xargs`, `bash -c`, `eval`, a git alias,
 `$(...)`, `ssh host '...'` and `docker exec`. The same words as data (a commit
 message, a `grep` pattern, an `echo`, a quoted here-document) do not match.
+
+### SQL that changes data
+
+```json
+{
+  "id": "prod-sql",
+  "command": "psql",
+  "host": ["db.example.com", "203.0.113.7"],
+  "sql": "write",
+  "decision": "ask",
+  "message": "The owner approves every change to production data."
+}
+```
+
+`"sql": "write"` reads the SQL from `-c`, stdin and `-v`, takes out string
+values, quoted names and comments, and looks for changing statements (`UPDATE`,
+`DELETE`, `INSERT`, DDL, `COPY ... FROM`, `DO`, `CALL` and similar).
+`WHERE action = 'DELETE'` is a read. SQL the guard cannot see counts as a
+change: `-f file.sql`, `\i`, an unresolved `$SQL`, or the output of another
+program. Pass such a query with `-c` or `< query.sql` to have it read. A read
+that calls a function with side effects (`SELECT setval(...)`) is not noticed,
+and `SELECT ... FOR UPDATE` counts as a change.
 
 ### Path patterns
 
@@ -234,7 +261,10 @@ misses:
   guard then assumes the old directory, so run the `cd` in a later call;
 - from a session outside the project, a path it cannot read in the command text,
   such as a brace list or the output of another command;
-- SQL inside a file that is already on the remote host (`psql -f fix.sql`);
+- a host behind an alias in `~/.ssh/config`, unless the alias is in the rule too;
+- changes to a database by other programs (`pg_restore`, `dropdb`, a migration);
+- `$(DC) build` with an unset `DC`. With `exec`, an unresolved first word is
+  read as `docker compose`;
 - protected files reached through a directory: `mv deploy old`, `git checkout .`,
   or `find ~ -name credentials.json -exec cat {} \;`;
 - changes to what runs the guards, such as the hook entries in
