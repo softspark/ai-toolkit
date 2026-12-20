@@ -4,7 +4,7 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.25.0"
+version: "1.25.1"
 created: "2026-03-27"
 last_updated: "2026-12-20"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
@@ -191,9 +191,11 @@ A project can add its own `deny` and `ask` rules to `guard-destructive.sh` and `
 | `ask` rule matches, nobody can answer | Blocked (exit 2) |
 | Rule file invalid, or `python3` missing | Commands and file edits blocked (exit 2); editing the rule file with a file tool stays allowed |
 
-A session counts as interactive only when the event is `PreToolUse`, `CLAUDE_CODE_ENTRYPOINT` is `cli`, `claude-vscode` or `claude-desktop`, and neither `CLAUDE_CODE_SESSION_ATTENDED=0`, `DISPATCH_SESSION_ID`, `CI` nor `dontAsk` mode says otherwise. Claude Code documents no such marker, so anything unknown is treated as headless.
+A session counts as interactive only when the event is `PreToolUse`, `CLAUDE_CODE_ENTRYPOINT` is `cli`, `claude-vscode` or `claude-desktop`, `CLAUDE_CODE_SESSION_ATTENDED` is `1`, and neither `DISPATCH_SESSION_ID`, `CI` nor `dontAsk` mode says otherwise. Claude Code documents no such marker, so anything unknown is treated as headless.
 
-`_project-guards.sh` looks for a rule file and starts Python only when one applies. `_guard_shell.py` reads the command line into simple commands without running it, `_guard_commands.py` follows wrappers, nested shells, `ssh` and containers, and `_guard_rules.py` validates and matches the rules. Schema, examples, validation and limits: [SOP: Project Guard Rules](../procedures/sop-project-guard-rules.md).
+State that cannot be determined (git fails, a branch switch that may not have run) counts as a match, never as permission.
+
+`_project-guards.sh` looks for a rule file at the session directory and at the paths the command or file tool names, and starts Python only when one may apply. `_guard_shell.py` reads the command line into simple commands without running it, `_guard_commands.py` follows wrappers, nested shells, `ssh` and containers, and `_guard_rules.py` validates and matches the rules. Schema, examples, validation and limits: [SOP: Project Guard Rules](../procedures/sop-project-guard-rules.md).
 
 ### UserPromptSubmit — `user-prompt-submit.sh`
 

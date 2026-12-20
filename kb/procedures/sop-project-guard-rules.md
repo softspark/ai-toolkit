@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.0.0"
+version: "1.1.0"
 created: "2026-12-20"
 last_updated: "2026-12-20"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -67,13 +67,27 @@ A complete example is `tests/fixtures/guards/play-reserve.json` in the
 | `message` | yes | Sentence shown to the user and to the agent |
 | `command` | one of the two | Command pattern, see below |
 | `path` | one of the two | Path pattern relative to the project root |
-| `branch` | no, `command` only | For `git push`, the branch written on the remote. For any other `git` command, the branch checked out where it runs |
+| `branch` | no, `command` only | For `git push`, the branch written on the remote. For any other command, the branch checked out where it runs |
 | `checkout` | no, `command` only | `main` or `worktree`: the kind of git checkout the command runs in |
 | `host` | no, `command` only | The command must run on this host through `ssh`. Compared with `user@host` and `host` |
 | `contains` | no, `command` only | Regular expression, case-insensitive, searched in the arguments and in what the command reads on stdin |
 
 All conditions of a rule must hold. When several rules match, `deny` wins.
-Unknown keys, a missing message or a bad value make the whole file invalid.
+Unknown or repeated keys, a missing message or a bad value make the whole file
+invalid.
+
+**Which branch counts.** A branch switch earlier in the same command line counts
+only when the later command cannot run without it: `git switch feat/x && git
+commit`, or a script under `set -e`. After `;`, a newline or `||` the switch may
+have failed, so the old and the new branch both count. Join the two with `&&`.
+A push without a refspec is followed through `remote.<name>.push`,
+`remote.<name>.mirror`, `push.default` and the branch's remote and upstream
+settings.
+
+**Unknown counts as matched.** When git fails in the repository (timeout, unsafe
+owner) or the branch cannot be told, `branch` and `checkout` hold, so the rule
+applies. A `cd` into a directory that does not exist leaves the command where it
+was, as in the shell.
 
 ### Command patterns
 
@@ -98,7 +112,7 @@ message, a `grep` pattern, an `echo`, a quoted here-document) do not match.
 `*` stays inside one directory, `**` crosses directories. Letter case is
 ignored and symlinks are followed. Reading a protected file stays allowed. In
 shell commands the guard sees redirections, `tee`, `cp`, `mv`, `rm`, `sed -i`,
-`dd`, `curl -o`, `git checkout` and similar writers.
+`dd`, `curl -o`, `wget -O`, `git checkout` and similar writers.
 
 ## 2. Validate it
 
@@ -125,9 +139,10 @@ cannot be re-included, so ignore its content instead:
 A worktree on a branch from before the file was added has no rules until that
 branch gets the commit.
 
-The lookup starts in the session's directory, the directory each command runs in
-and the directory of each written file, and goes up to the git root. All files
-found on the way apply. `~/.claude/guards.json` is never read.
+The lookup starts in the session's directory, the directory each command runs
+in, the directory of a script started by path and the directory of each written
+file, and goes up to the git root. All files found on the way apply, so a
+session outside the project is checked when it reaches into it. `~/.claude/guards.json` is never read.
 
 ## 4. Protect the rules themselves
 
@@ -151,7 +166,8 @@ session and is a `deny` everywhere else, so nothing waits for an answer:
 - injected skill commands (`PreSkillShellCommand`);
 - other editors that run these guards (Codex, Gemini, Augment, Devin, opencode).
 
-An unknown kind of session also counts as non-interactive. A `deny` cannot be
+A session that does not state that a person attends it
+(`CLAUDE_CODE_SESSION_ATTENDED=1`) also counts as non-interactive. A `deny` cannot be
 lifted from the conversation: the owner runs the command, or changes the rule.
 
 A command on a remote host is checked without knowing the branch or checkout
@@ -160,13 +176,24 @@ names the branch.
 
 ## What the rules cannot see
 
-The guard reads the command line; it does not run anything. It misses:
+The guard stops ordinary mistakes; it is not a sandbox, and a command written to
+get past it will. It reads the command line and does not run anything. It
+misses:
 
 - what a script or Makefile target does inside (`./ship.sh` that calls
   `make deploy`), so give wrappers their own rule;
 - code passed to an interpreter (`python3 -c "..."`) or downloaded and run;
 - names it cannot know before the command runs: output of most `$(...)`,
-  variables set elsewhere, words from `read`, and brace lists (`make {a,b}`);
+  variables set elsewhere, words from `read`, and brace lists (`make {a,b}`).
+  In `git push origin "$(...)"` the output is taken to be the current branch;
+- values built with `${x/a/b}`, `${x:1:2}`, `${x^^}`, `${!x}` or arithmetic, and
+  `printf` number and width formats. `${x#a}`, `${x%a}` and `${x:-a}` are read;
+- a branch moved without `git switch` or `git checkout` (`git branch -M main`,
+  `git symbolic-ref`), and push settings given inline (`git -c remote.x.push=…`);
+- a `cd` whose directory an unseen program creates in the same command line; the
+  guard then assumes the old directory, so run the `cd` in a later call;
+- from a session outside the project, a path it cannot read in the command text,
+  such as a brace list or the output of another command;
 - SQL inside a file that is already on the remote host (`psql -f fix.sql`);
 - other ways to the same result, such as `git merge` next to a `git commit` rule.
 
