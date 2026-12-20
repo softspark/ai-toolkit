@@ -135,7 +135,10 @@ def test_grok_agents_omit_model_and_preserve_unowned_collision(tmp_path: Path) -
     assert "model:" not in header
     assert "readonly: true" in header
 
-    writer = tmp_path / ".grok/agents/ai-toolkit-code-reviewer.md"
+    reviewer = tmp_path / ".grok/agents/ai-toolkit-code-reviewer.md"
+    assert "readonly: true" in reviewer.read_text(encoding="utf-8").split("---", 2)[1]
+
+    writer = tmp_path / ".grok/agents/ai-toolkit-test-engineer.md"
     writer_header = writer.read_text(encoding="utf-8").split("---", 2)[1]
     assert "readonly:" not in writer_header
 

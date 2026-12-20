@@ -36,7 +36,7 @@ path. An argument you cannot match to a row is such a name. Never review the dif
 below in its place. If `main` does not resolve, ask for the base instead
 of reviewing an empty diff.
 
-The `code-reviewer` agent has no shell, and a review changes no files. A long output
+The `code-reviewer` agent is read-only: it has no shell and cannot change files. A long output
 arrives as a file path: read that file. In a client that shows you a command instead
 of its output, run it. Anything else that needs a command goes into the report as the
 exact command for the caller to run.

@@ -25,6 +25,12 @@ def verdict_rule(path: Path) -> list[str]:
     return re.findall(r"^- .*\u2192 `[A-Za-z_]+`.*$", path.read_text(encoding="utf-8"), re.M)
 
 
+def test_code_reviewer_cannot_change_files() -> None:
+    tools = {tool.strip() for tool in frontmatter_field(AGENT, "tools").split(",")}
+
+    assert not tools & {"Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"}
+
+
 def test_agent_and_skill_share_one_verdict_rule() -> None:
     rule = verdict_rule(SKILL)
 
