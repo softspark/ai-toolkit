@@ -53,7 +53,8 @@ CONTAINER_OPTIONS = (
     "--network --net --entrypoint --index --label --memory --cpus --mount --add-host --hostname "
     "--platform --restart --cap-add --cap-drop --security-opt --tmpfs --ulimit --link --gpus --pull "
     "--pid --ipc --shm-size --device --dns --log-driver --log-opt --container --namespace --context "
-    "--file --project-name --profile --project-directory --host --kubeconfig"
+    "--file --project-name --profile --project-directory --host --kubeconfig --ansi --parallel --progress "
+    "--config --log-level"
 )
 SSH_OPTIONS = "-B -b -c -D -E -e -F -I -i -J -L -l -m -O -o -p -Q -R -S -W -w"
 GIT_OPTIONS = "-C -c --git-dir --work-tree --namespace --config-env --super-prefix"
@@ -80,6 +81,9 @@ class Segment:
     stdin: str
     # Branches the command may see; None is an unknown one.
     branches: tuple[str | None, ...] = (CURRENT,)
+    # False when stdin is only known in part.
+    stdin_known: bool = True
+    container: str | None = None
 
 
 def existing_directory(path: str) -> str:
@@ -311,6 +315,9 @@ class CommandResolver:
             self._ssh(argv, stdin, state, depth)
         elif program in CONTAINER_TOOLS:
             self._container(argv, stdin, state, depth)
+        elif argv[0].startswith("$") and "exec" in argv[1:]:
+            # An unset `$DC` or a makefile's `$(DC)` stands for `docker compose`.
+            self._container(["docker", "compose", *argv[1:]], stdin, state, depth)
         elif program == "git":
             self._git(argv, stdin, state, depth)
         elif program in ("make", "gmake"):
@@ -327,7 +334,7 @@ class CommandResolver:
         path = state.previous or state.cwd if target == "-" else os.path.expanduser(target)
         path = os.path.normpath(os.path.join(state.cwd, path))
         # A failing `cd` leaves the shell where it was, and `;` runs the next command there.
-        if state.host is None and not state.container and not os.path.isdir(path) and not self._creates(path):
+        if state.host is None and state.container is None and not os.path.isdir(path) and not self._creates(path):
             return
         state.previous, state.cwd = state.cwd, path
 
@@ -391,7 +398,8 @@ class CommandResolver:
         start = after_options(argv, SSH_OPTIONS)
         if start >= len(argv):
             return
-        remote = State(state.cwd, host=argv[start])
+        # Also written as ssh://user@host:port
+        remote = State(state.cwd, host=re.sub(r"^ssh://([^/:]*).*", r"\1", argv[start]))
         # ssh also accepts options between the host and the command.
         rest = argv[start:]
         rest = rest[after_options(rest, SSH_OPTIONS):]
@@ -401,18 +409,25 @@ class CommandResolver:
             self._nested(stdin.text, Output(), remote, depth)
 
     def _container(self, argv: list[str], stdin: Output, state: State, depth: int) -> None:
-        self._emit(argv, stdin, state)
-        self._files(os.path.basename(argv[0]), argv, state)
+        program = os.path.basename(argv[0])
+        self._files(program, argv, state)
         inner = argv[after_options(argv, CONTAINER_OPTIONS):]
-        if inner[:1] in (["compose"], ["container"]):
+        # Options before the subcommand are left out, so it has a fixed place.
+        subcommand = [program]
+        if program == "docker-compose":
+            subcommand = ["docker", "compose"]
+        elif inner[:1] in (["compose"], ["container"]):
+            subcommand.append(inner[0])
             inner = inner[after_options(inner, CONTAINER_OPTIONS):]
+        self._emit([*subcommand, *inner], stdin, state)
         if inner[:1] not in (["exec"], ["run"]):
             return
-        inner = inner[after_options(inner, CONTAINER_OPTIONS) + 1:]
+        inner = inner[after_options(inner, CONTAINER_OPTIONS):]
+        state = state.copy()
+        state.container = inner[0] if inner else ""
+        inner = inner[1:]
         if "--" in inner[:3]:
             inner = inner[inner.index("--") + 1:]
-        state = state.copy()
-        state.container = True
         self._resolve(inner, stdin, state, depth)
 
     def _make(self, argv: list[str], stdin: Output, state: State) -> None:
@@ -518,7 +533,8 @@ class CommandResolver:
 
     def _emit(self, argv: list[str], stdin: Output, state: State) -> None:
         if argv:
-            self.segments.append(Segment(tuple(argv), state.cwd, state.host, stdin.text, self._branches(state)))
+            self.segments.append(Segment(tuple(argv), state.cwd, state.host, stdin.text, self._branches(state),
+                                         stdin.exact, state.container))
 
     def _write(self, target: str, state: State) -> None:
         if state.host is not None or not target:
@@ -529,7 +545,7 @@ class CommandResolver:
             self.writes.extend(glob.glob(path)[:MAX_GLOB_MATCHES])
 
     def _read(self, names: list[str], walks: bool, state: State) -> None:
-        if state.host is not None or state.container:
+        if state.host is not None or state.container is not None:
             return
         for name in filter(None, names):
             path = os.path.join(state.cwd, os.path.expanduser(name))

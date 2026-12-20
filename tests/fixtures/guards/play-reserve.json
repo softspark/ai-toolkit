@@ -135,10 +135,29 @@
     {
       "id": "prod-sql-write",
       "command": "psql",
-      "host": "*play-reserve-prod*",
-      "contains": "\\b(UPDATE|DELETE|INSERT|ALTER|DROP|TRUNCATE)\\b(?!['\"])",
+      "host": ["*play-reserve-prod*", "203.0.113.10"],
+      "sql": "write",
       "decision": "ask",
       "message": "Zmiana danych w bazie produkcyjnej tylko za zgodą właściciela."
+    },
+    {
+      "id": "backup-restore",
+      "command": "python* -m backup restore",
+      "decision": "deny",
+      "message": "Ta komenda usuwa bazę, zanim odtworzy kopię. Odtwarzanie tylko według runbooka, do osobnej bazy."
+    },
+    {
+      "id": "composer-in-container",
+      "command": "composer*",
+      "container": "*symfony_app*",
+      "decision": "deny",
+      "message": "Nie uruchamiaj Composera w kontenerze API z podmontowanym kodem. Użyj `make api-composer-oneoff ARGS=\"...\"`."
+    },
+    {
+      "id": "compose-build",
+      "command": "docker compose build",
+      "decision": "deny",
+      "message": "Obrazy buduje tylko `make rebuild`, nigdy `docker compose build`."
     }
   ]
 }

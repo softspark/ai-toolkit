@@ -297,9 +297,29 @@ def test_comments_and_changed_values_are_not_commands(command: str, places: Plac
     assert decision(result) == "allow", result.stdout
 
 
-# -- production SQL pattern --------------------------------------------------------
+# -- SQL on production ---------------------------------------------------------------
 
 @pytest.mark.parametrize(("sql", "expected"), [
+    ("SELECT 1; DELETE", "ask"),
+    ("SELECT 'it''s'; DELETE FROM a", "ask"),
+    ("SELECT E'it\\'s'; DELETE FROM a WHERE b = 'c'", "ask"),
+    ("SELECT E'a\\'b DELETE'", "allow"),
+    ("SELECT 1 -- don't\n; DELETE FROM a WHERE b = 'c'", "ask"),
+    ("-- DELETE old rows later\nSELECT 1 /* UPDATE */", "allow"),
+    ("SELECT '-- '; DELETE FROM a", "ask"),
+    ("SELECT $$it's$$; DELETE FROM a WHERE b = 'c'", "ask"),
+    ("DO $$ BEGIN PERFORM 1; END $$", "ask"),
+    ("DO $x$ BEGIN EXECUTE 'UPDATE a SET b = 1'; END $x$", "ask"),
+    ("CREATE INDEX i ON a (b)", "ask"),
+    ("SELECT * INTO b FROM a", "ask"),
+    ("COPY a FROM STDIN", "ask"),
+    ("COPY (SELECT 1 FROM a) TO STDOUT", "allow"),
+    ("\\copy a from 'x.csv'", "ask"),
+    ("\\copy (select 1 from a) to 'x.csv'", "allow"),
+    ("\\i fix.sql", "ask"),
+    ("\\timing on\nSELECT 1", "allow"),
+    ("SELECT comment, do_not_call FROM a WHERE id = 'x'", "allow"),
+    ("SELECT 'DELETE", "ask"),
     ("SELECT 1 FROM a WHERE kind = 'UPDATE'", "allow"),
     ("SELECT 1 FROM a WHERE kind = 'DROP' AND x = 'INSERT'", "allow"),
     ("SELECT updated, deleted_at, \"delete\" FROM update_log", "allow"),
@@ -311,8 +331,105 @@ def test_comments_and_changed_values_are_not_commands(command: str, places: Plac
     ("update a set b = 'x'", "ask"),
     ("ALTER\nTABLE a ADD b int", "ask"),
 ])
-def test_example_sql_pattern(sql: str, expected: str, places: Places) -> None:
+def test_sql_from_a_here_document(sql: str, expected: str, places: Places) -> None:
     assert decision(bash(f"ssh {PROD} psql <<'SQL'\n{sql}\nSQL", places.main, places)) == expected
+
+
+@pytest.mark.parametrize("host", [PROD, "root@203.0.113.10", "203.0.113.10", "-l root 203.0.113.10",
+                                  "ssh://root@203.0.113.10:22", "-p 22 root@Play-Reserve-Prod.example.net"])
+def test_both_production_addresses_are_covered(host: str, places: Places) -> None:
+    assert decision(bash(f"ssh {host} \"psql -c 'update t set a=1'\"", places.main, places)) == "ask"
+    assert decision(bash(f"ssh {host} \"psql -c 'select 1'\"", places.main, places)) == "allow"
+
+
+@pytest.mark.parametrize(("arguments", "expected"), [
+    ("-c \"DELETE FROM t WHERE id = 5\"", "ask"),
+    ("-c \"update t set a=1\"", "ask"),
+    ("-tAc \"update t set a=1\"", "ask"),
+    ("-c\"update t set a=1\"", "ask"),
+    ("--command=\"update t set a=1\"", "ask"),
+    ("-c 'SELECT 1' -c 'SELECT 1; DELETE'", "ask"),
+    ("-d db -U u -c \"SELECT 1 FROM a WHERE action = 'DELETE'\"", "allow"),
+    ("-U update -c \"SELECT 1\"", "allow"),
+    ("-f fix.sql", "ask"),
+    ("-qf /tmp/report.sql", "ask"),
+    ("--file report.sql", "ask"),
+    ("-v 'q=DELETE FROM a' -c 'SELECT 1'", "ask"),
+    ("-c \"$SQL\"", "ask"),
+    ("-c \"SELECT 1 FROM a WHERE id = '$ID'\"", "allow"),
+    ("-l", "allow"),
+])
+def test_sql_from_arguments(arguments: str, expected: str, places: Places) -> None:
+    inner = f"docker compose exec -T symfony_database psql {arguments}"
+    assert decision(bash(f"ssh {PROD} <<'EOF'\n{inner}\nEOF", places.main, places)) == expected
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    ("cat fix.sql | ssh {prod} psql -f -", "ask"),
+    ("cat report.sql | ssh {prod} psql -f -", "allow"),
+    ("ssh {prod} psql < missing.sql", "ask"),
+    ("ssh {prod} psql < report.sql", "allow"),
+    ("./make-report.sh | ssh {prod} psql", "ask"),
+    ("ssh {prod} 'psql -c \"select 1\"' < /dev/null", "allow"),
+    ("ssh {prod} psql < /dev/null", "allow"),
+])
+def test_sql_from_stdin(command: str, expected: str, places: Places) -> None:
+    assert decision(bash(command.replace("{prod}", PROD), places.main, places)) == expected
+
+
+# -- PlayReserve's other hard rules ----------------------------------------------------
+
+@pytest.mark.parametrize("command", [
+    # restoring a backup drops the database
+    "python3 -m backup restore", "python -m backup restore latest", "python3 -u -m backup restore --yes",
+    "docker compose exec backup_database python3 -m backup restore",
+    "docker compose -f docker-compose.prod.yml exec -T backup_database sh -c 'python3 -m backup restore x'",
+    f"ssh {PROD} 'cd /opt/play-reserve && docker compose exec -T backup_database python3 -m backup restore x'",
+    # Composer in the API container with mounted code
+    "docker compose exec symfony_app composer install", "docker compose exec -T symfony_app composer update x/y",
+    "docker-compose exec symfony_app composer install", "docker exec -it play-reserve-symfony_app-1 composer install",
+    "docker compose -f a.yml --profile device exec -u www-data symfony_app sh -c 'cd /app && composer install'",
+    "docker compose exec symfony_app php /usr/bin/composer.phar install", "$(DC) exec symfony_app composer install",
+    "$DC exec -T symfony_app composer install", "DC='docker compose -f a.yml'; $DC exec symfony_app composer install",
+    "docker compose run --rm symfony_app composer install",
+    # images
+    "docker compose build", "docker compose build symfony_app", "docker compose -f a.yml --profile device build --no-cache",
+    "docker-compose build", "cd hetzner && docker compose build",
+])
+def test_hard_rules_of_play_reserve(command: str, places: Places) -> None:
+    for cwd in (places.main, places.worktree):
+        assert decision(bash(command, cwd, places)) == "deny"
+
+
+@pytest.mark.parametrize("command", [
+    "python3 -m backup list", "docker compose exec backup_database python3 -m backup verify", "grep -rn 'backup restore' kb",
+    "make api-composer-oneoff ARGS='update x/y'", "composer validate", "docker compose exec symfony_app cat composer.json",
+    "docker compose exec symfony_app php bin/console cache:clear", "docker compose exec symfony_http composer",
+    "make rebuild", "docker compose up -d", "docker compose exec node npm run build", "docker compose run --rm node build",
+    "docker build -t x .", "docker compose logs build", "docker compose config",
+])
+def test_neighbours_of_the_hard_rules_are_allowed(command: str, places: Places) -> None:
+    result = bash(command, places.main, places)
+    assert decision(result) == "allow", result.stderr
+
+
+def test_hard_rules_name_the_right_way(places: Places) -> None:
+    for command, advice in (("docker compose exec symfony_app composer install", "make api-composer-oneoff"),
+                            ("docker compose build", "make rebuild")):
+        assert advice in bash(command, places.main, places).stderr
+
+
+def test_contains_reads_arguments_and_stdin(project: Path, places: Places) -> None:
+    write_rules(project, rule(command="mysql", contains="\\bdrop\\b"))
+    for command, expected in (("mysql -e 'DROP VIEW v'", "deny"), ("echo 'DROP VIEW v' | mysql", "deny"),
+                              ("mysql -e 'SELECT 1'", "allow"), ("echo 'DROP VIEW v'", "allow")):
+        assert decision(bash(command, project, places)) == expected, command
+
+
+def test_docker_options_before_the_subcommand_do_not_hide_it(project: Path, places: Places) -> None:
+    write_rules(project, rule(command="docker build"))
+    assert decision(bash("docker -H tcp://x build .", project, places)) == "deny"
+    assert decision(bash("docker compose build", project, places)) == "allow"
 
 
 def test_reader_survives_unfinished_input(project: Path, places: Places) -> None:

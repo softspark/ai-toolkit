@@ -97,8 +97,8 @@ class State:
     cwd: str
     variables: dict[str, list[str]] = field(default_factory=dict)
     host: str | None = None
-    # Inside a container: its directories are not the ones on this disk.
-    container: bool = False
+    # Container or compose service; its directories are not the ones on this disk.
+    container: str | None = None
     previous: str = ""
     flow: Flow = field(default_factory=Flow)
 
@@ -138,6 +138,13 @@ def read_text(path: str) -> str:
         return ""
 
 
+def file_output(path: str) -> Output:
+    """Content of a file; not exact when the file cannot be read in full here."""
+    known = path == os.devnull or (os.access(path, os.R_OK) and os.path.isfile(path)
+                                   and os.path.getsize(path) <= MAX_FILE_BYTES)
+    return Output(read_text(path), known)
+
+
 def join_outputs(parts: list[Output]) -> Output:
     return Output("\n".join(p.text for p in parts if p.text), all(p.exact for p in parts))
 
@@ -157,7 +164,7 @@ def output_of(command: Simple, cwd: str) -> Output:
         return Output(printf(argv[1:]))
     if program == "which" or argv[:2] == ["command", "-v"]:
         return Output(argv[-1])
-    files = [command.stdin if word == "-" else Output(read_text(os.path.join(cwd, word)))
+    files = [command.stdin if word == "-" else file_output(os.path.join(cwd, word))
              for word in argv[1:] if word == "-" or not word.startswith("-")]
     if program == "cat":
         return join_outputs(files or [command.stdin])
@@ -375,7 +382,7 @@ class ShellReader:
             command.stdin = Output(target)
         elif operator == "<":
             command.reads.append(target)
-            command.stdin = Output(read_text(os.path.join(self.state.cwd, target)))
+            command.stdin = file_output(os.path.join(self.state.cwd, target))
         elif operator != "<&" and not re.fullmatch(r"[0-9]+-?|-", target):
             command.writes.append(target)
 

@@ -78,6 +78,7 @@ EXPECTED_HOOKS = [
     "_guard_commands.py",
     "_guard_rules.py",
     "_guard_shell.py",
+    "_guard_sql.py",
     "_project-guards.py",
     "_project-guards.sh",
     "_session-handoff.py",

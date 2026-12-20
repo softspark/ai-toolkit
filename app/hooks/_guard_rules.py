@@ -14,15 +14,20 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from _guard_commands import Segment, git_path, push_destinations, seen_branches
+from _guard_sql import psql_may_write
 
 RULE_FILE = os.path.join(".claude", "guards.json")
 SCHEMA_VERSION = 1
 DECISIONS = ("deny", "ask")
 CHECKOUTS = ("main", "worktree")
 REQUIRED = ("id", "decision", "message")
-CONDITIONS = ("branch", "checkout", "host", "contains")
+CONDITIONS = ("branch", "checkout", "host", "container", "contains", "sql")
+# These take one pattern or a list of them.
+LISTS = ("host", "container")
+CONTAINER_PROGRAMS = ("docker", "podman", "nerdctl")
 ACCESSES = ("write", "any")
 KNOWN_KEYS = frozenset({*REQUIRED, *CONDITIONS, "command", "path", "access"})
 # A path rule may name files in the user's home directory, never a fixed user.
@@ -41,8 +46,10 @@ class Rule:
     access: str = "write"
     branch: str = ""
     checkout: str = ""
-    host: str = ""
+    host: tuple[str, ...] = ()
+    container: tuple[str, ...] = ()
     contains: str = ""
+    sql: str = ""
 
 
 # Built in: the rules would mean little if they could be edited away.
@@ -60,13 +67,20 @@ class RuleFile:
     errors: list[str] = field(default_factory=list)
 
 
+def _is_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
 def _rule_errors(entry: object, label: str) -> list[str]:
     if not isinstance(entry, dict):
         return [f"{label}: must be an object"]
     errors = [f"{label}: unknown key '{key}'" for key in entry if key not in KNOWN_KEYS]
-    errors += [f"{label}: '{key}' must be a non-empty string" for key in sorted(KNOWN_KEYS)
-               if (key in entry or key in REQUIRED)
-               and not (isinstance(entry.get(key), str) and entry[key].strip())]
+    errors += [f"{label}: '{key}' must be a non-empty string" for key in sorted(KNOWN_KEYS.difference(LISTS))
+               if (key in entry or key in REQUIRED) and not _is_text(entry.get(key))]
+    for key in LISTS:
+        value = entry.get(key, "*")
+        if not (value and all(map(_is_text, value)) if isinstance(value, list) else _is_text(value)):
+            errors.append(f"{label}: '{key}' must be a non-empty string or a list of them")
     if ("command" in entry) == ("path" in entry):
         errors.append(f"{label}: needs exactly one of 'command' and 'path'")
     if "path" in entry:
@@ -79,6 +93,8 @@ def _rule_errors(entry: object, label: str) -> list[str]:
         errors.append(f"{label}: 'decision' must be one of: {', '.join(DECISIONS)}")
     if entry.get("checkout", "main") not in CHECKOUTS:
         errors.append(f"{label}: 'checkout' must be one of: {', '.join(CHECKOUTS)}")
+    if "sql" in entry and (entry["sql"] != "write" or entry.get("command", "").split()[0] != "psql"):
+        errors.append(f"{label}: 'sql' must be 'write' and works only with the command 'psql'")
     if entry.get("access", "write") not in ACCESSES:
         errors.append(f"{label}: 'access' must be one of: {', '.join(ACCESSES)}")
     if entry.get("path", "").removeprefix(HOME_PREFIX).startswith(("/", "~", "$", "./", "../")):
@@ -124,7 +140,12 @@ def parse_rules(text: str) -> tuple[list[Rule], list[str]]:
             if name in seen:
                 errors.append(f"{label}: duplicate id")
             seen.add(name)
-    return ([] if errors else [Rule(**entry) for entry in entries]), errors
+    return ([] if errors else [_rule(entry) for entry in entries]), errors
+
+
+def _rule(entry: dict[str, Any]) -> Rule:
+    lists = {key: tuple([entry[key]] if isinstance(entry[key], str) else entry[key]) for key in LISTS if key in entry}
+    return Rule(**{**entry, **lists})
 
 
 def load_rule_file(path: str) -> RuleFile:
@@ -222,8 +243,12 @@ def _argv_matches(pattern: str, segment: Segment) -> bool:
     elif not fnmatch.fnmatchcase(os.path.basename(segment.argv[0]), program):
         return False
     words = list(segment.argv[1:])
-    if program == "git" and wanted:
-        # The subcommand has a fixed place: `git log commit` is not a commit.
+    # The subcommand has a fixed place: `git log commit` is not a commit, and
+    # `docker compose exec app npm run build` is not a `docker compose build`.
+    fixed = 1 if program == "git" else 0
+    if program in CONTAINER_PROGRAMS:
+        fixed = 2 if words[:1] in (["compose"], ["container"]) else 1
+    for _ in range(min(fixed, len(wanted))):
         if not words or not fnmatch.fnmatchcase(words.pop(0), wanted.pop(0)):
             return False
     remaining = iter(words)
@@ -279,14 +304,21 @@ def _checkout_matches(rule: Rule, root: str, segment: Segment) -> bool:
     return rule.checkout == ("worktree" if own != common else "main")
 
 
+def _any_matches(names: tuple[str, ...], patterns: tuple[str, ...]) -> bool:
+    return any(name and fnmatch.fnmatchcase(name, pattern.lower()) for name in names for pattern in patterns)
+
+
 def command_matches(rule: Rule, root: str, segment: Segment) -> bool:
     if not _argv_matches(rule.command, segment):
         return False
     if rule.host:
-        host = segment.host or ""
-        names = (host, host.rpartition("@")[2])
-        if not host or not any(fnmatch.fnmatchcase(name, rule.host) for name in names):
+        host = (segment.host or "").lower()
+        if not host or not _any_matches((host, host.rpartition("@")[2]), rule.host):
             return False
+    if rule.container and not _any_matches((segment.container or "",), rule.container):
+        return False
+    if rule.sql and not psql_may_write(list(segment.argv), segment.stdin, segment.stdin_known):
+        return False
     if rule.contains:
         text = " ".join(segment.argv) + "\n" + segment.stdin
         if not re.search(rule.contains, text, re.IGNORECASE):

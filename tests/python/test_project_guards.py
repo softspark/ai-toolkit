@@ -417,6 +417,10 @@ INVALID = {
     "'access' works only with 'path'": rule(command="x", access="any"),
     "regular expression": rule(command="x", contains="("),
     "'command' must be": rule(command=["make"]),
+    "'host' must be a non-empty string or a list": rule(command="x", host=[]),
+    "'container' must be a non-empty string or a list": rule(command="x", container=["a", 1]),
+    "'sql' must be 'write'": rule(command="psql", sql="read"),
+    "only with the command 'psql'": rule(command="mysql", sql="write"),
     "must be an object": '{"version": 1, "rules": ["x"]}',
     "duplicate id": json.dumps({"version": 1, "rules": json.loads(rule(command="x"))["rules"] * 2}),
 }

@@ -164,6 +164,7 @@ HELPER_ASSETS = frozenset(
         "_guard_commands.py",
         "_guard_rules.py",
         "_guard_shell.py",
+        "_guard_sql.py",
         "_hook-io.sh",
         "_locate-toolkit.sh",
         "_profile-check.sh",
