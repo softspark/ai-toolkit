@@ -37,6 +37,11 @@ NAME_TOOLS = ("glob", "find", "ls", "list", "get", "search", "directory_tree")
 CONTENT_TOOLS = ("read", "grep", "view")
 REMOVING_TOOLS = ("move", "rename", "delete", "remove")
 PATH_KEYS = ("file_path", "path", "notebook_path", "source", "destination")
+# Claude Code settings can switch the guards off: user hooks run from the user's
+# file, and `disableAllHooks` in any settings file stops them.
+SETTINGS_RULE = Rule("guard-settings", "ask", "This changes the hooks in Claude Code's settings, which run the "
+                                              "guards. Only the owner decides that.")
+SETTINGS_NAMES = ("settings.json", "settings.local.json")
 
 
 class Project:
@@ -135,6 +140,57 @@ def check_reads(targets: list[tuple[str, bool]], project: Project) -> list[Rule]
     return hits
 
 
+def settings_keys(target: str) -> tuple[str, ...]:
+    """Keys of a Claude Code settings file that can switch the guards off; () for any other file."""
+    user = os.path.join(os.path.expanduser("~"), ".claude").lower()
+    for path in (os.path.normpath(target), os.path.realpath(target)):
+        folder, name = os.path.split(path.lower())
+        if name in SETTINGS_NAMES and os.path.basename(folder) == ".claude":
+            user_file = folder in (user, os.path.realpath(user))
+            return ("hooks", "disableAllHooks") if user_file else ("disableAllHooks",)
+    return ()
+
+
+def settings_object(text: str) -> dict[str, Any] | None:
+    if not text.strip():
+        return {}
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def edited_text(old: str, fields: dict[str, Any]) -> str | None:
+    """The file after a Write or an Edit, MultiEdit or MCP edit; None when that cannot be known."""
+    if isinstance(fields.get("content"), str):
+        return str(fields["content"])
+    edits = fields["edits"] if isinstance(fields.get("edits"), list) else [fields]
+    text = old
+    for edit in edits:
+        if not isinstance(edit, dict):
+            return None
+        before, after = edit.get("old_string", edit.get("oldText")), edit.get("new_string", edit.get("newText"))
+        if not isinstance(before, str) or not isinstance(after, str) or before not in text:
+            return None
+        text = text.replace(before, after) if edit.get("replace_all") else text.replace(before, after, 1)
+    return text
+
+
+def changes_settings(path: str, keys: tuple[str, ...], fields: dict[str, Any]) -> bool:
+    """True when a file tool changes one of `keys`, or when that cannot be told."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            old = handle.read()
+    except FileNotFoundError:
+        old = ""
+    except (OSError, UnicodeDecodeError):
+        return True
+    new = edited_text(old, fields)
+    before, after = settings_object(old) or {}, settings_object(new) if new is not None else None
+    return after is None or any(before.get(key) != after.get(key) for key in keys)
+
+
 def places(segment: Segment) -> list[str]:
     """Where a command runs and, when it names a script by path, where that is."""
     script = segment.argv[0]
@@ -146,7 +202,10 @@ def check_command(command: str, cwd: str, project: Project) -> tuple[list[Rule],
     resolver.read(command)
     hits, broken = check_paths(resolver.writes, project, resolver.removed)
     hits += [rule for rule in check_reads(resolver.reads, project) if rule not in hits]
-    broken += [item for item in project.session if item.errors and item not in broken]
+    # What a command writes into a settings file cannot be read off the line.
+    if any(settings_keys(path) for path in [*resolver.writes, *resolver.removed]):
+        hits.append(SETTINGS_RULE)
+    broken +=[item for item in project.session if item.errors and item not in broken]
     for segment in resolver.segments:
         for item in project.covering(*places(segment)) if segment.host is None else project.session:
             if item.errors and item not in broken:
@@ -183,9 +242,14 @@ def check_file_tool(payload: dict[str, Any], cwd: str, project: Project) -> tupl
     if name.startswith(CONTENT_TOOLS):
         walks = name.startswith("grep")
         return check_reads([(path, walks) for path in paths or [cwd]], project), []
-    hits, broken = check_paths(paths, project, paths if name.startswith(REMOVING_TOOLS) else [])
+    removing = name.startswith(REMOVING_TOOLS)
+    hits, broken = check_paths(paths, project, paths if removing else [])
+    fields = tool_input(payload)
+    if any(settings_keys(path) and (removing or changes_settings(path, settings_keys(path), fields))
+           for path in paths):
+        hits.append(SETTINGS_RULE)
     # A copy or a move shows the content at its new place.
-    source = tool_input(payload).get("source")
+    source = fields.get("source")
     if isinstance(source, str) and source:
         hits += check_reads([(os.path.join(cwd, os.path.expanduser(source)), True)], project)
     return hits, broken

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from test_project_guards import (  # noqa: F401
-    DISPATCH, HEADLESS, HOOKS, PROD, Places, bash, decision, file_tool, places, project, rule, run_hook,
+    DISPATCH, HEADLESS, HOOKS, INTERACTIVE, PROD, Places, bash, decision, file_tool, places, project, rule, run_hook,
     write_rules,
 )
 
@@ -139,7 +139,7 @@ def test_file_tools_on_the_rule_file_ask(project: Path, places: Places) -> None:
 def test_reading_the_rule_file_and_its_neighbours_stays_free(project: Path, places: Places) -> None:
     write_rules(project, rule(command="make deploy"))
     for command in ("cat .claude/guards.json", "git add .claude/guards.json", "git diff .claude", "rm .claude/other.json",
-                    "echo x > .claude/settings.json", "cp .claude/guards.json /tmp/x", "chmod +x run.sh"):
+                    "echo x > .claude/notes.json", "cp .claude/guards.json /tmp/x", "chmod +x run.sh"):
         assert decision(bash(command, project, places)) == "allow", command
 
 
@@ -183,3 +183,72 @@ def test_guard_scripts_from_inside_their_directory_and_through_file_tools(instal
         payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": str(places.other),
                    "tool_input": {"file_path": script}}
         assert decision(run_hook(str(installed / "guard-path.sh"), payload, places, DISPATCH)) == expected
+
+
+# -- Claude Code settings that run or stop the hooks ---------------------------------
+
+SETTINGS = '{\n  "model": "opus",\n  "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": []}]}\n}\n'
+
+
+@pytest.fixture
+def settings(places: Places) -> Path:
+    """The user's settings file with a hook entry, plus a project settings file."""
+    (places.home / ".claude").mkdir(exist_ok=True)
+    (places.home / ".claude/settings.json").write_text(SETTINGS, encoding="utf-8")
+    (places.other / ".claude").mkdir(exist_ok=True)
+    (places.other / ".claude/settings.json").write_text('{"model": "opus"}\n', encoding="utf-8")
+    return places.home / ".claude/settings.json"
+
+
+@pytest.mark.parametrize(("tool", "fields"), [
+    ("Edit", {"old_string": '"hooks": {', "new_string": '"hooks_off": {'}),
+    ("Edit", {"old_string": '"Bash"', "new_string": '"Nothing"'}),
+    ("Edit", {"old_string": '"model": "opus",', "new_string": '"model": "opus",\n  "disableAllHooks": true,'}),
+    ("MultiEdit", {"edits": [{"old_string": "opus", "new_string": "haiku"},
+                             {"old_string": "Bash", "new_string": "Read", "replace_all": True}]}),
+    ("Write", {"content": '{"model": "opus"}\n'}),
+    ("Edit", {"old_string": "not in the file", "new_string": "x"}),
+    ("Write", {"content": "not json"}),
+    ("mcp__filesystem__edit_file", {"edits": [{"oldText": '"Bash"', "newText": '"Read"'}]}),
+    ("mcp__filesystem__move_file", {"source": "~/.claude/settings.json", "destination": "/tmp/x"}),
+    ("NotebookEdit", {}),
+])
+def test_changing_the_user_hooks_asks(tool: str, fields: dict[str, object], places: Places, settings: Path) -> None:
+    fields = {"file_path": str(settings), "path": str(settings), **fields}
+    for session, expected in ((INTERACTIVE, "ask"), (DISPATCH, "ask"), (HEADLESS, "deny")):
+        assert decision(file_tool(tool, dict(fields), places.other, places, session)) == expected, session
+
+
+def test_other_changes_to_settings_stay_free(places: Places, settings: Path) -> None:
+    for tool, fields in (
+        ("Edit", {"file_path": str(settings), "old_string": '"opus"', "new_string": '"haiku"'}),
+        ("Write", {"file_path": str(settings), "content": SETTINGS.replace("opus", "haiku")}),
+        ("Write", {"file_path": str(places.other / ".claude/settings.json"),
+                   "content": '{"hooks": {"Stop": []}}'}),
+        ("Read", {"file_path": str(settings)}),
+    ):
+        assert decision(file_tool(tool, dict(fields), places.other, places, HEADLESS)) == "allow", (tool, fields)
+
+
+def test_turning_all_hooks_off_in_a_project_asks(places: Places, settings: Path) -> None:
+    for name in (".claude/settings.json", ".claude/settings.local.json"):
+        fields: dict[str, object] = {"file_path": str(places.other / name), "content": '{"disableAllHooks": true}'}
+        assert decision(file_tool("Write", fields, places.other, places)) == "ask", name
+        assert decision(file_tool("Write", fields, places.other, places, HEADLESS)) == "deny", name
+
+
+@pytest.mark.parametrize("command", [
+    "sed -i s/Bash/Read/ ~/.claude/settings.json",
+    "jq 'del(.hooks)' ~/.claude/settings.json > /tmp/s && mv /tmp/s ~/.claude/settings.json",
+    "echo '{}' > $HOME/.claude/settings.json", "rm ~/.claude/settings.json", "cd ~/.claude && rm settings.json",
+    "cp /tmp/s ~/.claude/settings*.json", "echo '{\"disableAllHooks\": true}' > .claude/settings.local.json",
+    "python3 -c pass > .claude/settings.json",
+])
+def test_commands_that_write_settings_ask(command: str, places: Places, settings: Path) -> None:
+    assert decision(bash(command, places.other, places)) == "ask"
+    assert decision(bash(command, places.other, places, HEADLESS)) == "deny"
+
+
+def test_reading_settings_stays_free(places: Places, settings: Path) -> None:
+    for command in ("cat ~/.claude/settings.json", "jq .hooks ~/.claude/settings.json", "cat .claude/settings.json"):
+        assert decision(bash(command, places.other, places, HEADLESS)) == "allow", command

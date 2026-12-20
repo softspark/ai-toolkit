@@ -56,6 +56,7 @@ _project_guards_named() {
     local text="$1" cwd="$2"
     case "$text" in
         *cd\ *|*pushd\ *|*\ -C*|*--directory*|*--git-dir*|*GIT_DIR*|*--chdir*|*\\\ *|*.softspark*) return 0 ;;
+        *.claude/*|*settings*.json*) return 0 ;; # Claude Code settings hold the hooks
     esac
     case "$cwd/" in "$PROJECT_GUARDS_DIR"/*) return 0 ;; esac
     _project_guards_words "$text" "$cwd" $' \t\r\n<>|;&()=`"\'' && return 0
@@ -104,7 +105,10 @@ project_guards_exit() {
         _project_guards_named "$text" "$cwd" && needed=1
     else
         while IFS= read -r target; do
-            [ -n "$target" ] && _project_guards_at "$target" "$cwd" && needed=1
+            case "$target" in
+                .claude/settings*.json|*/.claude/settings*.json) needed=1 ;;
+                ?*) _project_guards_at "$target" "$cwd" && needed=1 ;;
+            esac
         done <<< "$text"
     fi
     [ "$needed" -eq 1 ] || exit 0
