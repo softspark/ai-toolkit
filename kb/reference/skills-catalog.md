@@ -5,7 +5,7 @@ service: ai-toolkit
 tags: [skills, domain-knowledge, catalog, task-skills, hybrid-skills]
 version: "1.9.1"
 created: "2026-03-23"
-last_updated: "2026-12-02"
+last_updated: "2026-12-20"
 description: "Complete skills catalog with task, hybrid, and knowledge skills. Includes Codex adaptation notes, effort levels, skill-scoped hooks, executable scripts, security auditor, and persona presets."
 ---
 
@@ -79,7 +79,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | **debug** | `/debug` | xhigh | Record a symptom-specific check and rerun it together with the regression test |
 | **review** | `/review` | high | Review code changes: quality, security, performance (Tier 1 — single agent) |
 | **plan** | `/plan` | high | Create structured plan with task breakdown and agent assignments |
-| **refactor** | `/refactor` | high | Plan and execute code refactoring with safety checks (Tier 1 — single agent) |
+| **refactor** | `/refactor` | high | Plan and execute code refactoring with safety checks; splits very large source files by verdict, tests first, one move per commit (Tier 1 — single agent) |
 | **analyze** | `/analyze` | medium | Analyze code quality, complexity, and patterns |
 | **cve-scan** | `/cve-scan` | medium | Scan project dependencies for known CVEs using native audit tools (npm, pip, composer, cargo, go, ruby, dart) |
 | **docs** | `/docs` | high | Generate/update docs: README, API docs, architecture notes, changelogs (Tier 1 — single agent) |
@@ -328,6 +328,6 @@ Profile `offline-slm` in `manifest.json` — installs core only, then compiles.
 | **explain** | `scripts/dependency-graph.py` | Import graph → Mermaid |
 | **explain** | `scripts/pin_sources.py` | Check `path:line` sources against HEAD, permalinks |
 | **docs** | `scripts/doc-inventory.py` | Inventory docs, measure coverage |
-| **refactor** | `scripts/refactor-scan.py` | Detect code smells |
+| **refactor** | `scripts/refactor-scan.py` | Detect code smells; `--oversized` lists source files over a line limit |
 | **health** | `scripts/health_check.py` | JSON health report |
 | **analyze** | `scripts/complexity.py` | Code complexity metrics |
