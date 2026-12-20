@@ -15,7 +15,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-from _guard_commands import Segment, git_path, push_destinations
+from _guard_commands import Segment, git_path, push_destinations, seen_branches
 
 RULE_FILE = os.path.join(".claude", "guards.json")
 SCHEMA_VERSION = 1
@@ -70,16 +70,26 @@ def _rule_errors(entry: object, label: str) -> list[str]:
         errors.append(f"{label}: 'path' must be relative to the project root, without a leading './'")
     try:
         re.compile(entry.get("contains", ""))
-    except re.error as error:
+    except (re.error, OverflowError, RecursionError) as error:
         errors.append(f"{label}: 'contains' is not a valid regular expression: {error}")
     return errors
+
+
+def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Refuse a repeated key; JSON would silently keep only the last value."""
+    found: dict[str, object] = {}
+    for key, value in pairs:
+        if key in found:
+            raise ValueError(f"duplicate key '{key}'")
+        found[key] = value
+    return found
 
 
 def parse_rules(text: str) -> tuple[list[Rule], list[str]]:
     """Return the rules and every problem found; rules are empty on any problem."""
     try:
-        data = json.loads(text)
-    except ValueError as error:
+        data = json.loads(text, object_pairs_hook=_unique_keys)
+    except (ValueError, RecursionError) as error:
         return [], [f"not valid JSON: {error}"]
     if not isinstance(data, dict):
         return [], ["the top level must be an object"]
@@ -163,22 +173,40 @@ def _argv_matches(pattern: str, segment: Segment) -> bool:
     return all(any(fnmatch.fnmatchcase(word, item) for word in remaining) for item in wanted)
 
 
-def _same_repository(directory: str, root: str) -> bool:
-    common = git_path(directory, "--git-common-dir")
-    return common is not None and common == git_path(root, "--git-common-dir")
+# What git cannot tell counts as a match: a rule must not be skipped because git
+# timed out or refused the repository.
+
+def _has_repository(directory: str) -> bool:
+    """True below a `.git` entry, also when git itself cannot read it."""
+    while not os.path.lexists(os.path.join(directory, ".git")):
+        parent = os.path.dirname(directory)
+        if parent == directory:
+            return False
+        directory = parent
+    return True
+
+
+def _same_repository(directory: str, root: str) -> bool | None:
+    """None when git fails in a repository, so the answer is unknown."""
+    places = (os.path.abspath(directory), os.path.abspath(root))
+    found = [git_path(place, "--git-common-dir") for place in places]
+    if None not in found:
+        return found[0] == found[1]
+    outside = any(path is None and not _has_repository(place) for path, place in zip(found, places))
+    return False if outside else None
 
 
 def _branch_matches(rule: Rule, root: str, segment: Segment) -> bool:
-    if segment.host is None and not _same_repository(segment.cwd, root):
-        return False
+    if segment.host is None:
+        same = _same_repository(segment.cwd, root)
+        if same is not True:
+            return same is None
     is_push = segment.argv[:2] == ("git", "push")
-    branches = push_destinations(segment) if is_push else [segment.branch]
-    for branch in branches:
+    for branch in push_destinations(segment) if is_push else seen_branches(segment):
         if branch is None:
-            # Detached HEAD has no branch; a remote directory is unknown.
-            if segment.host is not None:
-                return True
-        elif fnmatch.fnmatchcase(branch, rule.branch) or fnmatch.fnmatchcase(rule.branch, branch):
+            return True
+        # An empty name is a detached HEAD, which is on no branch.
+        if branch and (fnmatch.fnmatchcase(branch, rule.branch) or fnmatch.fnmatchcase(rule.branch, branch)):
             return True
     return False
 
@@ -186,9 +214,12 @@ def _branch_matches(rule: Rule, root: str, segment: Segment) -> bool:
 def _checkout_matches(rule: Rule, root: str, segment: Segment) -> bool:
     if segment.host is not None:
         return True
-    directory = segment.cwd if _same_repository(segment.cwd, root) else root
-    is_worktree = git_path(directory, "--git-dir") != git_path(directory, "--git-common-dir")
-    return rule.checkout == ("worktree" if is_worktree else "main")
+    same = _same_repository(segment.cwd, root)
+    directory = segment.cwd if same else root
+    own, common = git_path(directory, "--git-dir"), git_path(directory, "--git-common-dir")
+    if same is None or ((own is None or common is None) and _has_repository(os.path.abspath(directory))):
+        return True
+    return rule.checkout == ("worktree" if own != common else "main")
 
 
 def command_matches(rule: Rule, root: str, segment: Segment) -> bool:

@@ -12,12 +12,15 @@ reported as its own command. Used by _project-guards.py.
 from __future__ import annotations
 
 import codecs
+import fnmatch
 import os
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 MAX_DEPTH = 25
+MAX_NESTED = 5000
+MAX_TRIM_LENGTH = 1000
 MAX_FILE_BYTES = 1_000_000
 UNKNOWN = "$(...)"
 WORD_END = frozenset(" \t\n;|&<>()")
@@ -26,10 +29,65 @@ ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=")
 REDIRECT = re.compile(r"(?:[0-9]+|&)?(?:<<<|<<-|<<|<&|<>|>>|>\||>&|<(?!\()|>(?!\())")
 RESERVED = frozenset("if then else elif do while until ! { } done fi esac function coproc".split())
 CLOSERS = frozenset({"}", "done", "fi", "esac"})
+CONDITIONS = frozenset({"if", "elif", "while", "until", "!"})
+# After these words it is open whether the commands before them ran.
+BRANCHES = frozenset({"else", "elif", "fi", "done", "esac"})
 
 
 class TooDeep(ValueError):
     """The command nests deeper than any real command does."""
+
+
+@dataclass
+class Flow:
+    """Tells which earlier commands must have succeeded for this one to run.
+
+    Commands joined by `&&` share a step. Any other separator starts a new one,
+    unless `set -e` ends the script when a lone command fails.
+    """
+
+    step: int = 0
+    last: int = 0
+    chained: bool = False
+    after_or: bool = False
+    errexit: bool = False
+    nested: int = 0
+    # Branch a switch left behind, valid only within the step it ran in.
+    certain: dict[str, tuple[int, str | None]] = field(default_factory=dict)
+
+    def new_step(self) -> None:
+        self.last += 1
+        self.step = self.last
+        self.chained = self.after_or = False
+
+    def end_command(self) -> None:
+        if not self.errexit or self.chained or self.after_or:
+            self.new_step()
+
+    def enter(self) -> tuple[Flow, dict[str, tuple[int, str | None]]]:
+        """Start a nested list; it sees what is certain in the outer step."""
+        self.nested += 1
+        if self.nested > MAX_NESTED:
+            raise TooDeep("command has too many nested parts to check")
+        outer = replace(self)
+        self.new_step()
+        self.errexit = False
+        known = {key: (self.step, branch) for key, (step, branch) in self.certain.items() if step == outer.step}
+        self.certain = dict(known)
+        return outer, known
+
+    def leave(self, outer: Flow, known: dict[str, tuple[int, str | None]]) -> None:
+        """Continue the outer step with the switches the nested list ended on."""
+        certain = dict(outer.certain)
+        for key, entry in self.certain.items():
+            if entry is known.get(key):
+                continue
+            if entry[0] == self.step and not outer.after_or:
+                certain[key] = (outer.step, entry[1])
+            else:
+                certain.pop(key, None)
+        self.step, self.chained, self.after_or = outer.step, outer.chained, outer.after_or
+        self.errexit, self.certain = outer.errexit, certain
 
 
 @dataclass
@@ -39,9 +97,13 @@ class State:
     cwd: str
     variables: dict[str, list[str]] = field(default_factory=dict)
     host: str | None = None
+    # Inside a container: its directories are not the ones on this disk.
+    container: bool = False
+    previous: str = ""
+    flow: Flow = field(default_factory=Flow)
 
     def copy(self) -> State:
-        return State(self.cwd, dict(self.variables), self.host)
+        return replace(self, variables=dict(self.variables))
 
 
 @dataclass(frozen=True)
@@ -85,17 +147,61 @@ def output_of(command: Simple, cwd: str) -> Output:
     if not argv:
         return command.stdin
     program = os.path.basename(argv[0])
-    if program in ("echo", "printf"):
-        words = argv[1:]
+    if program == "echo":
+        words, escapes = argv[1:], False
         while words and re.fullmatch(r"-[neE]+", words[0]):
-            words = words[1:]
-        return Output(" ".join(words))
+            escapes = escapes or "e" in words.pop(0)
+        return Output(unescape(" ".join(words)) if escapes else " ".join(words))
+    if program == "printf":
+        return Output(printf(argv[1:]))
     if program == "which" or argv[:2] == ["command", "-v"]:
         return Output(argv[-1])
-    files = [read_text(os.path.join(cwd, word)) for word in argv[1:] if not word.startswith("-")]
+    files = [command.stdin if word == "-" else Output(read_text(os.path.join(cwd, word)))
+             for word in argv[1:] if word == "-" or not word.startswith("-")]
     if program == "cat":
-        return join_outputs([Output(text) for text in files] or [command.stdin])
-    return Output("\n".join([" ".join(argv), *files, command.stdin.text]), exact=False)
+        return join_outputs(files or [command.stdin])
+    return Output("\n".join([" ".join(argv), *(item.text for item in files), command.stdin.text]), exact=False)
+
+
+def unescape(text: str) -> str:
+    """Resolve the escapes echo -e and printf share, as far as they split words."""
+    return re.sub(r"\\([nrt\\])", lambda match: {"n": "\n", "r": "\r", "t": "\t", "\\": "\\"}[match.group(1)], text)
+
+
+def printf(words: list[str]) -> str:
+    """What printf prints; width and number formatting are left out."""
+    words = words[1:] if words[:1] == ["--"] else words
+    if not words:
+        return ""
+    template = re.split(r"(%[-+ #0-9.]*[a-zA-Z%])", words[0])
+    values = words[1:]
+    printed: list[str] = []
+    while True:
+        before = len(values)
+        for part in template:
+            if not re.fullmatch(r"%[-+ #0-9.]*[a-zA-Z%]", part):
+                printed.append(unescape(part))
+            elif part.endswith("%"):
+                printed.append("%")
+            elif values:
+                printed.append(values.pop(0))
+        # The format repeats until it has used every value.
+        if not values or len(values) == before:
+            return "".join(printed)
+
+
+def trim(value: str, operator: str, pattern: str) -> str:
+    """`${value#pattern}` and its relatives `##`, `%` and `%%`."""
+    cuts = range(len(value) + 1)
+    if operator[0] == "#":
+        for cut in reversed(cuts) if operator == "##" else cuts:
+            if fnmatch.fnmatchcase(value[:cut], pattern):
+                return value[cut:]
+    else:
+        for cut in cuts if operator == "%%" else reversed(cuts):
+            if fnmatch.fnmatchcase(value[cut:], pattern):
+                return value[:cut]
+    return value
 
 
 class ShellReader:
@@ -111,30 +217,58 @@ class ShellReader:
         self.pos = 0
         self.heredocs_end = 0
         self.heredoc_line = -1
+        self.line_ended = False
 
     # -- lists and pipelines -------------------------------------------------
 
     def run(self, stdin: Output | None = None, closer: str = "") -> Output:
         """Read commands up to `closer` (or the end) and return their output."""
-        given = stdin or Output()
+        outer, known = self.state.flow.enter()
+        try:
+            return self._list(stdin or Output(), closer)
+        finally:
+            self.state.flow.leave(outer, known)
+
+    def _list(self, given: Output, closer: str) -> Output:
         feed, outputs = given, [Output()]
+        after_command = False
         while self._skip_blank():
+            if self.line_ended and after_command:
+                self.state.flow.end_command()
+                after_command = False
+                feed = given
             char = self.text[self.pos]
             if char == closer:
                 self.pos += 1
                 break
-            if char == "|" and not self.text.startswith("||", self.pos):
-                self.pos += 2 if self.text.startswith("|&", self.pos) else 1
-                feed = outputs.pop() if outputs else given
-            elif char in ";&|)" and not REDIRECT.match(self.text, self.pos):
-                self.pos += 1
-                feed = given
-            elif char == "(":
+            if char in ";&|)" and not REDIRECT.match(self.text, self.pos):
+                piped = self._operator()
+                feed = (outputs.pop() if outputs else given) if piped else given
+                after_command = False
+                continue
+            if char == "(":
                 self.pos += 1
                 outputs.append(self._nested(feed, ")"))
             else:
                 self._simple(feed, outputs)
+            after_command = True
         return join_outputs(outputs)
+
+    def _operator(self) -> bool:
+        """Step over a separator; True when it is a pipe."""
+        flow = self.state.flow
+        operator = self.text[self.pos:self.pos + 2]
+        if operator not in ("&&", "||", "|&", ";;"):
+            operator = operator[:1]
+        self.pos += len(operator)
+        if operator == "&&":
+            flow.chained = True
+        elif operator == ";":
+            flow.end_command()
+        else:
+            flow.new_step()
+            flow.after_or = operator == "||"
+        return operator in ("|", "|&")
 
     def _nested(self, stdin: Output, closer: str) -> Output:
         """Read a subshell: its directory and variables do not leak out."""
@@ -150,20 +284,25 @@ class ShellReader:
 
     def _skip_blank(self) -> bool:
         """Move to the next command; False at the end of the text."""
+        self.line_ended = False
         while self.pos < len(self.text):
             char = self.text[self.pos]
             if char == "\n":
                 self._newline()
+                self.line_ended = True
             elif char in " \t\r":
                 self.pos += 1
             elif self.text.startswith("\\\n", self.pos):
                 self.pos += 2
             elif char == "#":
-                end = self.text.find("\n", self.pos)
-                self.pos = len(self.text) if end < 0 else end
+                self._comment()
             else:
                 return True
         return False
+
+    def _comment(self) -> None:
+        end = self.text.find("\n", self.pos)
+        self.pos = len(self.text) if end < 0 else end
 
     def _newline(self) -> None:
         """Step over a line end and the here-document bodies below it."""
@@ -189,8 +328,12 @@ class ShellReader:
                 self.pos += 2
             elif char in "\n;|&)":
                 break
+            elif char == "#":
+                self._comment()
             elif char == "(":
                 # `name()` starts a function body, which is read as commands.
+                # It may run later or never, so `set -e` proves nothing from here.
+                self.state.flow.errexit = False
                 self.pos += 1
                 command.words.clear()
                 break
@@ -235,9 +378,7 @@ class ShellReader:
             command.writes.append(target)
 
     def _heredoc(self, strip_tabs: bool) -> Output:
-        start = self.pos
-        delimiter = " ".join(self._word())
-        quoted = any(char in "'\"\\" for char in self.text[start:self.pos])
+        delimiter, quoted = self._delimiter()
         if self.heredoc_line < self.pos:
             self.heredoc_line = self.text.find("\n", self.pos)
             self.heredocs_end = self.heredoc_line + 1
@@ -258,16 +399,38 @@ class ShellReader:
         text = "\n".join(body)
         return Output(text if quoted else self._expand_text(text))
 
+    def _delimiter(self) -> tuple[str, bool]:
+        """Read a here-document delimiter: quotes are removed, nothing expands."""
+        delimiter, quoted = "", False
+        while self.pos < len(self.text) and self.text[self.pos] not in WORD_END:
+            char = self.text[self.pos]
+            if char in "'\"":
+                delimiter, quoted = delimiter + self._until(char), True
+            elif char == "\\":
+                delimiter, quoted = delimiter + self.text[self.pos + 1:self.pos + 2], True
+                self.pos += 2
+            else:
+                delimiter += char
+                self.pos += 1
+        return delimiter, quoted
+
     def _expand_text(self, text: str) -> str:
         """Expand an unquoted here-document body; its $(...) parts do run."""
         reader = ShellReader(text, self.state, self.handler, self.depth + 1)
         return " ".join(reader._double_quoted(closer=""))
 
     def _finish(self, command: Simple, outputs: list[Output]) -> None:
+        flow = self.state.flow
         while command.words and command.words[0] in RESERVED:
-            if command.words.pop(0) in CLOSERS:
+            word = command.words.pop(0)
+            if word in CLOSERS:
                 # `{ a; b; } | c` feeds everything the block printed to c.
                 outputs[:] = [join_outputs(outputs)]
+            if word in BRANCHES:
+                flow.new_step()
+            if word in CONDITIONS:
+                # `set -e` does not stop the script when a condition fails.
+                flow.chained = True
         words = command.words
         if words[:1] in (["for"], ["select"]) and len(words) > 1:
             # One pass over every value is enough to see each command.
@@ -374,9 +537,7 @@ class ShellReader:
             reader = ShellReader(inner, self.state.copy(), self.handler, self.depth + 1)
             return self._known(reader.run())
         if text.startswith("$((", self.pos):
-            end = text.find("))", self.pos)
-            self.pos = len(text) if end < 0 else end + 2
-            return ["0"]
+            return self._arithmetic()
         if text.startswith("$(", self.pos):
             self.pos += 2
             return self._known(self._nested(Output(), ")"))
@@ -387,27 +548,67 @@ class ShellReader:
             self.pos += 1
             return ["$"]
         self.pos = name.end()
-        return self._variable(name.group(), "$" + name.group())
+        return self._lookup(name.group()) or ["$" + name.group()]
 
     @staticmethod
     def _known(output: Output) -> list[str]:
         return [output.text if output.exact and output.text else UNKNOWN]
 
+    def _arithmetic(self) -> list[str]:
+        """Read `$((...))`; commands inside it run, its value is not needed."""
+        start = self.pos
+        self.pos += 3
+        depth = 0
+        while self.pos < len(self.text):
+            char = self.text[self.pos]
+            if char in "$`":
+                self._expansion()
+                continue
+            if char == ")" and depth == 0:
+                if self.text.startswith("))", self.pos):
+                    self.pos += 2
+                    break
+                # `$((a) | b)` is a command substitution that starts a subshell.
+                self.pos = start + 2
+                return self._known(self._nested(Output(), ")"))
+            depth += {"(": 1, ")": -1}.get(char, 0)
+            self.pos += 1
+        return ["0"]
+
     def _braced(self) -> list[str]:
         start = self.pos
         name = NAME.match(self.text, start + 2)
         self.pos = name.end() if name else start + 2
-        rest = self._double_quoted(closer="}")
+        rest = " ".join(self._double_quoted(closer="}"))
+        unknown = self.text[start:self.pos]
         if name is None:
-            return [self.text[start:self.pos]]
-        fallback = rest[0][2:] if rest[0][:2] in (":-", ":=") else rest[0][1:] if rest[0][:1] in "-=" else ""
-        return self._variable(name.group(), fallback or self.text[start:self.pos])
+            return [unknown]
+        return self._parameter(self._lookup(name.group()), rest, unknown)
 
-    def _variable(self, name: str, unknown: str) -> list[str]:
+    @staticmethod
+    def _parameter(values: list[str] | None, rest: str, unknown: str) -> list[str]:
+        """Apply what follows the name in `${name...}`."""
+        if rest in ("", "[@]", "[*]"):
+            return values or [unknown]
+        index = re.fullmatch(r"\[([0-9]+)\]", rest)
+        if index and values is not None:
+            return values[int(index.group(1)):][:1] or [""]
+        operator = re.match(r":?[-=+?]|##?|%%?", rest)
+        if operator is None:
+            return [unknown]
+        word = rest[operator.end():]
+        sign = operator.group()
+        is_empty = values is None or (sign[0] == ":" and not any(values))
+        if sign[-1] in "-=":
+            return [word] if is_empty else values or [""]
+        if sign[-1] == "+":
+            return [""] if values is not None and is_empty else [word]
+        if values is None or sign[-1] == "?" or any(len(value) > MAX_TRIM_LENGTH for value in values):
+            return values or [unknown]
+        return [trim(value, sign, word) for value in values]
+
+    def _lookup(self, name: str) -> list[str] | None:
         if name in self.state.variables:
             return self.state.variables[name] or [""]
-        if name == "PWD":
-            return [self.state.cwd]
-        if name == "HOME":
-            return [os.path.expanduser("~")]
-        return [unknown]
+        known = {"PWD": self.state.cwd, "HOME": os.path.expanduser("~")}
+        return [known[name]] if name in known else None
