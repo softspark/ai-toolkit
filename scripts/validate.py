@@ -30,6 +30,7 @@ from _common import toolkit_dir as default_toolkit_dir, frontmatter_field
 from frontmatter import FrontmatterError, parse_scalar
 from plugin_schema import validate_manifest as _validate_plugin_manifest_schema
 from plugin_schema import validate_references as _validate_plugin_references
+from tool_access import MCP_TOOL, agent_problems, skill_problems, tool_entries
 
 
 # ---------------------------------------------------------------------------
@@ -44,19 +45,6 @@ VALID_TOOLS = frozenset({
     "NotebookEdit", "ExitPlanMode", "EnterPlanMode",
     "ExitWorktree", "EnterWorktree", "RemoteTrigger",
 })
-
-# `mcp__server__tool`, or `mcp__server__*` for every tool of one server.
-MCP_TOOL = re.compile(r"mcp__[A-Za-z0-9_-]+__(?:\*|[A-Za-z0-9_-]+)")
-
-# A knowledge-base tool written as a call in an agent body.
-KB_TOOL_CALL = re.compile(
-    r"(?<![\w.])(smart_query|hybrid_search_kb|get_document|crag_search|multi_hop_search|verify_answer)\("
-)
-
-# Claude Code runs these before the model sees the skill, so they need no tool
-# in the agent, only the pre-approval in allowed-tools.
-INJECTED_COMMAND = re.compile(r"(?<!\S)!`[^`\n]+`")
-SKILL_SCRIPT = re.compile(r"\$\{CLAUDE_SKILL_DIR\}/scripts/([\w.-]+)")
 
 VALID_HOOK_EVENTS = frozenset({
     # Core lifecycle
@@ -760,6 +748,16 @@ class ValidationResult:
         self.warnings += 1
 
 
+def _validate_agent_tools(filepath: Path, fm_lines: list[str], vr: ValidationResult) -> None:
+    """Tool names must exist, and the tools the instructions call must be listed."""
+    name = filepath.stem
+    for tool in tool_entries(_fm_field(fm_lines, "tools")):
+        if tool not in VALID_TOOLS and not MCP_TOOL.fullmatch(tool):
+            vr.warn(f"agent/{name}.md: unknown tool '{tool}' (not a standard Claude Code tool)")
+    for problem in agent_problems(filepath):
+        vr.error(f"agent/{name}.md: {problem}")
+
+
 def validate_agents(tk_dir: Path, vr: ValidationResult) -> int:
     """Validate agent .md files. Returns agent count."""
     print("## Agents")
@@ -795,20 +793,7 @@ def validate_agents(tk_dir: Path, vr: ValidationResult) -> int:
                 if not (tk_dir / "app" / "skills" / skill / "SKILL.md").is_file():
                     vr.warn(f"{name} - References non-existent skill: {skill}")
 
-        # Check tool names against whitelist
-        tools_val = _fm_field(fm_lines, "tools")
-        if tools_val:
-            for tool in (t.strip() for t in tools_val.split(",")):
-                if not tool:
-                    continue
-                if tool not in VALID_TOOLS and not MCP_TOOL.fullmatch(tool):
-                    vr.warn(f"agent/{name}.md: unknown tool '{tool}' (not a standard Claude Code tool)")
-            kb_call = KB_TOOL_CALL.search(_body_text(filepath))
-            if kb_call and "mcp__" not in tools_val:
-                vr.error(
-                    f"agent/{name}.md: tells the agent to call {kb_call.group(1)}() but 'tools' lists "
-                    f"no MCP tool - add mcp__rag-mcp__* or drop the instruction"
-                )
+        _validate_agent_tools(filepath, fm_lines, vr)
 
     print(f"  Found: {agent_count} agents")
     print()
@@ -922,71 +907,13 @@ def _validate_skill_script_invocations(skill_path: Path, vr: ValidationResult) -
                 )
 
 
-def _body_text(filepath: Path) -> str:
-    """Text after the frontmatter block."""
-    parts = re.split(r"^---[ \t]*$", filepath.read_text(encoding="utf-8"), maxsplit=2, flags=re.M)
-    return parts[2] if len(parts) == 3 else parts[-1]
-
-
-def _tool_entries(value: str) -> list[str]:
-    """Split a tool list on commas, keeping `Bash(a, b)` in one piece."""
-    return [entry.strip() for entry in re.split(r",(?![^(]*\))", value) if entry.strip()]
-
-
-def _allows_script(entries: list[str], script: str) -> bool:
-    """True when an allowed-tools entry lets the skill run this bundled script."""
-    for entry in entries:
-        if entry == "Bash":
-            return True
-        if entry.startswith("Bash(") and (f"/scripts/{script}" in entry or "/scripts/*" in entry):
-            return True
-    return False
-
-
-def _validate_skill_tool_access(tk_dir: Path, skill_path: Path,
-                                fm_lines: list[str], vr: ValidationResult) -> None:
-    """A skill must be able to use the tools its own instructions need.
-
-    Two different failures. `allowed-tools` pre-approves: without Bash there, a
-    bundled script stops at a permission prompt, or is refused when nobody can
-    answer one. An agent's `tools` is a hard limit: a skill that forks into an
-    agent without a tool can never use it, whatever the skill allows.
-    """
-    name = skill_path.name
-    allowed = _tool_entries(_fm_field(fm_lines, "allowed-tools"))
-    text = "\n".join(_body_text(path) for path in sorted(skill_path.rglob("*.md")))
-
-    if allowed:
-        for script in sorted(set(SKILL_SCRIPT.findall(text))):
-            if not _allows_script(allowed, script):
-                vr.error(
-                    f"skills/{name}/SKILL.md: runs {script} but allowed-tools has no Bash for it - "
-                    f"add Bash(python3 ${{CLAUDE_SKILL_DIR}}/scripts/{script} *) or Bash"
-                )
-
-    agent = _fm_field(fm_lines, "agent").strip()
-    agent_file = tk_dir / "app" / "agents" / f"{agent}.md"
-    if _fm_field(fm_lines, "context").strip() != "fork" or not agent or not agent_file.is_file():
-        return
-    agent_tools = {
-        entry.split("(", 1)[0]
-        for entry in _tool_entries(_fm_field(_parse_frontmatter_lines(agent_file), "tools"))
-    }
-    if not agent_tools or "*" in agent_tools:
-        return  # no list: the agent inherits every tool
-
-    needed = {entry.split("(", 1)[0] for entry in allowed}
-    if SKILL_SCRIPT.search(INJECTED_COMMAND.sub("", text)):
-        needed.add("Bash")
-    elif INJECTED_COMMAND.search(text):
-        needed.discard("Bash")
-    if "Bash" in agent_tools:
-        needed -= {"Grep", "Glob"}  # Claude Code searches through Bash when an agent has it
-    for tool in sorted(needed - agent_tools):
-        vr.error(
-            f"skills/{name}/SKILL.md: needs {tool}, but it forks into agent '{agent}', "
-            f"whose tools do not include it"
-        )
+def _validate_skill_tool_access(tk_dir: Path, skill_path: Path, vr: ValidationResult) -> None:
+    """A skill must be able to use the tools its own instructions need."""
+    errors, warnings = skill_problems(skill_path, tk_dir / "app" / "agents")
+    for problem in errors:
+        vr.error(f"skills/{skill_path.name}/SKILL.md: {problem}")
+    for problem in warnings:
+        vr.warn(f"skills/{skill_path.name}/SKILL.md: {problem}")
 
 
 def _validate_skill_references(tk_dir: Path, skill_path: Path,
@@ -1023,7 +950,7 @@ def _validate_skill_references(tk_dir: Path, skill_path: Path,
         vr.warn(f"{name} - Uses deprecated 'run-mode' field (rename to 'context:')")
 
     _validate_skill_script_invocations(skill_path, vr)
-    _validate_skill_tool_access(tk_dir, skill_path, fm_lines, vr)
+    _validate_skill_tool_access(tk_dir, skill_path, vr)
 
     ref_dir = skill_path / "reference"
     if ref_dir.is_dir():
