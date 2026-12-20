@@ -79,7 +79,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | **debug** | `/debug` | xhigh | Record a symptom-specific check and rerun it together with the regression test |
 | **review** | `/review` | high | Review code changes: quality, security, performance (Tier 1 — single agent) |
 | **plan** | `/plan` | high | Create structured plan with task breakdown and agent assignments |
-| **refactor** | `/refactor` | high | Plan and execute code refactoring with safety checks; splits very large source files by verdict, tests first, one move per commit (Tier 1 — single agent) |
+| **refactor** | `/refactor` | high | Plan and execute code refactoring with safety checks; splits very large source files by verdict, tests first, one move per commit (Tier 1 — single agent, `code-archaeologist`) |
 | **analyze** | `/analyze` | medium | Analyze code quality, complexity, and patterns |
 | **cve-scan** | `/cve-scan` | medium | Scan project dependencies for known CVEs using native audit tools (npm, pip, composer, cargo, go, ruby, dart) |
 | **docs** | `/docs` | high | Generate/update docs: README, API docs, architecture notes, changelogs (Tier 1 — single agent) |

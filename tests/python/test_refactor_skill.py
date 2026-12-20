@@ -132,6 +132,22 @@ def test_invalid_limit_is_a_usage_error(args: list[str]) -> None:
     assert "--max-lines" in result.stderr
 
 
+def frontmatter_value(path: Path, key: str) -> str:
+    for line in path.read_text(encoding="utf-8").split("---", 2)[1].splitlines():
+        if line.startswith(f"{key}:"):
+            return line.split(":", 1)[1].strip()
+    raise AssertionError(f"{path}: no {key} in the frontmatter")
+
+
+def test_skill_agent_can_run_the_scan_and_write_new_modules() -> None:
+    agent = frontmatter_value(SKILL / "SKILL.md", "agent")
+    assert agent == "code-archaeologist"
+    agent_file = SKILL.parents[1] / "agents" / f"{agent}.md"
+    for path, key in ((agent_file, "tools"), (SKILL / "SKILL.md", "allowed-tools")):
+        tools = set(frontmatter_value(path, key).split(", "))
+        assert {"Read", "Write", "Edit", "Bash"} <= tools, path
+
+
 def test_skill_links_the_reference_and_the_scan_option() -> None:
     body = (SKILL / "SKILL.md").read_text(encoding="utf-8")
     assert "(reference/large-file-split.md)" in body

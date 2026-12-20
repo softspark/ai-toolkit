@@ -4,9 +4,9 @@ description: "Refactors code for quality and maintainability. Triggers: refactor
 user-invocable: true
 effort: high
 argument-hint: "[target and goal]"
-agent: code-reviewer
+agent: code-archaeologist
 context: fork
-allowed-tools: Read, Edit, Grep, Glob, Bash
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 
 # Refactor Code
