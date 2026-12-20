@@ -84,16 +84,16 @@ SKILLS_DIR="$TOOLKIT_DIR/app/skills"
 @test "agent tool names are valid Claude Code tools" {
     VALID_TOOLS="Read Write Edit Bash Grep Glob Agent WebSearch WebFetch TodoRead TodoWrite TeamCreate TeamDelete SendMessage TaskCreate TaskList TaskUpdate TaskGet TaskOutput TaskStop NotebookEdit ExitPlanMode EnterPlanMode ExitWorktree EnterWorktree RemoteTrigger"
     invalid=0
-    set -f # a trailing * in mcp__server__* is a tool pattern, not a file glob
-    for f in $(find "$AGENTS_DIR" -maxdepth 1 -name '*.md'); do
-        [ -f "$f" ] || continue
+    checked=0
+    for f in "$AGENTS_DIR"/*.md; do
         tools=$(awk '/^---/{fc++; next} fc==1 && /^tools:/{gsub(/^tools:[[:space:]]*/,""); print; exit}' "$f")
-        [ -z "$tools" ] && continue
-        for tool in $(echo "$tools" | tr ',' '\n' | tr -d ' '); do
-            [ -z "$tool" ] && continue
+        IFS=', ' read -ra entries <<< "$tools" # no globbing: a tool may end in *
+        for tool in "${entries[@]}"; do
+            checked=$((checked+1))
             [[ "$tool" =~ ^mcp__[A-Za-z0-9_-]+__(\*|[A-Za-z0-9_-]+)$ ]] && continue
-            echo " $VALID_TOOLS " | grep -q " $tool " || { echo "INVALID tool '$tool' in $f"; invalid=$((invalid+1)); }
+            [[ " $VALID_TOOLS " == *" $tool "* ]] || { echo "INVALID tool '$tool' in $f"; invalid=$((invalid+1)); }
         done
     done
+    [ "$checked" -gt 0 ]
     [ "$invalid" -eq 0 ]
 }
