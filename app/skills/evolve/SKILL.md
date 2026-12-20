@@ -5,7 +5,7 @@ effort: medium
 disable-model-invocation: true
 context: fork
 agent: meta-architect
-allowed-tools: Read, Edit, Grep, Glob, Bash(python3 scripts/validate.py *)
+allowed-tools: Read, Edit, Grep, Glob, Bash(ai-toolkit validate *)
 ---
 
 # Evolve Command
@@ -13,6 +13,9 @@ allowed-tools: Read, Edit, Grep, Glob, Bash(python3 scripts/validate.py *)
 $ARGUMENTS
 
 Triggers the Meta-Architect to improve agent and skill definitions based on observed patterns.
+
+Only for a checkout of the ai-toolkit repository: every path below is relative to its
+root. If `app/agents/` and `app/skills/` are not there, say so and stop.
 
 ## Usage
 
@@ -49,7 +52,10 @@ Show the proposed diff to the user before applying.
 
 Apply approved changes. After each edit:
 
-- Run `python3 scripts/validate.py` to confirm structural integrity
+- Run `ai-toolkit validate --strict <absolute path of the checkout>` to confirm structural
+  integrity. This is the installed validator reading the checkout. Do not run the
+  checkout's own `scripts/validate.py` unasked: it is code this skill can edit, so it
+  needs the user's approval
 - Verify YAML frontmatter parses without errors
 - Confirm no forbidden patterns (eval, exec, shell=True)
 
@@ -73,7 +79,7 @@ Create a summary documenting what evolved:
 - **NEVER** evolve an agent based on a **single** failure instance — evolution is pattern-matching, not reaction
 - **NEVER** touch `.claude/agents/*` files directly from this skill; `meta-architect` is the only agent with that authority
 - **CRITICAL**: every evolution names the trigger, the change, and the expected measurable shift (e.g., "reduces false routing of `/debug` to `/fix`")
-- **MANDATORY**: run `scripts/validate.py --strict` after every applied change; roll back if the score drops
+- **MANDATORY**: run `ai-toolkit validate --strict <absolute path of the checkout>` after every applied change; roll back if the score drops
 
 ## Gotchas
 
