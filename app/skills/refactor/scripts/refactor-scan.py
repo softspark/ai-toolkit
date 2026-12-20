@@ -3,8 +3,12 @@
 # Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
 # Source: https://github.com/softspark/ai-toolkit
 
-"""Detect code smells deterministically: long functions, deep nesting, large files."""
+"""Detect code smells deterministically: long functions, deep nesting, large files.
 
+With --oversized, list only the source files over a line limit instead.
+"""
+
+import argparse
 import json
 import os
 import re
@@ -14,6 +18,29 @@ from pathlib import Path
 IGNORE_DIRS = {'.git', 'node_modules', '__pycache__', '.venv', 'venv', 'dist', 'build', '.next', 'vendor', '.cache'}
 
 SOURCE_EXTS = {'.py', '.ts', '.js', '.tsx', '.jsx', '.go', '.php', '.dart'}
+
+# --oversized only counts lines, so it covers more languages than the smell scan.
+# Data files (JSON, SQL, ARB, SVG, lockfiles) are left out by not being listed.
+OVERSIZED_EXTS = SOURCE_EXTS | {
+    '.mjs', '.cjs', '.mts', '.cts', '.vue', '.svelte', '.java', '.kt', '.kts', '.swift', '.m', '.mm',
+    '.c', '.cc', '.cpp', '.cxx', '.h', '.hpp', '.cs', '.rs', '.rb', '.scala', '.sh', '.css', '.scss',
+}
+
+OVERSIZED_IGNORE_DIRS = IGNORE_DIRS | {
+    'migrations', 'Migrations', 'vendored', 'third_party', 'Pods', '.dart_tool', '.nuxt', '.output', 'coverage',
+}
+
+DEFAULT_MAX_LINES = 500
+
+GENERATED_NAME = re.compile(
+    r'\.(?:g|freezed|gr|mocks|pb|pbenum|pbgrpc|pbjson)\.dart$'
+    r'|^app_localizations(?:_\w+)?\.dart$'
+    r'|\.generated\.\w+$|\.min\.(?:js|css)$|\.pb\.go$|_pb2(?:_grpc)?\.py$'
+)
+
+# Looked for in the first lines only: deeper in a file it is prose or a template.
+GENERATED_HEADER = re.compile(r'@generated\b|\bGENERATED CODE\b|\bCode generated\b.*\bDO NOT EDIT\b')
+GENERATED_HEADER_LINES = 10
 
 THRESHOLDS = {
     'long_function_lines': 50,
@@ -34,12 +61,12 @@ FUNC_PATTERNS = {
 }
 
 
-def find_source_files(root: str) -> list:
+def find_source_files(root: str, exts: set = SOURCE_EXTS, ignore_dirs: set = IGNORE_DIRS) -> list:
     result = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in IGNORE_DIRS]
+        dirnames[:] = [d for d in dirnames if d not in ignore_dirs]
         for fn in filenames:
-            if Path(fn).suffix in SOURCE_EXTS:
+            if Path(fn).suffix in exts:
                 result.append(os.path.join(dirpath, fn))
     return result
 
@@ -153,15 +180,71 @@ def analyze_file(filepath: str, project_root: str) -> dict:
     return {"file": rel_path, "smells": smells, "functions": len(functions)}
 
 
+def find_oversized(target: str, project_root: str, max_lines: int) -> dict:
+    """List source files over max_lines, longest first, with generated ones apart."""
+    if os.path.isfile(target):
+        files = [target] if Path(target).suffix in OVERSIZED_EXTS else []
+    else:
+        files = [f for f in find_source_files(target, OVERSIZED_EXTS, OVERSIZED_IGNORE_DIRS) if os.path.isfile(f)]
+
+    oversized = []
+    generated = []
+    for fp in files:
+        with open(fp, 'r', encoding='utf-8', errors='replace') as f:
+            lines = f.readlines()
+        if len(lines) <= max_lines:
+            continue
+        is_generated = GENERATED_NAME.search(os.path.basename(fp)) or any(
+            GENERATED_HEADER.search(line) for line in lines[:GENERATED_HEADER_LINES]
+        )
+        entry = {"file": os.path.relpath(fp, project_root), "lines": len(lines)}
+        (generated if is_generated else oversized).append(entry)
+
+    for entries in (oversized, generated):
+        entries.sort(key=lambda e: (-e["lines"], e["file"]))
+    return {
+        "target": os.path.relpath(target, project_root),
+        "max_lines": max_lines,
+        "files_scanned": len(files),
+        "total_oversized": len(oversized),
+        "oversized": oversized,
+        "skipped_generated": generated,
+    }
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="refactor-scan.py",
+        description="Scan a file or directory for refactoring candidates and print JSON.",
+    )
+    parser.add_argument("target", nargs="?", metavar="file_or_directory")
+    parser.add_argument(
+        "--oversized",
+        action="store_true",
+        help="list only source files over the line limit, without vendored, data and migration files; "
+        "generated files are listed apart",
+    )
+    parser.add_argument(
+        "--max-lines",
+        type=int,
+        metavar="N",
+        help=f"line limit for --oversized (default: {DEFAULT_MAX_LINES})",
+    )
+    args = parser.parse_args()
+    if args.max_lines is not None and not args.oversized:
+        parser.error("--max-lines needs --oversized")
+    if args.max_lines is not None and args.max_lines < 1:
+        parser.error("--max-lines must be at least 1")
+    return args
+
+
 def main():
-    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
-        print("Usage: refactor-scan.py <file_or_directory>\n\nScan a file or directory for refactoring candidates and print JSON.")
-        return
-    if len(sys.argv) < 2:
+    args = parse_args()
+    if args.target is None:
         print(json.dumps({"error": "Usage: refactor-scan.py <file_or_directory>"}))
         sys.exit(1)
 
-    target = os.path.abspath(sys.argv[1])
+    target = os.path.abspath(args.target)
     if not os.path.exists(target):
         print(json.dumps({"error": f"Path not found: {target}"}))
         sys.exit(1)
@@ -178,6 +261,11 @@ def main():
         if parent == check:
             break
         check = parent
+
+    if args.oversized:
+        max_lines = DEFAULT_MAX_LINES if args.max_lines is None else args.max_lines
+        print(json.dumps(find_oversized(target, project_root, max_lines), indent=2))
+        return
 
     files = [target] if os.path.isfile(target) else find_source_files(target)
 
