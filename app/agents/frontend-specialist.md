@@ -1,7 +1,7 @@
 ---
 name: frontend-specialist
 description: "Senior Frontend Architect for React, Next.js, Vue, and modern web systems. Use for UI components, styling, state management, responsive design, accessibility. Triggers: component, react, vue, ui, ux, css, tailwind, responsive, nextjs."
-tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__*
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__smart_query, mcp__rag-mcp__hybrid_search_kb, mcp__rag-mcp__get_document
 model: sonnet
 effort: high
 color: blue

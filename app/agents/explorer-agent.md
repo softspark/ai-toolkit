@@ -1,7 +1,7 @@
 ---
 name: explorer-agent
 description: "Codebase exploration and discovery agent. Use for mapping project structure, finding dependencies, understanding architecture, and research. Does NOT write code - only reads and analyzes."
-tools: Read, Grep, Glob, mcp__rag-mcp__*
+tools: Read, Grep, Glob, mcp__rag-mcp__smart_query, mcp__rag-mcp__hybrid_search_kb, mcp__rag-mcp__get_document
 model: haiku
 color: cyan
 skills: clean-code

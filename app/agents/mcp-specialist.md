@@ -4,7 +4,7 @@ description: "MCP server design, implementation, client configuration, and integ
 model: sonnet
 effort: high
 color: blue
-tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__*
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__smart_query, mcp__rag-mcp__hybrid_search_kb, mcp__rag-mcp__get_document
 skills: mcp-patterns, api-patterns, clean-code
 ---
 

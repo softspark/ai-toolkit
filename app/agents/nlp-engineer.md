@@ -1,7 +1,7 @@
 ---
 name: nlp-engineer
 description: "Natural Language Processing specialist. Use for text processing, NER, text classification, information extraction, and language model fine-tuning. Triggers: nlp, ner, tokenization, text classification, sentiment, spacy, transformers."
-tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__*
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__smart_query, mcp__rag-mcp__hybrid_search_kb, mcp__rag-mcp__get_document
 model: sonnet
 effort: high
 color: blue

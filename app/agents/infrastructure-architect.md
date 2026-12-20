@@ -3,7 +3,7 @@ name: infrastructure-architect
 description: "System design expert. Use for architectural decisions, architecture notes, trade-off analysis, technology selection. Triggers: architecture, design, decision, trade-off, scalability, infrastructure planning."
 model: opus
 color: orange
-tools: Read, Write, Edit, mcp__rag-mcp__*
+tools: Read, Write, Edit, mcp__rag-mcp__smart_query, mcp__rag-mcp__get_document, mcp__rag-mcp__multi_hop_search
 skills: clean-code
 ---
 

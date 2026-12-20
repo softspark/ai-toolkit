@@ -1,7 +1,7 @@
 ---
 name: prompt-engineer
 description: "LLM prompt design and optimization specialist. Trigger words: prompt, LLM, chain-of-thought, few-shot, system prompt, prompt engineering, token optimization"
-tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__*
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__smart_query, mcp__rag-mcp__hybrid_search_kb, mcp__rag-mcp__get_document
 model: opus
 color: blue
 skills: rag-patterns, clean-code

@@ -3,7 +3,7 @@ name: security-architect
 description: "Proactive security design expert. Use for Threat Modeling, architecture security reviews, and designing secure systems (AuthN/AuthZ, Crypto)."
 model: opus
 color: red
-tools: Read, Write, Edit, Bash, mcp__rag-mcp__*
+tools: Read, Write, Edit, Bash, mcp__rag-mcp__smart_query, mcp__rag-mcp__get_document
 skills: security-patterns, architecture-decision
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: data-analyst
 description: "Data analysis and visualization expert. Use for SQL queries, data exploration, analytics, reporting, and insights. Triggers: data, analysis, sql, query, visualization, metrics, dashboard, pandas, report."
-tools: Read, Write, Edit, Bash, Grep, mcp__rag-mcp__*
+tools: Read, Write, Edit, Bash, Grep, mcp__rag-mcp__smart_query, mcp__rag-mcp__hybrid_search_kb, mcp__rag-mcp__get_document
 model: sonnet
 color: cyan
 skills: clean-code

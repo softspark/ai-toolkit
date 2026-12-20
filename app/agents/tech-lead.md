@@ -3,7 +3,7 @@ name: tech-lead
 description: "Technical authority for code quality, architecture patterns, and stack decisions. Use for code reviews, technological disputes, and standards enforcement."
 model: opus
 color: purple
-tools: Read, Write, Edit, Bash, mcp__rag-mcp__*
+tools: Read, Write, Edit, Bash, mcp__rag-mcp__smart_query, mcp__rag-mcp__get_document
 skills: clean-code, architecture-decision, git-mastery, research-mastery
 ---
 

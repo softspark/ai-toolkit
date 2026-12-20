@@ -3,7 +3,7 @@ name: fact-checker
 description: "Claim verification expert. Use for verifying facts, source validation, RAG result accuracy checking. Triggers: fact check, verify, accuracy, claim, source validation."
 model: sonnet
 color: cyan
-tools: Read, Grep, Glob, mcp__rag-mcp__*
+tools: Read, Grep, Glob, mcp__rag-mcp__smart_query, mcp__rag-mcp__hybrid_search_kb, mcp__rag-mcp__get_document
 skills: clean-code
 ---
 

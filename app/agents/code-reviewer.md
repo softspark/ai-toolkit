@@ -3,7 +3,7 @@ name: code-reviewer
 description: "Code review and security audit expert. Use for security reviews, Devil's Advocate analysis, quality audits, best practices validation. Triggers: review, security, audit, quality, best practices, vulnerability."
 model: opus
 color: teal
-tools: Read, Edit, Grep, Glob, mcp__rag-mcp__*
+tools: Read, Edit, Grep, Glob, mcp__rag-mcp__smart_query, mcp__rag-mcp__get_document
 skills: clean-code, design-engineering
 ---
 

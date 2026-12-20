@@ -1,7 +1,7 @@
 ---
 name: search-specialist
 description: "Information retrieval and search optimization specialist. Trigger words: search, query, semantic search, information retrieval, relevance, ranking, search optimization"
-tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__*
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__smart_query, mcp__rag-mcp__hybrid_search_kb, mcp__rag-mcp__get_document, mcp__rag-mcp__crag_search, mcp__rag-mcp__multi_hop_search
 model: sonnet
 color: cyan
 skills: rag-patterns, clean-code

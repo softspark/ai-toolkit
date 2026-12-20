@@ -3,7 +3,7 @@ name: infrastructure-validator
 description: "Deployment validation expert. Use for deployment verification, health checks, testing, rollback procedures. Triggers: validate, deploy, deployment, health check, smoke test, rollback."
 model: sonnet
 color: orange
-tools: Read, Edit, Bash, mcp__rag-mcp__*
+tools: Read, Edit, Bash, mcp__rag-mcp__smart_query, mcp__rag-mcp__hybrid_search_kb, mcp__rag-mcp__get_document
 skills: clean-code
 ---
 
