@@ -158,7 +158,11 @@ def _scan_secrets(diff_content: str) -> list[dict[str, Any]]:
     new_line_no: int | None = None
     hunk_re = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
     for raw_line in diff_content.split("\n"):
-        if raw_line.startswith("+++ "):
+        if raw_line.startswith("diff --git "):
+            new_line_no = None  # file headers follow until the next "@@"
+            continue
+        # Only outside a hunk: inside one, "+++ x" is an added line "++ x".
+        if new_line_no is None and raw_line.startswith("+++ "):
             # Format: "+++ b/path/to/file" or "+++ /dev/null"
             target = raw_line[4:].strip()
             if target == "/dev/null":
@@ -167,9 +171,6 @@ def _scan_secrets(diff_content: str) -> list[dict[str, Any]]:
                 current_file = target[2:]
             else:
                 current_file = target
-            new_line_no = None
-            continue
-        if raw_line.startswith("--- "):
             continue
         if raw_line.startswith("@@"):
             match = hunk_re.match(raw_line)
@@ -178,7 +179,7 @@ def _scan_secrets(diff_content: str) -> list[dict[str, Any]]:
             continue
         if new_line_no is None:
             continue
-        if raw_line.startswith("+") and not raw_line.startswith("+++"):
+        if raw_line.startswith("+"):
             for pattern in SECRET_PATTERNS:
                 if re.search(pattern, raw_line):
                     findings.append(
@@ -190,8 +191,9 @@ def _scan_secrets(diff_content: str) -> list[dict[str, Any]]:
                     )
                     break
             new_line_no += 1
-        elif raw_line.startswith("-"):
-            # Deletion does not advance the new-file line counter
+        elif raw_line.startswith(("-", "\\")):
+            # Deletions and the "No newline at end of file" marker do not
+            # advance the new-file line counter
             continue
         else:
             # Context line advances the new-file line counter
