@@ -237,6 +237,73 @@ _skill_with_script() {
     [ "$output" -eq 0 ]
 }
 
+# Writes a forked skill with one bundled script, and the agent it forks into.
+# $1 agent tools, $2 skill allowed-tools, $3 body line
+_forked_skill() {
+    mkdir -p "$TEST_DIR/app/skills/forked-skill/scripts"
+    printf '#!/usr/bin/env python3\nprint("x")\n' > "$TEST_DIR/app/skills/forked-skill/scripts/tool.py"
+    printf -- '---\nname: worker\ndescription: "d"\ntools: %s\nmodel: sonnet\n---\nBody.\n' "$1" \
+        > "$TEST_DIR/app/agents/worker.md"
+    printf -- '---\nname: forked-skill\ndescription: "d"\nagent: worker\ncontext: fork\nallowed-tools: %s\n---\n\n%s\n' "$2" "$3" \
+        > "$TEST_DIR/app/skills/forked-skill/SKILL.md"
+}
+
+@test "validate.py catches a skill whose allowed-tools cannot run its bundled script" {
+    _skill_with_script noshell-skill 'python3 ${CLAUDE_SKILL_DIR}/scripts/tool.py'
+    for allowed in 'Read, Grep' 'Read, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/other.py *)'; do
+        printf -- '---\nname: noshell-skill\ndescription: "d"\nallowed-tools: %s\n---\n\npython3 ${CLAUDE_SKILL_DIR}/scripts/tool.py\n' "$allowed" \
+            > "$TEST_DIR/app/skills/noshell-skill/SKILL.md"
+        run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+        [ "$status" -ne 0 ]
+        echo "$output" | grep -q "skills/noshell-skill/SKILL.md: runs tool.py but allowed-tools has no Bash for it"
+    done
+}
+
+@test "validate.py accepts Bash, a scoped Bash rule or no allowed-tools for a bundled script" {
+    _skill_with_script shell-skill 'python3 ${CLAUDE_SKILL_DIR}/scripts/tool.py'
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    ! echo "$output" | grep -q "has no Bash for it"
+    for allowed in 'Read, Bash' 'Read, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/tool.py *)' 'Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/*)'; do
+        printf -- '---\nname: shell-skill\ndescription: "d"\nallowed-tools: %s\n---\n\npython3 ${CLAUDE_SKILL_DIR}/scripts/tool.py\n' "$allowed" \
+            > "$TEST_DIR/app/skills/shell-skill/SKILL.md"
+        run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+        ! echo "$output" | grep -q "has no Bash for it"
+    done
+}
+
+@test "validate.py catches a forked skill that needs a tool its agent lacks" {
+    _forked_skill 'Read, Grep' 'Read, Write, Bash' 'python3 ${CLAUDE_SKILL_DIR}/scripts/tool.py'
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    [ "$status" -ne 0 ]
+    echo "$output" | grep -q "skills/forked-skill/SKILL.md: needs Bash, but it forks into agent 'worker'"
+    echo "$output" | grep -q "skills/forked-skill/SKILL.md: needs Write, but it forks into agent 'worker'"
+}
+
+@test "validate.py accepts a forked skill whose agent covers its tools" {
+    # Bash in the agent covers Grep and Glob.
+    _forked_skill 'Read, Bash' 'Read, Grep, Glob, Bash' 'python3 ${CLAUDE_SKILL_DIR}/scripts/tool.py'
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    ! echo "$output" | grep -q "forks into agent"
+    # An injected command runs before the agent starts, so the agent needs no shell.
+    _forked_skill 'Read' 'Read, Bash' '!`python3 ${CLAUDE_SKILL_DIR}/scripts/tool.py`'
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    ! echo "$output" | grep -q "forks into agent"
+}
+
+@test "validate.py catches an agent told to call KB tools it does not have" {
+    _kb_agent() {
+        printf -- '---\nname: kb-agent\ndescription: "d"\ntools: %s\nmodel: sonnet\n---\nsmart_query("topic")\n' "$1" \
+            > "$TEST_DIR/app/agents/kb-agent.md"
+    }
+    _kb_agent 'Read'
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    [ "$status" -ne 0 ]
+    echo "$output" | grep -q "agent/kb-agent.md: tells the agent to call smart_query()"
+    _kb_agent 'Read, mcp__rag-mcp__*'
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    ! echo "$output" | grep -q "agent/kb-agent.md"
+}
+
 @test "validate.py catches a skill body over the 20000-byte budget" {
     mkdir -p "$TEST_DIR/app/skills/fat-skill"
     {
