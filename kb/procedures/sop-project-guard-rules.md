@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.3.0"
+version: "1.3.1"
 created: "2026-12-20"
 last_updated: "2026-12-20"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -236,6 +236,21 @@ lifted from the conversation: the owner runs the command, or changes the rule.
 4. Only the owner's answer may allow the call. Without that channel Claude Code
    denies the call itself, also with `bypassPermissions`, so an older Dispatch
    fails closed (seen on Claude Code 2.1.353).
+
+On the Dispatch side (Dispatch's own docs are the reference):
+
+- Dispatch opens the channel only for trusted Claude turns in FULL mode. In
+  EDIT (`acceptEdits`) and PLAN mode, in Codex and Antigravity sessions, and in
+  sandbox and side-question forks, Claude Code denies the `ask` itself.
+- Dispatch answers every request whose `decision_reason_type` is not `hook`
+  with `decision_reason_hook_event` `PreToolUse` with an immediate `deny`, with
+  no card.
+- The card shows the rule ids, the reason, the tool and the exact command or
+  path, with Allow once and Deny. Deny returns the hook's reason as `message`.
+  Only the owner can answer; a session or the supervisor cannot.
+- There is no timeout. Stopping the session, restarting Dispatch or ending the
+  turn closes the card, and the call is never allowed. Claude Code also denies a
+  request that arrives after the turn's result.
 
 A command on a remote host is checked without knowing the branch or checkout
 there. `branch` and `checkout` then count as matched, unless the command itself
