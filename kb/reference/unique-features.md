@@ -28,8 +28,8 @@ Hook logic lives in `app/hooks/*.sh` — not inline JSON one-liners. Scripts are
 | SessionStart | `session-start.sh` | MANDATORY rules reminder + session context + instincts + reset session-edit state |
 | SessionStart | `mcp-health.sh` | Check MCP server command availability (non-blocking warning) |
 | Notification | `notify-waiting.sh` | Cross-platform desktop notification |
-| PreToolUse | `guard-destructive.sh` | Block `rm -rf`, `DROP TABLE`, etc. |
-| PreToolUse | `guard-path.sh` | Block wrong-user path hallucination |
+| PreToolUse | `guard-destructive.sh` | Block `rm -rf`, `DROP TABLE`, etc.; apply the project's `.claude/guards.json` rules |
+| PreToolUse | `guard-path.sh` | Block wrong-user path hallucination; apply the project's path rules |
 | PreToolUse | `guard-config.sh` | Block edits to linter/formatter config files unless explicitly requested |
 | PreToolUse | `commit-quality.sh` | Advisory validation of git commit messages |
 | PreToolUse | `revert-guard.sh` | Block `git checkout/restore/reset --hard/clean` on files edited this session (Art. VI.2) |

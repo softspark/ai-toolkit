@@ -341,8 +341,8 @@ Agents (code-reviewer, debugger, devops-implementer, ...)
 | SessionStart | Session start | `mcp-health.sh` | Check MCP runtime availability |
 | Notification | Claude waiting for input | *(inline)* | macOS desktop notification |
 | PreSkillShellCommand | Before an injected skill command | `guard-destructive.sh` | Block destructive inline shell with fail-closed handling |
-| PreToolUse | Before Bash | `guard-destructive.sh` | Block destructive commands |
-| PreToolUse | Before file ops (Bash, Read, Edit, Write, MultiEdit, Glob, Grep, NotebookEdit, mcp\_filesystem) | `guard-path.sh` | Block wrong-user path hallucination |
+| PreToolUse | Before Bash | `guard-destructive.sh` | Block destructive commands; apply the project's `.claude/guards.json` rules |
+| PreToolUse | Before file ops (Bash, Read, Edit, Write, MultiEdit, Glob, Grep, NotebookEdit, mcp\_filesystem) | `guard-path.sh` | Block wrong-user path hallucination; apply the project's path rules |
 | PreToolUse | Before Edit/Write/MultiEdit | `guard-config.sh` | Always block protected config edits; remove the hook deliberately when a change is authorized |
 | PreToolUse | Before Bash (git commit) | `commit-quality.sh` | Advisory Conventional Commits format check |
 | UserPromptSubmit | Before user prompt execution | `user-prompt-submit.sh` | Prompt governance reminder |

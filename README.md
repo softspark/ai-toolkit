@@ -6,7 +6,7 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-117-brightgreen)](app/skills/)
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
-[![Tests](https://img.shields.io/badge/tests-2080%20passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/tests-2085%20passing-success)](tests/)
 
 ## What's New in v6.7.0
 
@@ -324,6 +324,8 @@ ai-toolkit/
 ## Key Features
 
 **Machine-enforced constitution** — 7-article safety constitution enforced via `PreToolUse` hooks that actually block `rm -rf`, `DROP TABLE`, and irreversible operations. Not just documentation.
+
+**Per-project guard rules** — a project adds its own `deny` and `ask` rules in `.claude/guards.json` (push to `main`, deploy from a worktree, secret files); the existing guards enforce them, and `ask` becomes `deny` when nobody can answer. See [Project Guard Rules](kb/procedures/sop-project-guard-rules.md).
 
 **29 lifecycle hook entries:** Executable handlers across 15 events (SessionStart through SessionEnd, including injected skill-shell checks, InstructionsLoaded, and ConfigChange). Guards, governance, quality gates, session persistence, MCP health checks, revert protection, test-cohesion enforcement, loop guard, secrets-at-rest reminders, and search-first discipline. See [Hooks Catalog](kb/reference/hooks-catalog.md).
 

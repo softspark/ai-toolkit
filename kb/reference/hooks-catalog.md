@@ -4,9 +4,9 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.24.1"
+version: "1.25.0"
 created: "2026-03-27"
-last_updated: "2026-12-12"
+last_updated: "2026-12-20"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
 ---
 
@@ -162,6 +162,8 @@ same as `DROP TABLE`.
 - `git branch -d` — the safe delete refuses unmerged branches and is the post-merge cleanup the git-workflow rules prescribe. `git branch -D` still blocks.
 - A single, non-chained `echo`/`printf`/`git commit`/`git tag` carrying a destructive token as *data* (e.g. a commit message mentioning `DROP TABLE`) is allowed. Chained commands (`&&`, `;`, `|`) are still inspected in full.
 
+**Project rules:** after these checks the guard applies the `command` rules, and for files a command writes the `path` rules, of the project's `.claude/guards.json`. See [Project guard rules](#project-guard-rules--claudeguardsjson).
+
 ### PreToolUse (file ops) — `guard-path.sh`
 
 | Field | Value |
@@ -174,6 +176,24 @@ same as `DROP TABLE`.
 **Action:** Blocks (exit 2) when a path contains `/Users/<wrong>` or `/home/<wrong>` that doesn't match the actual `$HOME`. Prevents Claude from hallucinating or confusing similar usernames (common with non-ASCII names like Polish names). A path whose user directory (`/Users/<name>`, `/home/<name>`) exists on disk passes: it is not a guess. This keeps containers working that mount host projects at the host path while running as another user.
 
 **Feedback to Claude:** Tells it to use `~`, `$HOME`, or run `echo $HOME` instead of guessing.
+
+**Project rules:** file tools that write are then checked against the `path` rules of the project's `.claude/guards.json`. Shell commands are left to `guard-destructive.sh`.
+
+### Project guard rules — `.claude/guards.json`
+
+A project can add its own `deny` and `ask` rules to `guard-destructive.sh` and `guard-path.sh`, for example "ask before a push to `main`" or "no deploy from a git worktree". No hook entry is added: both guards read the file, and without it they behave as described above.
+
+| Situation | Result |
+|---|---|
+| No rule matches, or no rule file | Allowed (exit 0, no output) |
+| `deny` rule matches | Blocked (exit 2), the rule's message on stderr |
+| `ask` rule matches, interactive Claude Code session | Exit 0 with `permissionDecision: "ask"` and the message as `permissionDecisionReason` |
+| `ask` rule matches, nobody can answer | Blocked (exit 2) |
+| Rule file invalid, or `python3` missing | Commands and file edits blocked (exit 2); editing the rule file with a file tool stays allowed |
+
+A session counts as interactive only when the event is `PreToolUse`, `CLAUDE_CODE_ENTRYPOINT` is `cli`, `claude-vscode` or `claude-desktop`, and neither `CLAUDE_CODE_SESSION_ATTENDED=0`, `DISPATCH_SESSION_ID`, `CI` nor `dontAsk` mode says otherwise. Claude Code documents no such marker, so anything unknown is treated as headless.
+
+`_project-guards.sh` looks for a rule file and starts Python only when one applies. `_guard_shell.py` reads the command line into simple commands without running it, `_guard_commands.py` follows wrappers, nested shells, `ssh` and containers, and `_guard_rules.py` validates and matches the rules. Schema, examples, validation and limits: [SOP: Project Guard Rules](../procedures/sop-project-guard-rules.md).
 
 ### UserPromptSubmit — `user-prompt-submit.sh`
 
@@ -672,6 +692,8 @@ Non-blocking (exit 0). Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | `app/hooks/test-cohesion-map.json` | Toolkit-default path → tests mapping (used when no project map exists). |
 | `app/hooks/_locate-toolkit.sh` | Shared bash helper that exports `$TOOLKIT_DIR` for hooks needing scripts/. |
 | `app/hooks/_hook-io.sh` | Shared bash helper that normalizes hook payloads across Claude, Augment, Gemini, Windsurf, and Cursor-style JSON. JSON context output takes precedence over `AI_TOOLKIT_HOOK_QUIET=1`, so quiet hooks can still emit `additionalContext` with `suppressOutput: true`; plain-text output requires `AI_TOOLKIT_HOOK_VERBOSE=1`. |
+| `app/hooks/_project-guards.sh`, `_project-guards.py` | Apply `.claude/guards.json` for `guard-destructive.sh` and `guard-path.sh`; `_project-guards.py --check FILE` validates a rule file. |
+| `app/hooks/_guard_shell.py`, `_guard_commands.py`, `_guard_rules.py` | Shell reader, command resolver and rule matcher used by `_project-guards.py`. |
 | `app/hooks/_search-capability.sh` | Shared bash helper that enables search-first blocking only when RAG/Web is configured or strict mode is requested. |
 
 ## Runtime Profiles
@@ -712,6 +734,8 @@ commands explicitly silent, and Codex-generated hooks plus Claude's bundled
     ├── _locate-toolkit.sh        # NEW: shared $TOOLKIT_DIR locator
     ├── _hook-io.sh               # NEW: shared multi-editor payload/output adapter
     ├── _search-capability.sh     # NEW: capability-aware search-first enforcement
+    ├── _project-guards.sh        # Project rules from .claude/guards.json (+ _project-guards.py)
+    ├── _guard_shell.py           # Shell reader (+ _guard_commands.py, _guard_rules.py)
     ├── _session-paths.sh         # NEW: per-repo session storage path resolver
     ├── session-start.sh
     ├── guard-destructive.sh
