@@ -16,7 +16,8 @@ INPUT=$(cat)
 source "$(dirname "$0")/_hook-io.sh"
 # shellcheck source=_project-guards.sh
 source "$(dirname "$0")/_project-guards.sh"
-COMMAND=$(hook_command)
+hook_load_command
+COMMAND="$HOOK_COMMAND"
 
 if [ -z "$COMMAND" ]; then
     # Fallback: try CLAUDE_TOOL_INPUT env var
@@ -34,7 +35,7 @@ NORMALIZED=$(printf '%s' "$COMMAND" | tr -s '[:space:]' ' ' | sed 's/\\//g')
 # chained commands like `git commit -m x && rm -rf /tmp` are still inspected.
 if ! printf '%s' "$NORMALIZED" | grep -qE '(&&|\|\||;|\|)'; then
     if printf '%s' "$NORMALIZED" | grep -qE '^[[:space:]]*(echo|printf|git[[:space:]]+(commit|tag))([[:space:]]|$)'; then
-        project_guards_exit command "$COMMAND"
+        project_guards_exit command "$COMMAND" "$HOOK_CWD"
     fi
 fi
 
@@ -118,4 +119,4 @@ if echo "$SAFE_STRIPPED" | grep -qE "($REGEX)" \
     exit 2
 fi
 
-project_guards_exit command "$COMMAND"
+project_guards_exit command "$COMMAND" "$HOOK_CWD"

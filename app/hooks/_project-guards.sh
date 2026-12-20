@@ -10,7 +10,11 @@
 # protected; nothing else runs or changes.
 
 PROJECT_GUARDS_MAX_WORDS=2000
-PROJECT_GUARDS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+PROJECT_GUARDS_DIR="${BASH_SOURCE[0]%/*}"
+case "$PROJECT_GUARDS_DIR" in
+    /*) ;;
+    *) PROJECT_GUARDS_DIR=$(cd "$PROJECT_GUARDS_DIR" && pwd) ;;
+esac
 
 # True when a rule file exists between a directory and its git root.
 _project_guards_near() {
@@ -45,19 +49,34 @@ _project_guards_at() {
     _project_guards_near "$path"
 }
 
-# True when the command may reach a project that has rules. Cheap on purpose: a
-# false alarm only starts the engine, which then decides.
+# True when the command may reach a project that has rules. Cheap on purpose: it
+# runs before every shell command, so it starts no process, and a false alarm
+# only starts the engine, which then decides.
 _project_guards_named() {
-    local text="$1" cwd="$2" word count=0
+    local text="$1" cwd="$2"
     case "$text" in
         *cd\ *|*pushd\ *|*\ -C*|*--directory*|*--git-dir*|*GIT_DIR*|*--chdir*|*\\\ *|*.softspark*) return 0 ;;
     esac
     case "$cwd/" in "$PROJECT_GUARDS_DIR"/*) return 0 ;; esac
-    while IFS= read -r word; do
+    _project_guards_words "$text" "$cwd" $' \t\r\n<>|;&()=`"\'' && return 0
+    # A quoted path may hold spaces, so the quoted parts count as a whole too.
+    case "$text" in
+        *[\"\']*/*) _project_guards_words "$text" "$cwd" $'"\'' ;;
+        *) return 1 ;;
+    esac
+}
+
+# _project_guards_words TEXT CWD SEPARATORS — true when one part of the text
+# names a place with rules. The shell's own splitting is fast on long texts.
+_project_guards_words() {
+    local cwd="$2" IFS="$3" word words count=0
+    set -f
+    # shellcheck disable=SC2206 # splitting is the point; globbing is off
+    words=($1)
+    set +f
+    for word in ${words[@]+"${words[@]}"}; do
         count=$((count + 1))
         [ "$count" -le "$PROJECT_GUARDS_MAX_WORDS" ] || return 0
-        word="${word#[\"\']}"
-        word="${word%[\"\']}"
         # shellcheck disable=SC2016 # literal $HOME as the command spells it
         case "$word" in
             '$HOME/'*) word="$HOME/${word#*/}" ;;
@@ -68,17 +87,15 @@ _project_guards_named() {
             */*) _project_guards_at "$word" "$cwd" && return 0 ;;
             ?*) [ -d "$cwd/$word" ] && _project_guards_at "$word" "$cwd" && return 0 ;;
         esac
-    done < <(printf '%s\n' "$text" | grep -oE "'[^']*/[^']*'|\"[^\"]*/[^\"]*\""
-             printf '%s\n' "$text" | grep -oE "[^][:space:]\"'<>|;&()=\`]+")
+    done
     return 1
 }
 
-# project_guards_exit MODE [TEXT] — end the hook with the project's decision.
+# project_guards_exit MODE TEXT CWD — end the hook with the project's decision.
 # MODE is "command" (TEXT = the command) or "path" (TEXT = target paths, one
 # per line). Exit 0 allows or asks (JSON on stdout), exit 2 denies.
 project_guards_exit() {
-    local mode="$1" text="$2" cwd needed=0 target
-    cwd=$(hook_json '.cwd // empty')
+    local mode="$1" text="$2" cwd="$3" needed=0 target
     [ -n "$cwd" ] || cwd="$PWD"
 
     if _project_guards_near "$cwd" || _project_guards_near "${CLAUDE_PROJECT_DIR:-}"; then

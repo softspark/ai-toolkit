@@ -36,8 +36,12 @@ fi
 # Covers: Read/Edit/Write (file_path), NotebookEdit (notebook_path), Glob/Grep/mcp__filesystem (path),
 #         mcp__filesystem__move_file (source, destination),
 #         mcp__filesystem__read_multiple_files (paths[]), Bash (command)
+# The first two lines are the session directory and "shell" or "file":
+# one jq call, because this runs before every tool call it matches.
 ALL_PATHS=$(echo "$INPUT" | jq -r '
-    [
+    (.cwd // ""),
+    (if ('"$HOOK_COMMAND_FILTER"' // "") == "" then "file" else "shell" end),
+    ([
         .tool_input.file_path,
         .tool_input.path,
         .tool_input.notebook_path,
@@ -52,8 +56,15 @@ ALL_PATHS=$(echo "$INPUT" | jq -r '
         .tool_info.command_line,
         (.tool_info.paths[]? // empty),
         (.file_changes[]?.path // empty)
-    ] | map(select(. != null and . != "")) | .[]
+    ] | map(select(. != null and . != "")) | .[])
 ' 2>/dev/null)
+PAYLOAD_CWD="${ALL_PATHS%%$'\n'*}"
+ALL_PATHS="${ALL_PATHS#*$'\n'}"
+PAYLOAD_KIND="${ALL_PATHS%%$'\n'*}"
+case "$ALL_PATHS" in
+    *$'\n'*) ALL_PATHS="${ALL_PATHS#*$'\n'}" ;;
+    *) ALL_PATHS="" ;;
+esac
 
 if [ -z "$ALL_PATHS" ]; then
     exit 0
@@ -95,5 +106,5 @@ while IFS= read -r P; do
 done <<< "$ALL_PATHS"
 
 # guard-destructive.sh checks shell commands, including the files they write.
-[ -n "$(hook_command)" ] && exit 0
-project_guards_exit path "$ALL_PATHS"
+[ "$PAYLOAD_KIND" = "shell" ] && exit 0
+project_guards_exit path "$ALL_PATHS" "$PAYLOAD_CWD"

@@ -52,8 +52,26 @@ hook_session_id() {
     printf '%s' "$sid"
 }
 
+HOOK_COMMAND_FILTER='.tool_input.command // .tool_input.command_line // .tool_info.command // .tool_info.command_line // .command'
+
 hook_command() {
-    hook_json '.tool_input.command // .tool_input.command_line // .tool_info.command // .tool_info.command_line // .command // empty'
+    hook_json "$HOOK_COMMAND_FILTER // empty"
+}
+
+# hook_load_command — set HOOK_CWD and HOOK_COMMAND with a single jq call, for
+# guards that run before every shell command.
+# shellcheck disable=SC2034  # both are read by the script that sources this file
+hook_load_command() {
+    local fields
+    fields=$(hook_json "(.cwd // \"\"), ($HOOK_COMMAND_FILTER // \"\"), \"end\"")
+    HOOK_CWD="" HOOK_COMMAND=""
+    # Without the last line jq stopped halfway.
+    case "$fields" in *$'\n'end) fields="${fields%end}" ;; *) return ;; esac
+    HOOK_CWD="${fields%%$'\n'*}"
+    HOOK_COMMAND="${fields#*$'\n'}"
+    while [ "${HOOK_COMMAND%$'\n'}" != "$HOOK_COMMAND" ]; do
+        HOOK_COMMAND="${HOOK_COMMAND%$'\n'}"
+    done
 }
 
 hook_file_path() {
