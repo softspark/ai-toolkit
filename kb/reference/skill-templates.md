@@ -3,9 +3,9 @@ title: "AI Toolkit - Skill Templates"
 category: reference
 service: ai-toolkit
 tags: [templates, scaffolding, create, skills]
-version: "1.1.0"
+version: "1.2.0"
 created: "2026-03-29"
-last_updated: "2026-08-06"
+last_updated: "2026-12-20"
 description: "5 skill templates for scaffolding new skills: linter, reviewer, generator, workflow, knowledge. Includes the ${CLAUDE_SKILL_DIR} rule for shipping executable scripts."
 ---
 
@@ -76,6 +76,20 @@ missing or Python 2 on many systems.
 
 The frontmatter `scripts:` list stays relative. It declares which files the skill
 owns; it does not run them.
+
+**Allow the script to run.** `allowed-tools` pre-approves tools, so a skill that
+lists some but not Bash stops at a permission prompt, or is refused when nobody
+can answer one. Pre-approve the one script instead of the whole shell:
+
+```yaml
+allowed-tools: Read, Grep, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/{name}.py *)
+```
+
+An agent's `tools` list is a hard limit. A skill with `context: fork` can only use
+what its `agent` has, whatever `allowed-tools` says. Pick an agent that has the
+tools, or, for a read-only agent such as `code-reviewer`, run the script with
+`` !`...` `` so Claude Code puts its output in the skill before the agent starts.
+`validate.py` fails the build on both mismatches.
 
 **Give the script `--help`.** A script that treats `--help` as a positional
 argument answers with a traceback, and a stdin filter with no input must return

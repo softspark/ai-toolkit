@@ -9930,9 +9930,9 @@ title: "SOP: AI Toolkit Maintenance"
 category: procedures
 service: ai-toolkit
 tags: [sop, maintenance, agents, skills, install]
-version: "3.9.0"
+version: "3.10.0"
 created: "2026-03-23"
-last_updated: "2026-12-07"
+last_updated: "2026-12-20"
 description: "Standard operating procedures for installing, maintaining, and evolving the ai-toolkit."
 ---
 
@@ -10130,7 +10130,10 @@ that runtime should receive the change.
    skills: skill-1, skill-2
    ---
    ```
-2. Write agent instructions below frontmatter
+2. Write agent instructions below frontmatter. `tools` is a hard limit: every tool
+   the instructions need must be listed, including `mcp__rag-mcp__*` when they call
+   `smart_query()`. For a read-only role, have the agent report the command for the
+   caller to run instead of adding Bash
 3. Update `kb/reference/agents-catalog.md`
 4. Update `app/ARCHITECTURE.md` counts
 5. Run `scripts/validate.py`
@@ -10168,7 +10171,8 @@ that runtime should receive the change.
    greets the user with a traceback, and one that reads stdin must answer an
    empty stdin with an error rather than blocking forever.
 3. Update `kb/reference/skills-catalog.md` and `app/ARCHITECTURE.md`
-4. Run `scripts/validate.py` — it checks the invocation, the body budget, the
+4. Run `scripts/validate.py` — it checks the invocation, that `allowed-tools` and the
+   forked `agent` have the tools the skill needs, the body budget, the
    description budget (warn over 400 characters, error over 1024; unquoted
    descriptions containing `: ` or ` #` are rejected, use `>-`), and
    `reference/` link resolution
@@ -19811,9 +19815,9 @@ title: "AI Toolkit - Skill Templates"
 category: reference
 service: ai-toolkit
 tags: [templates, scaffolding, create, skills]
-version: "1.1.0"
+version: "1.2.0"
 created: "2026-03-29"
-last_updated: "2026-08-06"
+last_updated: "2026-12-20"
 description: "5 skill templates for scaffolding new skills: linter, reviewer, generator, workflow, knowledge. Includes the ${CLAUDE_SKILL_DIR} rule for shipping executable scripts."
 ---
 
@@ -19885,6 +19889,20 @@ missing or Python 2 on many systems.
 The frontmatter `scripts:` list stays relative. It declares which files the skill
 owns; it does not run them.
 
+**Allow the script to run.** `allowed-tools` pre-approves tools, so a skill that
+lists some but not Bash stops at a permission prompt, or is refused when nobody
+can answer one. Pre-approve the one script instead of the whole shell:
+
+```yaml
+allowed-tools: Read, Grep, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/{name}.py *)
+```
+
+An agent's `tools` list is a hard limit. A skill with `context: fork` can only use
+what its `agent` has, whatever `allowed-tools` says. Pick an agent that has the
+tools, or, for a read-only agent such as `code-reviewer`, run the script with
+`` !`...` `` so Claude Code puts its output in the skill before the agent starts.
+`validate.py` fails the build on both mismatches.
+
 **Give the script `--help`.** A script that treats `--help` as a positional
 argument answers with a traceback, and a stdin filter with no input must return
 an error rather than blocking forever — the post-release SOP probes every shipped
@@ -19901,7 +19919,7 @@ service: ai-toolkit
 tags: [skills, domain-knowledge, catalog, task-skills, hybrid-skills]
 version: "1.9.1"
 created: "2026-03-23"
-last_updated: "2026-12-02"
+last_updated: "2026-12-20"
 description: "Complete skills catalog with task, hybrid, and knowledge skills. Includes Codex adaptation notes, effort levels, skill-scoped hooks, executable scripts, security auditor, and persona presets."
 ---
 
@@ -19975,7 +19993,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | **debug** | `/debug` | xhigh | Record a symptom-specific check and rerun it together with the regression test |
 | **review** | `/review` | high | Review code changes: quality, security, performance (Tier 1 — single agent) |
 | **plan** | `/plan` | high | Create structured plan with task breakdown and agent assignments |
-| **refactor** | `/refactor` | high | Plan and execute code refactoring with safety checks (Tier 1 — single agent) |
+| **refactor** | `/refactor` | high | Plan and execute code refactoring with safety checks; splits very large source files by verdict, tests first, one move per commit (Tier 1 — single agent, `code-archaeologist`) |
 | **analyze** | `/analyze` | medium | Analyze code quality, complexity, and patterns |
 | **cve-scan** | `/cve-scan` | medium | Scan project dependencies for known CVEs using native audit tools (npm, pip, composer, cargo, go, ruby, dart) |
 | **docs** | `/docs` | high | Generate/update docs: README, API docs, architecture notes, changelogs (Tier 1 — single agent) |
@@ -20224,7 +20242,7 @@ Profile `offline-slm` in `manifest.json` — installs core only, then compiles.
 | **explain** | `scripts/dependency-graph.py` | Import graph → Mermaid |
 | **explain** | `scripts/pin_sources.py` | Check `path:line` sources against HEAD, permalinks |
 | **docs** | `scripts/doc-inventory.py` | Inventory docs, measure coverage |
-| **refactor** | `scripts/refactor-scan.py` | Detect code smells |
+| **refactor** | `scripts/refactor-scan.py` | Detect code smells; `--oversized` lists source files over a line limit |
 | **health** | `scripts/health_check.py` | JSON health report |
 | **analyze** | `scripts/complexity.py` | Code complexity metrics |
 
@@ -20783,7 +20801,7 @@ category: reference
 service: ai-toolkit
 tags: [features, differentiators, constitution, hooks, security, tdd, memory]
 created: "2026-04-13"
-last_updated: "2026-11-18"
+last_updated: "2026-12-20"
 description: "Detailed description of ai-toolkit's unique features: constitution enforcement, hooks system, security scanning, effort budgeting, quality gates, and more."
 ---
 
@@ -20890,13 +20908,14 @@ The `Stop` hook runs after every response across 5 languages:
 
 ## 5b. Repo-Integrity Gates (`validate.py` + `npm test`)
 
-Four gates that fail the build rather than documenting a rule and hoping. Each was
+These gates fail the build rather than documenting a rule and hoping. Each was
 added after the thing it checks had already shipped broken.
 
 | Gate | What it fails on | Why prose was not enough |
 |------|------------------|--------------------------|
 | **Public surface** (`surface_manifest.py` + `app/surface.json`) | a skill, agent, CLI command, frontmatter field, hook, KB category or pack disappearing | `BACKWARD_COMPATIBILITY.md` listed the surfaces; renaming one still left every check green |
 | **Script invocation** (`validate.py`) | a skill running its own script by any path other than `${CLAUDE_SKILL_DIR}`, or through the wrong interpreter | nine skills shipped invocations that resolved only in the repo, never on an installed machine |
+| **Tool access** (`validate.py`) | a skill whose `allowed-tools` cannot run its own script; a forked skill that needs a tool its agent lacks; an agent told to call the knowledge base without an MCP tool in `tools` | `/review` told a read-only agent to run commands, and 33 agents were told to search the knowledge base first with no tool to do it |
 | **Skill body budget** (`validate.py`) | a `SKILL.md` body over 20,000 bytes; warns over 18,000 | the body loads on every trigger match, including accidental ones; three skills sat at 24–35 KB |
 | **Skill description budget** (`validate.py`) | a description over 1,024 characters (the Agent Skills cap; the runtime truncates past it), or an unquoted description containing `: ` or ` #` (strict YAML drops every field, `allowed-tools` included); warns over 400; applied to plugin-pack skills too | two installed skills sat at 791 and 883 characters and made up 8% of the model's skill listing on their own |
 | **Split integrity** (`check_split.py`) | a body → `reference/` refactor that lost a fenced code line, a required section, the description, or a working link | run by hand during a split; caught a heading corrupted inside a fenced example on first use |

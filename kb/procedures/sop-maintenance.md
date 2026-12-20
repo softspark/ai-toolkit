@@ -3,9 +3,9 @@ title: "SOP: AI Toolkit Maintenance"
 category: procedures
 service: ai-toolkit
 tags: [sop, maintenance, agents, skills, install]
-version: "3.9.0"
+version: "3.10.0"
 created: "2026-03-23"
-last_updated: "2026-12-07"
+last_updated: "2026-12-20"
 description: "Standard operating procedures for installing, maintaining, and evolving the ai-toolkit."
 ---
 
@@ -203,7 +203,10 @@ that runtime should receive the change.
    skills: skill-1, skill-2
    ---
    ```
-2. Write agent instructions below frontmatter
+2. Write agent instructions below frontmatter. `tools` is a hard limit: every tool
+   the instructions need must be listed, including `mcp__rag-mcp__*` when they call
+   `smart_query()`. For a read-only role, have the agent report the command for the
+   caller to run instead of adding Bash
 3. Update `kb/reference/agents-catalog.md`
 4. Update `app/ARCHITECTURE.md` counts
 5. Run `scripts/validate.py`
@@ -241,7 +244,8 @@ that runtime should receive the change.
    greets the user with a traceback, and one that reads stdin must answer an
    empty stdin with an error rather than blocking forever.
 3. Update `kb/reference/skills-catalog.md` and `app/ARCHITECTURE.md`
-4. Run `scripts/validate.py` — it checks the invocation, the body budget, the
+4. Run `scripts/validate.py` — it checks the invocation, that `allowed-tools` and the
+   forked `agent` have the tools the skill needs, the body budget, the
    description budget (warn over 400 characters, error over 1024; unquoted
    descriptions containing `: ` or ` #` are rejected, use `>-`), and
    `reference/` link resolution
