@@ -28,13 +28,14 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 
 # Collect ALL path values from tool input into a single list (one per line).
-# Covers: Read/Edit/Write (file_path), Glob/Grep/mcp__filesystem (path),
+# Covers: Read/Edit/Write (file_path), NotebookEdit (notebook_path), Glob/Grep/mcp__filesystem (path),
 #         mcp__filesystem__move_file (source, destination),
 #         mcp__filesystem__read_multiple_files (paths[]), Bash (command)
 ALL_PATHS=$(echo "$INPUT" | jq -r '
     [
         .tool_input.file_path,
         .tool_input.path,
+        .tool_input.notebook_path,
         .tool_input.source,
         .tool_input.destination,
         .tool_input.command,

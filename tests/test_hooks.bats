@@ -316,6 +316,11 @@ run_hook_with_input() {
     [ "$status" -eq 2 ]
 }
 
+@test "guard-path: blocks wrong username in notebook_path" {
+    run_hook_with_input "guard-path.sh" '{"tool_name":"NotebookEdit","tool_input":{"notebook_path":"/Users/wronguser/a.ipynb"}}'
+    [ "$status" -eq 2 ]
+}
+
 @test "guard-path: allows another user's directory that exists on disk" {
     mkdir -p "$BATS_TEST_TMPDIR/fs/Users/hostuser"
     GUARD_PATH_FS_ROOT="$BATS_TEST_TMPDIR/fs" run_hook_with_input "guard-path.sh" \
