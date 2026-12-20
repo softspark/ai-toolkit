@@ -262,7 +262,7 @@ findings or re-rank them against those.
 
 - any `blocker` → `REQUEST_CHANGES`
 - any `major` without a documented waiver (who waived it, why, what the follow-up is) → `REQUEST_CHANGES`
-- only `minor` / `nit` → `APPROVE`
+- only `minor` / `nit`, or majors that are all waived → `APPROVE`
 - the change cannot be classified from the diff → `NEEDS_DISCUSSION`, and state what would resolve it
 
 Severity describes impact, confidence describes certainty — they are independent

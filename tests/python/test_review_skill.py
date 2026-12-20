@@ -20,6 +20,29 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from frontmatter import frontmatter_field  # noqa: E402
 
 
+def verdict_rule(path: Path) -> list[str]:
+    """Bullets of the verdict rule, e.g. ``- any `blocker` -> `REQUEST_CHANGES```."""
+    return re.findall(r"^- .*\u2192 `[A-Za-z_]+`.*$", path.read_text(encoding="utf-8"), re.M)
+
+
+def test_agent_and_skill_share_one_verdict_rule() -> None:
+    rule = verdict_rule(SKILL)
+
+    assert len(rule) == 4
+    assert verdict_rule(AGENT) == rule
+
+
+def test_agent_sample_output_uses_a_verdict_of_the_rule() -> None:
+    names = set(re.findall(r"\u2192 `([A-Z_]+)`", "\n".join(verdict_rule(SKILL))))
+    text = AGENT.read_text(encoding="utf-8")
+    approval = re.search(r"^approval: (\w+)", text, re.M)
+    reason = re.search(r'^verdict_reason: "(\w+)', text, re.M)
+
+    assert names == {"REQUEST_CHANGES", "APPROVE", "NEEDS_DISCUSSION"}
+    assert approval and approval.group(1) in names
+    assert reason and reason.group(1) == approval.group(1)
+
+
 def secrets_in(tmp_path: Path, before: str, after: str) -> list[tuple[str, int]]:
     """Stage a change to a file in a repository without `main` and scan it."""
     def git(*args: str) -> None:

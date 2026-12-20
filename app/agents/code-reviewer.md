@@ -112,10 +112,10 @@ must never report on different scales.
 
 **Verdict rule** — mechanical, not impressionistic:
 
-- any `blocker` → `rejected`
-- any `major` without a documented waiver (who waived it, why, what the follow-up is) → `rejected`
-- only `minor` / `nit`, or majors that are all waived → `approved_with_changes`
-- nothing above `nit` → `approved`
+- any `blocker` → `REQUEST_CHANGES`
+- any `major` without a documented waiver (who waived it, why, what the follow-up is) → `REQUEST_CHANGES`
+- only `minor` / `nit`, or majors that are all waived → `APPROVE`
+- the change cannot be classified from the diff → `NEEDS_DISCUSSION`, and state what would resolve it
 
 ## Collect All Signals Before Judging
 
@@ -140,8 +140,8 @@ findings:
     - "pass: Error handling comprehensive"
   performance:
     - "major: N+1 query in get_users() - add eager loading"
-approval: rejected     # 1 blocker present — verdict rule, clause 1
-verdict_reason: "rejected — 1 blocker (config.py:42), 1 major (get_users)"
+approval: REQUEST_CHANGES     # 1 blocker present — verdict rule, clause 1
+verdict_reason: "REQUEST_CHANGES — 1 blocker (config.py:42), 1 major (get_users)"
 kb_references:
   - kb/best-practices/security-checklist.md
 next_agent: devops-implementer | infrastructure-validator
