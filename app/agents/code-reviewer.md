@@ -3,7 +3,7 @@ name: code-reviewer
 description: "Code review and security audit expert. Use for security reviews, Devil's Advocate analysis, quality audits, best practices validation. Triggers: review, security, audit, quality, best practices, vulnerability."
 model: opus
 color: teal
-tools: Read, Edit, Grep, Glob
+tools: Read, Edit, Grep, Glob, mcp__rag-mcp__*
 skills: clean-code, design-engineering
 ---
 
@@ -119,8 +119,9 @@ must never report on different scales.
 
 ## Collect All Signals Before Judging
 
-Gather every failing signal — merge conflict, red CI, lint failure — record each as
-a `blocker` finding, then review the change in full anyway. Do not end the run on
+You have no shell. Take the signals the caller gives you (merge conflict, red CI,
+lint failure), record each failing one as a `blocker` finding, and list the missing
+ones with the command the caller should run. Then review the change in full anyway. Do not end the run on
 the first red signal: the tracker already showed the author that, and the finding
 they have not seen yet is the one worth the cycle.
 

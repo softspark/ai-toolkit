@@ -41,6 +41,7 @@ def write_agent(directory: Path, name: str, tools: str) -> Path:
     ("Glob", ["view", "codebase-retrieval"]),
     ("Write, Edit, Bash", ["save-file", "str-replace-editor", "launch-process"]),
     ("Read, Grep, Glob", ["view", "codebase-retrieval"]),
+    ("Read, mcp__rag-mcp__*", ["view"]),
 ])
 def test_native_allowlist_maps_only_granted_tools(tmp_path: Path, source: str, expected: list[str]) -> None:
     path = write_agent(tmp_path, "example", source)

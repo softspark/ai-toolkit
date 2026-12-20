@@ -38,7 +38,7 @@ teardown() {
     for tool in invoke_subagent manage_subagents send_message manage_task; do
         grep -q "^  - $tool$" "$agent"
     done
-    ! grep -Eq '^  - (Agent|TeamCreate|TeamDelete|SendMessage|TaskCreate|TaskList|TaskUpdate)$' "$agent"
+    ! grep -Eq '^  - (Agent|TeamCreate|TeamDelete|SendMessage|TaskCreate|TaskList|TaskUpdate|TaskStop|mcp__.*)$' "$agent"
 }
 
 @test "antigravity agents: unknown source tool fails before output mutation" {

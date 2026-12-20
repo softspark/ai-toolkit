@@ -23,7 +23,9 @@ if env == "production":
 ### 1. The "Network Lag" Attack
 Inject latency into service calls.
 ```bash
-./scripts/agent-tools/chaos.sh latency
+# Inside a disposable test container with NET_ADMIN; always pair it with the cleanup
+docker exec {app-container} tc qdisc add dev eth0 root netem delay 300ms
+docker exec {app-container} tc qdisc del dev eth0 root
 ```
 **Test**: Does the app handle it gracefully? (Loaders shown? Timeouts handled?)
 

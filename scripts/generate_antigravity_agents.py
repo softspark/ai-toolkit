@@ -43,6 +43,7 @@ TOOL_MAPPING: dict[str, tuple[str, ...]] = {
     "TaskCreate": ("manage_task",),
     "TaskList": ("manage_task",),
     "TaskUpdate": ("manage_task",),
+    "TaskStop": ("manage_task",),
 }
 
 
@@ -55,6 +56,8 @@ def _mapped_tools(source: Path) -> list[str]:
     mapped: list[str] = []
     unknown: list[str] = []
     for tool in _source_tools(source):
+        if tool.startswith("mcp__"):
+            continue  # MCP tools come from the client's own server configuration.
         native = TOOL_MAPPING.get(tool)
         if native is None:
             unknown.append(tool)

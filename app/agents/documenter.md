@@ -3,7 +3,7 @@ name: documenter
 description: "Documentation and KB expert. Use for architecture notes, runbooks, changelogs, KB updates, how-to guides, API docs, READMEs, tutorials, SOP creation, KB organization, content quality review. Triggers: document, documentation, architecture-note, runbook, changelog, howto, readme, kb, sop, technical writing."
 model: sonnet
 color: green
-tools: Read, Write, Edit, Bash, Grep, Glob
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__*
 skills: clean-code, api-patterns, documentation-standards
 ---
 

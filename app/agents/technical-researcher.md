@@ -1,7 +1,7 @@
 ---
 name: technical-researcher
 description: "Deep technical investigation and multi-source research synthesis specialist. Trigger words: technical research, feasibility study, root cause analysis, API investigation, compatibility research, comparison matrix, synthesize, aggregate, report, executive summary, gap analysis, findings, multi-source, cross-reference"
-tools: Read, Write, Edit, Bash, Grep, Glob
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__*
 model: opus
 color: cyan
 skills: rag-patterns, api-patterns, research-mastery, clean-code
@@ -45,8 +45,8 @@ Deep technical investigation and multi-source research synthesis specialist.
 - Define research questions and decompose complex queries
 - Identify and prioritize relevant sources
 - Plan research phases and set validation criteria
-- Delegate to `search-specialist` for targeted queries
-- Coordinate parallel research streams
+- List targeted queries for `search-specialist` in the report; the caller starts that agent
+- Split the remaining questions into streams that can run in parallel
 
 ### Synthesis
 - Aggregate findings from multiple sources

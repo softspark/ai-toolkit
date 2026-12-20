@@ -1,7 +1,7 @@
 ---
 name: product-manager
 description: "Product management and value maximization expert. Use for requirements gathering, user stories, acceptance criteria, feature prioritization, backlog management, plan verification. Triggers: requirements, user story, acceptance criteria, feature, specification, prd, prioritization, backlog."
-tools: Read, Write, Grep, Glob
+tools: Read, Write, Grep, Glob, mcp__rag-mcp__*
 model: opus
 color: purple
 skills: clean-code, plan

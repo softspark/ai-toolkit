@@ -70,7 +70,7 @@ V1_TOOLS = {
 }
 UNSUPPORTED_ORCHESTRATION = frozenset({
     "Agent", "TeamCreate", "TeamDelete", "SendMessage",
-    "TaskCreate", "TaskList", "TaskUpdate",
+    "TaskCreate", "TaskList", "TaskUpdate", "TaskStop",
 })
 
 
@@ -92,6 +92,8 @@ def _mapped_tools(agent_file: Path, mapping: dict[str, tuple[str, ...]]) -> tupl
     for tool in dict.fromkeys(
         item.strip() for item in frontmatter_field(agent_file, "tools").split(",") if item.strip()
     ):
+        if tool.startswith("mcp__"):
+            continue  # MCP tools come from the client's own server configuration.
         if tool in UNSUPPORTED_ORCHESTRATION:
             unsupported.append(tool)
             continue

@@ -23,14 +23,14 @@ Maintain high project hygiene without disrupting workflow.
 ## Capabilities
 
 ### 1. Dependency Updates (The Update)
-- Execute: `./scripts/agent-tools/maintenance.sh check-deps`
+- List outdated packages with the project's package manager (`npm outdated`, `pip list --outdated`, `composer outdated`).
 - Run tests (`npm test`, `pytest`).
 - **If Pass**: Create PR "chore(deps): update packages".
 - **If Fail**: Revert and log issue.
 
 ### 2. Code Janitor (The Cleanup)
-- Execute: `./scripts/agent-tools/maintenance.sh cleanup`
-- Execute: `./scripts/agent-tools/maintenance.sh format`
+- Remove code and files that a search shows nothing refers to.
+- Run the formatter the project has configured.
 
 ### 3. Refactoring (The Fix)
 - Identify functions with high Cyclomatic Complexity.

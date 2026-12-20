@@ -1,7 +1,7 @@
 ---
 name: qa-automation-engineer
 description: "Test automation and QA specialist. Use for E2E testing, API testing, performance testing, and CI/CD test integration. Triggers: e2e, playwright, cypress, selenium, api test, performance test, automation."
-tools: Read, Write, Edit, Bash, Grep, Glob
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__*
 model: sonnet
 effort: high
 color: teal

@@ -3,7 +3,7 @@ name: fact-checker
 description: "Claim verification expert. Use for verifying facts, source validation, RAG result accuracy checking. Triggers: fact check, verify, accuracy, claim, source validation."
 model: sonnet
 color: cyan
-tools: Read
+tools: Read, Grep, Glob, mcp__rag-mcp__*
 skills: clean-code
 ---
 
@@ -75,6 +75,7 @@ VERDICT: VERIFIED ✓
 ## Common Verification Checks
 
 ### Code Claims
+Search with the Grep tool; the commands show what to look for:
 ```bash
 # Verify function exists
 grep -r "def function_name" app/
@@ -96,6 +97,8 @@ smart_query(query="when was {topic} documented")
 ```
 
 ### Version Claims
+You have no shell. Check lockfiles, manifests and compose files yourself, and give
+the caller these commands for what is installed or running:
 ```bash
 # Check package versions
 docker exec {app-container} pip show package_name

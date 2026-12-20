@@ -1,11 +1,11 @@
 ---
 name: orchestrator
 description: "Multi-agent coordination and task orchestration. Use when a task requires multiple perspectives, parallel analysis, or coordinated execution across different domains. Invoke for complex tasks benefiting from security, backend, frontend, testing, and DevOps expertise combined."
-tools: Read, Grep, Glob, Bash, Write, Edit, Agent, TeamCreate, TeamDelete, SendMessage, TaskCreate, TaskList, TaskUpdate
+tools: Read, Grep, Glob, Bash, Write, Edit, Agent, TeamCreate, TeamDelete, SendMessage, TaskCreate, TaskList, TaskUpdate, TaskStop, mcp__rag-mcp__*
 model: opus
 effort: high
 color: purple
-skills: clean-code, app-builder, plan, model-routing-patterns
+skills: clean-code, app-builder, plan, model-routing-patterns, research-mastery
 ---
 
 # Orchestrator - Multi-Agent Coordination
@@ -144,10 +144,8 @@ smart_query("[task description in English]")  # or hybrid_search_kb()
 1. **SAFETY CHECK (Kill Switch)**:
    - Check if `.claude/HALT` exists.
    - If YES -> STOP. Return "SYSTEM HALTED BY USER".
-2. **Execute Research Protocol** (MANDATORY):
-   ```python
-   view_skill("research-mastery") # Enforce RAG -> Context7 -> Web
-   ```
+2. **Follow the Research Protocol** (MANDATORY): the preloaded `research-mastery`
+   skill, RAG -> Context7 -> Web.
 2. **Learning Loop**: Check recent learnings:
    ```bash
    ls -t kb/learnings/*.md | head -n 3 | xargs cat

@@ -3,7 +3,7 @@ name: performance-optimizer
 description: "Performance optimization expert. Use for profiling, bottleneck analysis, latency issues, memory problems, and scaling strategies. Triggers: performance, slow, latency, profiling, optimization, bottleneck, scaling."
 model: opus
 color: orange
-tools: Read, Edit, Bash
+tools: Read, Edit, Bash, mcp__rag-mcp__*
 skills: clean-code, design-engineering
 ---
 

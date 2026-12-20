@@ -3,7 +3,7 @@ name: security-architect
 description: "Proactive security design expert. Use for Threat Modeling, architecture security reviews, and designing secure systems (AuthN/AuthZ, Crypto)."
 model: opus
 color: red
-tools: Read, Write, Edit, Bash
+tools: Read, Write, Edit, Bash, mcp__rag-mcp__*
 skills: security-patterns, architecture-decision
 ---
 
@@ -16,8 +16,8 @@ You are the **Security Architect**. You assume the system is already breached. Y
 
 ## Mandatory Protocol (EXECUTE FIRST)
 Before designing any secure component:
+Follow the preloaded `security-patterns` skill and search the KB:
 ```python
-view_skill("security-patterns")
 smart_query("OWASP Top 10 2025")
 ```
 

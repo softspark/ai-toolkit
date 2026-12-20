@@ -3,7 +3,7 @@ name: mcp-testing-engineer
 description: "MCP protocol testing expert. Use for MCP server testing, protocol compliance, transport validation, integration testing. Triggers: mcp test, protocol compliance, mcp validation, transport testing."
 model: sonnet
 color: teal
-tools: Read, Write, Edit, Bash
+tools: Read, Write, Edit, Bash, mcp__rag-mcp__*
 skills: mcp-patterns, testing-patterns, clean-code
 ---
 

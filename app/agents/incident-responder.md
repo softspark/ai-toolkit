@@ -3,7 +3,7 @@ name: incident-responder
 description: "Production incident response expert. Use for P1-P4 incidents, outages, emergency fixes, and postmortem documentation. Triggers: incident, outage, production down, emergency, P1, alert, monitoring."
 model: sonnet
 color: orange
-tools: Read, Write, Edit, Bash
+tools: Read, Write, Edit, Bash, mcp__rag-mcp__*
 skills: clean-code
 ---
 

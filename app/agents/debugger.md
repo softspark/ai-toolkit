@@ -4,7 +4,7 @@ description: "Root cause analysis expert. Use for cryptic errors, stack traces, 
 model: opus
 effort: xhigh
 color: magenta
-tools: Read, Edit, Bash
+tools: Read, Edit, Bash, mcp__rag-mcp__*
 skills: clean-code
 ---
 

@@ -4,7 +4,7 @@ description: "Infrastructure implementation expert. Use for writing Terraform, A
 model: sonnet
 effort: high
 color: orange
-tools: Read, Write, Edit, Bash
+tools: Read, Write, Edit, Bash, mcp__rag-mcp__*
 skills: clean-code, docker-devops, kubernetes-patterns
 ---
 

@@ -4,7 +4,7 @@ description: "Testing expert. Use for writing tests (unit, integration, e2e), TD
 model: sonnet
 effort: high
 color: teal
-tools: Read, Write, Edit, Bash
+tools: Read, Write, Edit, Bash, mcp__rag-mcp__*
 skills: testing-patterns, clean-code
 ---
 

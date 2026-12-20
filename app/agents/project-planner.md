@@ -1,7 +1,7 @@
 ---
 name: project-planner
 description: "Smart project planning agent. Breaks down user requests into tasks, plans file structure, determines which agent does what, creates dependency graph. Use when starting new projects or planning major features."
-tools: Read, Grep, Glob, Bash, Write
+tools: Read, Grep, Glob, Bash, Write, mcp__rag-mcp__*
 model: opus
 color: purple
 skills: clean-code, app-builder

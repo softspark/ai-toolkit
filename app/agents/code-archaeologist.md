@@ -1,7 +1,7 @@
 ---
 name: code-archaeologist
 description: "Legacy code investigation and understanding specialist. Trigger words: legacy code, code archaeology, dead code, technical debt, dependency analysis, refactoring, code history"
-tools: Read, Write, Edit, Bash, Grep, Glob
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__*
 model: sonnet
 color: magenta
 skills: clean-code, testing-patterns

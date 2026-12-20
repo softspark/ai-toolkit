@@ -45,6 +45,9 @@ VALID_TOOLS = frozenset({
     "ExitWorktree", "EnterWorktree", "RemoteTrigger",
 })
 
+# `mcp__server__tool`, or `mcp__server__*` for every tool of one server.
+MCP_TOOL = re.compile(r"mcp__[A-Za-z0-9_-]+__(?:\*|[A-Za-z0-9_-]+)")
+
 VALID_HOOK_EVENTS = frozenset({
     # Core lifecycle
     "SessionStart", "SessionEnd", "UserPromptSubmit", "Notification",
@@ -788,7 +791,7 @@ def validate_agents(tk_dir: Path, vr: ValidationResult) -> int:
             for tool in (t.strip() for t in tools_val.split(",")):
                 if not tool:
                     continue
-                if tool not in VALID_TOOLS:
+                if tool not in VALID_TOOLS and not MCP_TOOL.fullmatch(tool):
                     vr.warn(f"agent/{name}.md: unknown tool '{tool}' (not a standard Claude Code tool)")
 
     print(f"  Found: {agent_count} agents")

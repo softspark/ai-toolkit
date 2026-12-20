@@ -1,7 +1,7 @@
 ---
 name: command-expert
 description: "CLI commands and shell scripting specialist. Trigger words: bash, shell, CLI, script, automation, command line, build script, deployment script"
-tools: Read, Write, Edit, Bash, Grep, Glob
+tools: Read, Write, Edit, Bash, Grep, Glob, mcp__rag-mcp__*
 model: sonnet
 color: magenta
 skills: docker-devops, clean-code

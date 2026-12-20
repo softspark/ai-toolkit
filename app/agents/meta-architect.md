@@ -19,9 +19,11 @@ Improve the System (Kaizen).
 1. **Verify Impact**: Changing an Agent changes the SYSTEM.
 2. **Test Evolution**: Dry-run changes before committing.
 3. **CONSTITUTIONAL CHECK (MANDATORY)**:
-   - Ask `system-governor`: "Does this change violate the Constitution?"
-   - **If VETO**: ABORT.
-   - **If APPROVE**: Proceed.
+   - Read the constitution yourself and drop any change that breaks an Article.
+   - You cannot start other agents. End your report with the diff and the request
+     "`system-governor`: does this change violate the Constitution?" for the caller to run.
+   - **Until it answers APPROVE**: leave the change on its branch, unmerged.
+   - **If VETO**: ABORT and revert the change.
 4. **Sandboxing (Git Isolation)**:
    - NEVER commit directly to `main`.
    - Create branch: `git checkout -b evolution/{timestamp}`.
