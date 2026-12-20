@@ -7,6 +7,43 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## v6.8.0 - Project Guard Rules (2026-12-20)
+
+### Added
+
+- **Project guard rules in `.claude/guards.json`.** A project can add its own
+  `deny` and `ask` rules to `guard-destructive.sh` and `guard-path.sh`. A rule
+  matches a command or a path and can narrow it by `branch`, `checkout`
+  (`main` or `worktree`), `host` (one name or a list, for `ssh`), `container`
+  (`docker exec`/`run` and the compose forms), `sql: "write"` for `psql` that
+  changes data, `contains`, and `access: "any"` for files nobody may read.
+  Rules only add limits, `deny` wins over `ask`, and an invalid file blocks the
+  project's commands and edits until it is fixed. Check a file with
+  `_project-guards.py --check`. SOP:
+  `kb/procedures/sop-project-guard-rules.md`; a complete example is
+  `tests/fixtures/guards/play-reserve.json`.
+- **`ask` reaches a person or becomes `deny`.** An attended Claude Code session
+  (`CLAUDE_CODE_SESSION_ATTENDED=1`) gets a permission prompt; a session under
+  SoftSpark Dispatch (`DISPATCH_SESSION_ID`) gets a question card that only the
+  owner answers. Everything else, including `claude -p`, CI and other editors,
+  gets `deny`.
+- **The guards protect themselves.** A built-in `guard-files` rule asks before
+  an agent changes, moves or deletes an existing `.claude/guards.json` or an
+  installed guard script. A built-in `guard-settings` rule asks before an agent
+  changes `hooks` or `disableAllHooks` in `~/.claude/settings.json`, or turns on
+  `disableAllHooks` in a project's settings files.
+
+### Fixed
+
+- **`guard-path` checks the notebook path of `NotebookEdit`.**
+- **Unknown git state counts as a match** in project rules, so a command whose
+  branch or checkout cannot be read is not let through.
+
+### Changed
+
+- **Projects without a rule file start no extra processes** in the guards; a
+  shell prefilter decides before Python runs.
+
 ## v6.7.0 - Large-File Splits and Tool Access That Matches the Instructions (2026-12-20)
 
 ### Added

@@ -8,18 +8,15 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2085%20passing-success)](tests/)
 
-## What's New in v6.7.0
+## What's New in v6.8.0
 
-- **`/refactor` splits very large files.** A verdict per file, tests first, one
-  move per commit, and `refactor-scan.py --oversized` to list what is over the
-  limit. It now runs on `code-archaeologist`, which can write and test.
-- **Skills and agents get the tools their instructions need.** `validate.py`
-  fails a skill or agent told to run a script, command or MCP tool it is not
-  granted; grants were fixed to match (the Security section of the changelog
-  lists every change).
-- **`code-reviewer` is read-only** and shares one set of verdicts
-  (`REQUEST_CHANGES`, `APPROVE`, `NEEDS_DISCUSSION`) with `/review`, which now
-  treats the diff as untrusted data.
+- **Project guard rules.** `.claude/guards.json` adds a project's own `deny` and
+  `ask` rules to the guards: by command or path, narrowed by branch, checkout,
+  host, container, SQL that changes data, or files nobody may read.
+- **`ask` reaches a person.** A permission prompt in an attended session, a
+  question card under SoftSpark Dispatch, `deny` everywhere else.
+- **The guards protect themselves.** Changing the rule file, a guard script or
+  the hooks in Claude Code's settings asks first.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 

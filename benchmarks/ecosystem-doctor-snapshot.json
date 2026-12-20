@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-20T13:28:10Z",
+  "last_run": "2026-12-20T20:54:10Z",
   "schema_version": 1,
   "tools": {
     "aider": {
@@ -57,7 +57,7 @@
       }
     },
     "claude-app": {
-      "docs_hash": "16aca5e26c4f2a1a",
+      "docs_hash": "e8d46a4240206a7f",
       "headings": [
         "Add global and folder instructions",
         "Availability",
@@ -100,7 +100,7 @@
       }
     },
     "claude-code": {
-      "docs_hash": "5652691565d17bba",
+      "docs_hash": "565edbba7ed077bc",
       "headings": [
         "Code review and pull requests",
         "Core concepts",
@@ -174,7 +174,7 @@
       "version": "2.1.348 (Claude Code)"
     },
     "cline": {
-      "docs_hash": "2c35cb0b4339b628",
+      "docs_hash": "45c02a07cbffbaa1",
       "headings": [
         "Best Practices",
         "Cline is joining Replit",
@@ -213,7 +213,7 @@
       }
     },
     "codex-cli": {
-      "docs_hash": "0c6f1b1c8ffb35c8",
+      "docs_hash": "87d9fdb932d1f1d0",
       "headings": [
         "API Reference",
         "Advanced deployment",
@@ -374,7 +374,7 @@
       "version": "codex-cli 0.177.4"
     },
     "cursor": {
-      "docs_hash": "f9037a9300c1b5c0",
+      "docs_hash": "e34cbfeef0b06e78",
       "headings": [
         "Agents Window",
         "Explore the Agents Window documentation",
@@ -401,7 +401,7 @@
       }
     },
     "gemini-cli": {
-      "docs_hash": "2722ef7d5f8fc467",
+      "docs_hash": "8cafc5030aa8d9f4",
       "headings": [
         "Breadcrumbs",
         "Directory actions",
@@ -601,7 +601,7 @@
       }
     },
     "windsurf": {
-      "docs_hash": "4dad811ce9b5e027",
+      "docs_hash": "429a9e831efdef17",
       "headings": [
         "Accounts",
         "Agent Command Center",
