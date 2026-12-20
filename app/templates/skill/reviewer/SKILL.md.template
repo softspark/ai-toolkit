@@ -5,7 +5,7 @@ effort: high
 argument-hint: "[target: file, branch, or PR]"
 agent: code-reviewer
 context: fork
-allowed-tools: Read, Grep, Glob, Bash
+allowed-tools: Read, Grep, Glob
 ---
 
 # {{NAME}}

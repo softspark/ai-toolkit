@@ -377,7 +377,7 @@ def print_permissions(rows: list[dict], json_mode: bool = False) -> None:
     # Aggregate tool usage counts
     by_tool: dict[str, list[str]] = {}
     for row in rows:
-        for tool in row["tools"]:
+        for tool in {entry.split("(", 1)[0] for entry in row["tools"]}:
             by_tool.setdefault(tool, []).append(row["name"])
     broad = [
         row["name"] for row in rows

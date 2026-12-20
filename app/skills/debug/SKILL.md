@@ -6,7 +6,7 @@ effort: xhigh
 argument-hint: "[symptom]"
 agent: debugger
 context: fork
-allowed-tools: Bash, Read, Grep
+allowed-tools: Bash, Read, Edit, Grep
 ---
 
 # Debug Helper
@@ -177,7 +177,7 @@ nc -zv {host} {port}
 
 ## Parallel Hypothesis Debugging (Agent Teams)
 
-For complex bugs (open >1h, unclear root cause), spawn teammates to investigate competing hypotheses:
+For complex bugs (open >1h, unclear root cause), competing hypotheses suit a team. This skill runs as a subagent, which cannot create a team. Return this prompt to the caller, filled in, with the reason:
 
 ```
 Create an agent team to debug this issue:

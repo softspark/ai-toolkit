@@ -4,7 +4,7 @@ description: "Breaks features/goals into phased plans with task lists, agent ass
 user-invocable: true
 effort: high
 argument-hint: "[goal]"
-allowed-tools: Read, Grep, Glob
+allowed-tools: Read, Write, Grep, Glob
 ---
 
 # Project Planning

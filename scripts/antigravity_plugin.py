@@ -123,7 +123,7 @@ def _adapt_skill_files(
             )
         elif skill_name == "briefing":
             text = text.replace(
-                "scripts/session_token_stats.py",
+                "~/.softspark/ai-toolkit/scripts/session_token_stats.py",
                 "${extensionPath}/skills/briefing/scripts/"
                 "session_token_stats.py",
             )

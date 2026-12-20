@@ -6,7 +6,7 @@ effort: high
 argument-hint: "[target: branch, pr, file path, or staged changes]"
 agent: code-reviewer
 context: fork
-allowed-tools: Read, Grep, Glob, Bash
+allowed-tools: Read, Grep, Glob, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/diff-analyzer.py *)
 ---
 
 # Code Review
@@ -24,15 +24,37 @@ Reviews code changes for quality and issues.
 (`main`) does not resolve, say so and ask for the base instead of reviewing an
 empty diff.
 
+The `code-reviewer` agent behind this skill is read-only and has no shell. Claude
+Code runs the diff and analyzer commands on this page before the review starts and
+puts their output in their place. A long output arrives as a file path: read that
+file. In a client that shows you the command instead, run it. Anything else that
+needs a command goes into the report as the exact command for the caller to run.
+
+For another base branch or a pull request, the caller saves the diff first
+(`git diff <base>...HEAD > <file>` or `gh pr diff <number> > <file>`) and passes
+the path as the target. Without it, name that command and review only the files
+you can read.
+
+### Full diff
+
+The branch against `main`, then changes not committed yet:
+
+!`git diff main...HEAD 2>/dev/null || echo "no main to compare with"`
+
+!`git diff HEAD 2>/dev/null || echo "no uncommitted diff available"`
+
 ## Signal Collection (never stop at the first red)
 
-Collect every failing signal up front, then review the diff in full **anyway**:
+Collect every signal the caller gave you up front, then review the diff in full **anyway**:
 
-| Signal | How to read it |
+| Signal | Command for the caller |
 |--------|----------------|
 | Merge conflict with base | `gh pr view --json mergeable,mergeStateStatus` or `git merge-tree` |
 | Failing CI checks | `gh pr checks` or the platform equivalent |
 | Lint / typecheck failure | the project's own commands |
+
+List each signal you were not given under "Checks not run" with its command. A
+missing result is neither a pass nor a finding.
 
 Each failing signal becomes a `blocker` finding. **None of them ends the run.**
 
@@ -43,13 +65,10 @@ of the change that it can.
 
 ## Automated Diff Analysis
 
-Before starting manual review, run the diff analyzer script to get a structured risk assessment:
+The analyzer has already compared the branch with `main`, or the staged changes
+when there is no `main`:
 
-```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/diff-analyzer.py [base_branch]
-# Default base branch: main
-# Example: python3 ${CLAUDE_SKILL_DIR}/scripts/diff-analyzer.py develop
-```
+!`python3 ${CLAUDE_SKILL_DIR}/scripts/diff-analyzer.py 2>&1 || echo "analyzer failed"`
 
 The script outputs JSON with:
 - **files**: each changed file with additions, deletions, category (security/test/config/migration/infra/docs/logic), and risk level
@@ -65,7 +84,7 @@ If the script reports `parallel_review_recommended: true`, use the Parallel Revi
 
 ## Parallel Review (Agent Teams)
 
-For significant PRs or large changesets, create a parallel review team:
+Significant PRs and large changesets suit a review team. This skill runs as a subagent, which cannot create a team. Return this prompt to the caller, filled in, with the reason:
 
 ```
 Create an agent team to review [target]:
@@ -254,6 +273,9 @@ and is never promoted to `blocker` on suspicion alone.
 | 5-6 | Medium — plausible issue, needs author confirmation |
 | 3-4 | Low — speculative, based on patterns not proof |
 | 1-2 | Guess — flag for discussion, don't block on this |
+
+### Checks not run
+- [signal]: `[command for the caller]`
 
 ### Positive Notes
 - [What's good about the code]

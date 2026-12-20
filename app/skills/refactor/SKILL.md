@@ -132,7 +132,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/refactor-scan.py --oversized --max-lines 500
 
 ## Parallel Refactoring (complex cases)
 
-If the scan reports >5 smells across multiple files, use Agent Teams:
+If the scan reports >5 smells across multiple files, the work suits a team. This skill runs as a subagent, which cannot create a team. Return this prompt to the caller, filled in, with the reason:
 
 ```
 Create an agent team for refactoring:

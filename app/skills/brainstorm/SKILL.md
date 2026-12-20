@@ -4,7 +4,7 @@ description: "Pre-artifact conversation that prices the zero option and can end 
 user-invocable: true
 effort: high
 argument-hint: "[the idea, problem, or half-formed thought]"
-allowed-tools: Read, Grep, Glob, Bash, Agent
+allowed-tools: Read, Write, Grep, Glob, Bash, Agent
 ---
 
 # Brainstorm

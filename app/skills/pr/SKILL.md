@@ -4,7 +4,7 @@ description: "Creates GitHub PR after pre-flight checks (lint/typecheck/tests), 
 effort: medium
 disable-model-invocation: true
 argument-hint: "[title or branch]"
-allowed-tools: Bash, Read, Grep
+allowed-tools: Bash, Read, Write, Grep
 ---
 
 # Pull Request

@@ -5,7 +5,7 @@ effort: medium
 disable-model-invocation: true
 agent: chief-of-staff
 context: fork
-allowed-tools: Read, Grep, Glob
+allowed-tools: Read, Grep, Glob, Bash(python3 ~/.softspark/ai-toolkit/scripts/session_token_stats.py *)
 ---
 
 # Briefing Command
@@ -68,17 +68,17 @@ The `--tokens` flag reports real token usage parsed from Claude Code session JSO
 - Spotting expensive runs before they show up on the bill
 - Capturing a baseline before changing prompts or skills
 
-Underlying script: `scripts/session_token_stats.py`.
+Underlying script: `~/.softspark/ai-toolkit/scripts/session_token_stats.py`.
 
 ```bash
 # Aggregate current session
-python3 scripts/session_token_stats.py --json
+python3 ~/.softspark/ai-toolkit/scripts/session_token_stats.py --json
 
 # Statusline-friendly one-line output
-python3 scripts/session_token_stats.py --statusline
+python3 ~/.softspark/ai-toolkit/scripts/session_token_stats.py --statusline
 
 # Trend vs baseline
-python3 scripts/session_token_stats.py --statusline --baseline ~/.softspark/ai-toolkit/baseline.json
+python3 ~/.softspark/ai-toolkit/scripts/session_token_stats.py --statusline --baseline ~/.softspark/ai-toolkit/baseline.json
 ```
 
 ### Status line (installed by default in v3.2.0+)
@@ -113,7 +113,7 @@ Opt-outs (no reinstall required):
 ### Save a baseline
 
 ```bash
-python3 scripts/session_token_stats.py --json | jq '.totals' > ~/.softspark/ai-toolkit/baseline.json
+python3 ~/.softspark/ai-toolkit/scripts/session_token_stats.py --json | jq '.totals' > ~/.softspark/ai-toolkit/baseline.json
 export AI_TOOLKIT_STATUSLINE_BASELINE=~/.softspark/ai-toolkit/baseline.json
 ```
 

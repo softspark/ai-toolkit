@@ -6,7 +6,7 @@ effort: high
 argument-hint: "[#number | number | issue URL | new bug description]"
 agent: debugger
 context: fork
-allowed-tools: Read, Grep, Glob, Bash, Agent
+allowed-tools: Read, Grep, Glob, Bash
 ---
 
 # Triage Issue
@@ -151,7 +151,7 @@ Do NOT include file paths, line numbers, or implementation details. Describe mod
 
 - "Root cause" often turns out to be two concurrent issues. If the investigation keeps branching, file the most-probable primary cause and note the secondary as a follow-up in the same issue.
 - TDD plans with more than ~5 RED→GREEN cycles usually conceal a deeper design issue. Short plans (2-3 cycles) reflect confident root-cause identification; long plans reflect fishing.
-- The `debugger` agent explored autonomously but returns a narrative. Parse it for: confirmed hypothesis, code paths, and recent changes. Discard speculation.
+- Before filing, reduce your investigation to the confirmed hypothesis, the code paths and the recent changes. Discard speculation.
 - Bugs in framework-adjacent code (middleware, ORM hooks) require test setup that mirrors the framework's call context. A TDD plan that writes the test "like a unit test" may not actually reproduce the framework bug.
 
 ## When NOT to Use

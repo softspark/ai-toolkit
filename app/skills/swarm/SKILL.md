@@ -7,7 +7,7 @@ argument-hint: "[map-reduce|consensus|relay] [--with-kb] [--worktree] [task]"
 context: fork
 agent: orchestrator
 model: opus
-allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Agent, TeamCreate, TeamDelete, SendMessage, TaskCreate, TaskList, TaskUpdate, TaskGet, TaskOutput, TaskStop
+allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Agent, TeamCreate, TeamDelete, SendMessage, TaskCreate, TaskList, TaskUpdate, TaskStop
 ---
 
 # /swarm - Parallel Agent Swarm
@@ -126,7 +126,7 @@ When `$ARGUMENTS` contains `--with-kb`, every spawned agent MUST receive KB cont
 [RULES]
 - Cite KB entries as [PATH: kb_id] when you rely on them.
 - If KB is silent on a decision, state that explicitly — do NOT invent.
-- After producing your output, call mcp__rag-mcp__verify_answer with your answer + the cited kb_ids; include the verdict in your final report.
+- After producing your output, call mcp__rag-mcp__verify_answer with your answer + the cited kb_ids; include the verdict in your final report. Without that tool, list the cited kb_ids and write "not verified": the lead verifies them.
 ```
 
 ### Aggregation under `--with-kb`

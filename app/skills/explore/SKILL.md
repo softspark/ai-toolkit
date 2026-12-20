@@ -4,7 +4,7 @@ description: "Explores codebase structure, stack, and architecture. Triggers: ex
 user-invocable: true
 effort: medium
 argument-hint: "[path or question]"
-allowed-tools: Read, Grep, Glob
+allowed-tools: Read, Grep, Glob, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/visualize.py *)
 ---
 
 # Codebase Exploration

@@ -4,8 +4,6 @@ description: "Agent self-debugging and recovery. Use when stuck in loops, making
 user-invocable: true
 effort: low
 argument-hint: "[symptom or 'stuck']"
-agent: debugger
-context: fork
 allowed-tools: Read, Grep
 ---
 

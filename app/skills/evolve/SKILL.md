@@ -5,7 +5,7 @@ effort: medium
 disable-model-invocation: true
 context: fork
 agent: meta-architect
-allowed-tools: Read, Edit, Grep, Glob
+allowed-tools: Read, Edit, Grep, Glob, Bash(python3 scripts/validate.py *)
 ---
 
 # Evolve Command

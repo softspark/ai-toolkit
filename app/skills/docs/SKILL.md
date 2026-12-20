@@ -6,7 +6,7 @@ effort: high
 argument-hint: "[type: readme/api/architecture-note]"
 agent: documenter
 context: fork
-allowed-tools: Read, Write, Grep, Glob
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/doc-inventory.py *)
 ---
 
 # Generate Documentation
@@ -144,7 +144,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/doc-inventory.py .
 
 ## Parallel Documentation (large codebases)
 
-If the inventory script reports `doc_coverage_percent < 50` and the project has multiple modules, use Agent Teams for parallel documentation:
+If the inventory script reports `doc_coverage_percent < 50` and the project has multiple modules, the work suits a team. This skill runs as a subagent, which cannot create a team. Return this prompt to the caller, filled in, with the reason:
 
 ```
 Create an agent team for documentation:

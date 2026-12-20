@@ -4,7 +4,7 @@ description: "Analyzes code quality, complexity, patterns across codebase. Trigg
 user-invocable: true
 effort: medium
 argument-hint: "[path or pattern]"
-allowed-tools: Read, Grep, Glob
+allowed-tools: Read, Grep, Glob, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/complexity.py *)
 ---
 
 # Code Analysis

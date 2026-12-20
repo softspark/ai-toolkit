@@ -57,7 +57,10 @@ _BARE_SCRIPT_REFERENCE_RE = re.compile(
 )
 _SKILL_TEXT_REWRITES = {
     "briefing": (
-        ("scripts/session_token_stats.py", "./scripts/session_token_stats.py"),
+        (
+            "~/.softspark/ai-toolkit/scripts/session_token_stats.py",
+            "./scripts/session_token_stats.py",
+        ),
         (
             "app/hooks/ai-toolkit-statusline.sh",
             "the core-install statusline hook",

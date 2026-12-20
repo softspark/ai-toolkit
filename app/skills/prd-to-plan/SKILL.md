@@ -4,7 +4,7 @@ description: "Converts PRD into phased plan via tracer-bullet vertical slices. T
 user-invocable: true
 effort: high
 argument-hint: "[PRD issue number or paste PRD]"
-allowed-tools: Read, Grep, Glob, Bash, Agent
+allowed-tools: Read, Write, Grep, Glob, Bash, Agent
 ---
 
 # PRD to Plan
