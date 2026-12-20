@@ -170,7 +170,8 @@ def main():
     project_root = target if os.path.isdir(target) else os.path.dirname(target)
     check = project_root
     for _ in range(10):
-        if os.path.isdir(os.path.join(check, '.git')):
+        # A linked worktree has a .git file, not a directory.
+        if os.path.exists(os.path.join(check, '.git')):
             project_root = check
             break
         parent = os.path.dirname(check)
