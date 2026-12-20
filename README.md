@@ -325,7 +325,7 @@ ai-toolkit/
 
 **Machine-enforced constitution** — 7-article safety constitution enforced via `PreToolUse` hooks that actually block `rm -rf`, `DROP TABLE`, and irreversible operations. Not just documentation.
 
-**Per-project guard rules** — a project adds its own `deny` and `ask` rules in `.claude/guards.json` (push to `main`, deploy from a worktree, secret files); the existing guards enforce them, and `ask` becomes `deny` when nobody can answer. See [Project Guard Rules](kb/procedures/sop-project-guard-rules.md).
+**Per-project guard rules** — a project adds its own `deny` and `ask` rules in `.claude/guards.json` (push to `main`, deploy from a worktree, secret files); the existing guards enforce them and ask before anyone changes the rules. `ask` is a prompt, a question card under SoftSpark Dispatch, and `deny` when nobody can answer. See [Project Guard Rules](kb/procedures/sop-project-guard-rules.md).
 
 **29 lifecycle hook entries:** Executable handlers across 15 events (SessionStart through SessionEnd, including injected skill-shell checks, InstructionsLoaded, and ConfigChange). Guards, governance, quality gates, session persistence, MCP health checks, revert protection, test-cohesion enforcement, loop guard, secrets-at-rest reminders, and search-first discipline. See [Hooks Catalog](kb/reference/hooks-catalog.md).
 

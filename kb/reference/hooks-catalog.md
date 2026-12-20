@@ -4,7 +4,7 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.25.1"
+version: "1.26.0"
 created: "2026-03-27"
 last_updated: "2026-12-20"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
@@ -177,7 +177,7 @@ same as `DROP TABLE`.
 
 **Feedback to Claude:** Tells it to use `~`, `$HOME`, or run `echo $HOME` instead of guessing.
 
-**Project rules:** file tools that write are then checked against the `path` rules of the project's `.claude/guards.json`. Shell commands are left to `guard-destructive.sh`.
+**Project rules:** file tools that write are then checked against the `path` rules of the project's `.claude/guards.json`, and tools that read against its rules with `"access": "any"`. Shell commands are left to `guard-destructive.sh`.
 
 ### Project guard rules — `.claude/guards.json`
 
@@ -188,14 +188,16 @@ A project can add its own `deny` and `ask` rules to `guard-destructive.sh` and `
 | No rule matches, or no rule file | Allowed (exit 0, no output) |
 | `deny` rule matches | Blocked (exit 2), the rule's message on stderr |
 | `ask` rule matches, interactive Claude Code session | Exit 0 with `permissionDecision: "ask"` and the message as `permissionDecisionReason` |
+| `ask` rule matches, Claude Code session under SoftSpark Dispatch | The same output; Dispatch shows it to the owner as a question card |
 | `ask` rule matches, nobody can answer | Blocked (exit 2) |
-| Rule file invalid, or `python3` missing | Commands and file edits blocked (exit 2); editing the rule file with a file tool stays allowed |
+| An existing rule file or a guard script would be changed, moved or deleted | Built-in `ask` rule `guard-files`, in every project |
+| Rule file invalid, or `python3` missing | Commands and file edits blocked (exit 2); editing the rule file with a file tool asks |
 
-A session counts as interactive only when the event is `PreToolUse`, `CLAUDE_CODE_ENTRYPOINT` is `cli`, `claude-vscode` or `claude-desktop`, `CLAUDE_CODE_SESSION_ATTENDED` is `1`, and neither `DISPATCH_SESSION_ID`, `CI` nor `dontAsk` mode says otherwise. Claude Code documents no such marker, so anything unknown is treated as headless.
+A session counts as interactive only when the event is `PreToolUse`, `CLAUDE_CODE_ENTRYPOINT` is `cli`, `claude-vscode` or `claude-desktop`, `CLAUDE_CODE_SESSION_ATTENDED` is `1`, and neither `CI` nor `dontAsk` mode says otherwise. A Dispatch session is recognized by `DISPATCH_SESSION_ID` ([contract](../procedures/sop-project-guard-rules.md#contract-with-softspark-dispatch)). Claude Code documents no such marker, so anything unknown is treated as headless.
 
 State that cannot be determined (git fails, a branch switch that may not have run) counts as a match, never as permission.
 
-`_project-guards.sh` looks for a rule file at the session directory and at the paths the command or file tool names, and starts Python only when one may apply. `_guard_shell.py` reads the command line into simple commands without running it, `_guard_commands.py` follows wrappers, nested shells, `ssh` and containers, and `_guard_rules.py` validates and matches the rules. Schema, examples, validation and limits: [SOP: Project Guard Rules](../procedures/sop-project-guard-rules.md).
+`_project-guards.sh` looks for a rule file at the session directory and at the paths the command or file tool names, and starts Python only when one may apply. `_guard_shell.py` reads the command line into simple commands without running it, `_guard_commands.py` follows wrappers, nested shells, `ssh` and containers, `_guard_args.py` names the files a command reads, writes and removes, and `_guard_rules.py` validates and matches the rules. Schema, examples, validation and limits: [SOP: Project Guard Rules](../procedures/sop-project-guard-rules.md).
 
 ### UserPromptSubmit — `user-prompt-submit.sh`
 
@@ -695,7 +697,7 @@ Non-blocking (exit 0). Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | `app/hooks/_locate-toolkit.sh` | Shared bash helper that exports `$TOOLKIT_DIR` for hooks needing scripts/. |
 | `app/hooks/_hook-io.sh` | Shared bash helper that normalizes hook payloads across Claude, Augment, Gemini, Windsurf, and Cursor-style JSON. JSON context output takes precedence over `AI_TOOLKIT_HOOK_QUIET=1`, so quiet hooks can still emit `additionalContext` with `suppressOutput: true`; plain-text output requires `AI_TOOLKIT_HOOK_VERBOSE=1`. |
 | `app/hooks/_project-guards.sh`, `_project-guards.py` | Apply `.claude/guards.json` for `guard-destructive.sh` and `guard-path.sh`; `_project-guards.py --check FILE` validates a rule file. |
-| `app/hooks/_guard_shell.py`, `_guard_commands.py`, `_guard_rules.py` | Shell reader, command resolver and rule matcher used by `_project-guards.py`. |
+| `app/hooks/_guard_shell.py`, `_guard_commands.py`, `_guard_args.py`, `_guard_rules.py` | Shell reader, command resolver, argument reader and rule matcher used by `_project-guards.py`. |
 | `app/hooks/_search-capability.sh` | Shared bash helper that enables search-first blocking only when RAG/Web is configured or strict mode is requested. |
 
 ## Runtime Profiles
@@ -737,7 +739,7 @@ commands explicitly silent, and Codex-generated hooks plus Claude's bundled
     ├── _hook-io.sh               # NEW: shared multi-editor payload/output adapter
     ├── _search-capability.sh     # NEW: capability-aware search-first enforcement
     ├── _project-guards.sh        # Project rules from .claude/guards.json (+ _project-guards.py)
-    ├── _guard_shell.py           # Shell reader (+ _guard_commands.py, _guard_rules.py)
+    ├── _guard_shell.py           # Shell reader (+ _guard_commands.py, _guard_args.py, _guard_rules.py)
     ├── _session-paths.sh         # NEW: per-repo session storage path resolver
     ├── session-start.sh
     ├── guard-destructive.sh

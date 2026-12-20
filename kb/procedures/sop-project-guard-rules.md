@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.1.0"
+version: "1.2.0"
 created: "2026-12-20"
 last_updated: "2026-12-20"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -18,9 +18,10 @@ rules to the two guards it already has:
 | Guard | Reads | Checks |
 |---|---|---|
 | `guard-destructive.sh` | `command` and `path` rules | Shell commands, and the files they write |
-| `guard-path.sh` | `path` rules | File tools that write (Edit, Write, NotebookEdit, `mcp__filesystem__*`) |
+| `guard-path.sh` | `path` rules | File tools that write (Edit, Write, NotebookEdit, `mcp__filesystem__*`), and for rules with `"access": "any"` the ones that read (Read, Grep) |
 
-Without the file both guards behave as before. Rules only add limits: a command
+Without the file both guards behave as before, except that they protect their own
+scripts (section 4). Rules only add limits: a command
 the built-in checks block stays blocked.
 
 ## 1. Write the file
@@ -66,7 +67,8 @@ A complete example is `tests/fixtures/guards/play-reserve.json` in the
 | `decision` | yes | `deny` blocks; `ask` shows a permission prompt |
 | `message` | yes | Sentence shown to the user and to the agent |
 | `command` | one of the two | Command pattern, see below |
-| `path` | one of the two | Path pattern relative to the project root |
+| `path` | one of the two | Path pattern relative to the project root, or starting with `$HOME/` for a file in the user's home directory |
+| `access` | no, `path` only | `write` (default): the file may be read, not changed. `any`: neither read nor changed |
 | `branch` | no, `command` only | For `git push`, the branch written on the remote. For any other command, the branch checked out where it runs |
 | `checkout` | no, `command` only | `main` or `worktree`: the kind of git checkout the command runs in |
 | `host` | no, `command` only | The command must run on this host through `ssh`. Compared with `user@host` and `host` |
@@ -110,7 +112,22 @@ message, a `grep` pattern, an `echo`, a quoted here-document) do not match.
 ### Path patterns
 
 `*` stays inside one directory, `**` crosses directories. Letter case is
-ignored and symlinks are followed. Reading a protected file stays allowed. In
+ignored and symlinks are followed. Reading a protected file stays allowed unless
+the rule says `"access": "any"`:
+
+```json
+{
+  "id": "ssh-keys",
+  "path": "$HOME/.ssh/**",
+  "access": "any",
+  "decision": "deny",
+  "message": "Nobody but the owner reads or changes SSH keys."
+}
+```
+
+With `any`, a command that is given the file, or that walks a directory holding
+it (`grep -r x ~`), counts as reading it. Listing names (`ls`, `stat`, `test`)
+and signing in with a key (`ssh -i`, `scp -i`, `ssh-add`) stay allowed. In
 shell commands the guard sees redirections, `tee`, `cp`, `mv`, `rm`, `sed -i`,
 `dd`, `curl -o`, `wget -O`, `git checkout` and similar writers.
 
@@ -123,18 +140,20 @@ python3 ~/.softspark/ai-toolkit/hooks/_project-guards.py --check .claude/guards.
 Exit 0 means valid; exit 1 lists every problem. An invalid file does not
 silently switch the rules off: shell commands and file edits in the project are
 blocked with the same list until it is fixed. Editing the rule file itself with
-the file tools stays allowed for that purpose.
+the file tools is possible for that purpose, and asks like every change to it
+(section 4).
 
 ## 3. Make sure every checkout has it
 
 Rules are read from the checkout the command runs in, so the file must be
-committed. Many projects ignore `.claude/`; a file inside an ignored directory
-cannot be re-included, so ignore its content instead:
+committed. When the project ignores `.claude/`, add the one file by force and
+leave `.gitignore` as it is:
 
-```gitignore
-/.claude/*
-!/.claude/guards.json
+```bash
+git add -f .claude/guards.json
 ```
+
+Git tracks the file from then on; later changes need no `-f`.
 
 A worktree on a branch from before the file was added has no rules until that
 branch gets the commit.
@@ -144,31 +163,52 @@ in, the directory of a script started by path and the directory of each written
 file, and goes up to the git root. All files found on the way apply, so a
 session outside the project is checked when it reaches into it. `~/.claude/guards.json` is never read.
 
-## 4. Protect the rules themselves
+## 4. The rules protect themselves
 
-An agent that may edit the file can remove a rule. To prevent that, add:
+No rule is needed for this. An agent that edits, overwrites, moves or deletes an
+existing `.claude/guards.json` triggers a built-in `ask` (`guard-files`), with
+the file tools and in the shell (`>`, `sed -i`, `mv`, `rm`, `chmod`,
+`git checkout --`, `git rm`). The same holds in every project for the installed
+guard scripts (`guard-*`, `_guard_*`, `_project-guards*`, `_hook-io.sh`).
+Reading them, and writing the first rule file of a project, stay free. To forbid
+changes altogether, add a `deny` rule for the path `.claude/guards.json`.
 
-```json
-{
-  "id": "guard-rules",
-  "path": ".claude/guards.json",
-  "decision": "ask",
-  "message": "Guard rules change only with the owner's go."
-}
-```
+## Who answers an `ask`
 
-## When nobody can answer
+| Session | Result of `ask` |
+|---|---|
+| Interactive Claude Code (`CLAUDE_CODE_SESSION_ATTENDED=1`) | Permission prompt |
+| Claude Code under SoftSpark Dispatch (`DISPATCH_SESSION_ID` set) | Question card; the session waits for the owner |
+| Everything below | `deny` |
 
-`ask` needs a person. It shows a prompt only in an interactive Claude Code
-session and is a `deny` everywhere else, so nothing waits for an answer:
+Nothing waits for an answer in:
 
-- `claude -p`, the Agent SDK and Dispatch sessions, CI, and `dontAsk` mode;
+- `claude -p` and the Agent SDK outside Dispatch, CI, and `dontAsk` mode;
 - injected skill commands (`PreSkillShellCommand`);
 - other editors that run these guards (Codex, Gemini, Augment, Devin, opencode).
 
 A session that does not state that a person attends it
 (`CLAUDE_CODE_SESSION_ATTENDED=1`) also counts as non-interactive. A `deny` cannot be
 lifted from the conversation: the owner runs the command, or changes the rule.
+
+### Contract with SoftSpark Dispatch
+
+1. Dispatch sets `DISPATCH_SESSION_ID` (not empty) for the sessions it starts.
+   The hook looks at nothing else to recognize Dispatch, apart from
+   `CLAUDE_CODE_ENTRYPOINT`, which Claude Code sets: hooks of other runtimes only
+   pass on exit codes and get a `deny`.
+2. The hook exits 0 and prints
+   `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "<message> (project rule '<id>')"}}`,
+   with one line in the reason for each matching rule.
+3. Claude Code passes the question to the program that started it. Started with
+   `--input-format stream-json --output-format stream-json
+   --permission-prompt-tool stdio`, it writes a `control_request` with
+   `request.subtype` `can_use_tool`, the tool, its input and the reason as
+   `decision_reason`, and waits for the matching `control_response` with
+   `behavior` `allow` (plus `updatedInput`) or `deny` (plus `message`).
+4. Only the owner's answer may allow the call. Without that channel Claude Code
+   denies the call itself, also with `bypassPermissions`, so an older Dispatch
+   fails closed (seen on Claude Code 2.1.353).
 
 A command on a remote host is checked without knowing the branch or checkout
 there. `branch` and `checkout` then count as matched, unless the command itself
@@ -195,6 +235,10 @@ misses:
 - from a session outside the project, a path it cannot read in the command text,
   such as a brace list or the output of another command;
 - SQL inside a file that is already on the remote host (`psql -f fix.sql`);
+- protected files reached through a directory: `mv deploy old`, `git checkout .`,
+  or `find ~ -name credentials.json -exec cat {} \;`;
+- changes to what runs the guards, such as the hook entries in
+  `~/.claude/settings.json`;
 - other ways to the same result, such as `git merge` next to a `git commit` rule.
 
 Keep server-side protection (branch protection, deploy credentials) for what
