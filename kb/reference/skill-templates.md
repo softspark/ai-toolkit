@@ -79,7 +79,8 @@ owns; it does not run them.
 
 **Allow the script to run.** `allowed-tools` pre-approves tools, so a skill that
 lists some but not Bash stops at a permission prompt, or is refused when nobody
-can answer one. Pre-approve the one script instead of the whole shell:
+can answer one. Pre-approve the one script by name instead of the whole shell;
+`scripts/*` would also match `scripts/../` paths outside the skill:
 
 ```yaml
 allowed-tools: Read, Grep, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/{name}.py *)
@@ -87,9 +88,13 @@ allowed-tools: Read, Grep, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/{name}.py *)
 
 An agent's `tools` list is a hard limit. A skill with `context: fork` can only use
 what its `agent` has, whatever `allowed-tools` says. Pick an agent that has the
-tools, or, for a read-only agent such as `code-reviewer`, run the script with
+tools, or, for an agent without a shell such as `code-reviewer`, run the script with
 `` !`...` `` so Claude Code puts its output in the skill before the agent starts.
-`validate.py` fails the build on both mismatches.
+Keep `$ARGUMENTS` out of such a command, because Claude Code inserts it into the shell
+unquoted, and mark the output as untrusted data when it comes from a repository.
+`validate.py` fails the build on both mismatches. It reads commands, tools named as
+tools (`Write`, "the Write tool") and knowledge-base calls, not prose that only implies
+a tool.
 
 **Give the script `--help`.** A script that treats `--help` as a positional
 argument answers with a traceback, and a stdin filter with no input must return

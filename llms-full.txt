@@ -10131,8 +10131,9 @@ that runtime should receive the change.
    ---
    ```
 2. Write agent instructions below frontmatter. `tools` is a hard limit: every tool
-   the instructions need must be listed, including `mcp__rag-mcp__*` when they call
-   `smart_query()`. For a read-only role, have the agent report the command for the
+   the instructions need must be listed, including MCP tools by name
+   (`mcp__rag-mcp__smart_query`, not `mcp__rag-mcp__*`, which would also grant tools
+   the server adds later). For a read-only role, have the agent report the command for the
    caller to run instead of adding Bash
 3. Update `kb/reference/agents-catalog.md`
 4. Update `app/ARCHITECTURE.md` counts
@@ -19891,7 +19892,8 @@ owns; it does not run them.
 
 **Allow the script to run.** `allowed-tools` pre-approves tools, so a skill that
 lists some but not Bash stops at a permission prompt, or is refused when nobody
-can answer one. Pre-approve the one script instead of the whole shell:
+can answer one. Pre-approve the one script by name instead of the whole shell;
+`scripts/*` would also match `scripts/../` paths outside the skill:
 
 ```yaml
 allowed-tools: Read, Grep, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/{name}.py *)
@@ -19899,9 +19901,13 @@ allowed-tools: Read, Grep, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/{name}.py *)
 
 An agent's `tools` list is a hard limit. A skill with `context: fork` can only use
 what its `agent` has, whatever `allowed-tools` says. Pick an agent that has the
-tools, or, for a read-only agent such as `code-reviewer`, run the script with
+tools, or, for an agent without a shell such as `code-reviewer`, run the script with
 `` !`...` `` so Claude Code puts its output in the skill before the agent starts.
-`validate.py` fails the build on both mismatches.
+Keep `$ARGUMENTS` out of such a command, because Claude Code inserts it into the shell
+unquoted, and mark the output as untrusted data when it comes from a repository.
+`validate.py` fails the build on both mismatches. It reads commands, tools named as
+tools (`Write`, "the Write tool") and knowledge-base calls, not prose that only implies
+a tool.
 
 **Give the script `--help`.** A script that treats `--help` as a positional
 argument answers with a traceback, and a stdin filter with no input must return
@@ -20915,7 +20921,7 @@ added after the thing it checks had already shipped broken.
 |------|------------------|--------------------------|
 | **Public surface** (`surface_manifest.py` + `app/surface.json`) | a skill, agent, CLI command, frontmatter field, hook, KB category or pack disappearing | `BACKWARD_COMPATIBILITY.md` listed the surfaces; renaming one still left every check green |
 | **Script invocation** (`validate.py`) | a skill running its own script by any path other than `${CLAUDE_SKILL_DIR}`, or through the wrong interpreter | nine skills shipped invocations that resolved only in the repo, never on an installed machine |
-| **Tool access** (`validate.py`) | a skill whose `allowed-tools` cannot run its own script; a forked skill that needs a tool its agent lacks; an agent told to call the knowledge base without an MCP tool in `tools` | `/review` told a read-only agent to run commands, and 33 agents were told to search the knowledge base first with no tool to do it |
+| **Tool access** (`validate.py`) | a script run or injected command that `allowed-tools` does not cover; a forked skill that names a tool its agent lacks; a knowledge-base call without that MCP tool in `tools`; warns on a grant the forked agent cannot use | `/review` told a read-only agent to run commands, and 33 agents were told to search the knowledge base first with no tool to do it |
 | **Skill body budget** (`validate.py`) | a `SKILL.md` body over 20,000 bytes; warns over 18,000 | the body loads on every trigger match, including accidental ones; three skills sat at 24–35 KB |
 | **Skill description budget** (`validate.py`) | a description over 1,024 characters (the Agent Skills cap; the runtime truncates past it), or an unquoted description containing `: ` or ` #` (strict YAML drops every field, `allowed-tools` included); warns over 400; applied to plugin-pack skills too | two installed skills sat at 791 and 883 characters and made up 8% of the model's skill listing on their own |
 | **Split integrity** (`check_split.py`) | a body → `reference/` refactor that lost a fenced code line, a required section, the description, or a working link | run by hand during a split; caught a heading corrupted inside a fenced example on first use |

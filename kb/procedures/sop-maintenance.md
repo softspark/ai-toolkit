@@ -204,8 +204,9 @@ that runtime should receive the change.
    ---
    ```
 2. Write agent instructions below frontmatter. `tools` is a hard limit: every tool
-   the instructions need must be listed, including `mcp__rag-mcp__*` when they call
-   `smart_query()`. For a read-only role, have the agent report the command for the
+   the instructions need must be listed, including MCP tools by name
+   (`mcp__rag-mcp__smart_query`, not `mcp__rag-mcp__*`, which would also grant tools
+   the server adds later). For a read-only role, have the agent report the command for the
    caller to run instead of adding Bash
 3. Update `kb/reference/agents-catalog.md`
 4. Update `app/ARCHITECTURE.md` counts
