@@ -309,7 +309,8 @@ GUARD_RULES='{"version":1,"rules":[
     unset CLAUDE_CODE_SESSION_ATTENDED DISPATCH_SESSION_ID CI AI_TOOLKIT_HOOK_FORMAT AI_TOOLKIT_HOOK_QUIET
     input="{\"hook_event_name\":\"PreToolUse\",\"cwd\":\"$TEST_TMP/app\",\"tool_input\":{\"command\":\"cd . && make e2e\"}}"
 
-    CLAUDE_CODE_ENTRYPOINT=cli run_hook_with_input "guard-destructive.sh" "$input"
+    CLAUDE_CODE_ENTRYPOINT=cli CLAUDE_CODE_SESSION_ATTENDED=1 \
+        run_hook_with_input "guard-destructive.sh" "$input"
     [ "$status" -eq 0 ]
     [ "$(echo "$output" | jq -r .hookSpecificOutput.permissionDecision)" = "ask" ]
 

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HOOKS = ROOT / "app/hooks"
 EXAMPLE = ROOT / "tests/fixtures/guards/play-reserve.json"
 PROD = "root@play-reserve-prod.example.net"
-INTERACTIVE = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+INTERACTIVE = {"CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CODE_SESSION_ATTENDED": "1"}
 HEADLESS = {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}
 
 

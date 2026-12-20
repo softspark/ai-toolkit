@@ -23,7 +23,7 @@ from typing import Any
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from _guard_commands import CommandResolver  # noqa: E402
+from _guard_commands import CommandResolver, Segment  # noqa: E402
 from _guard_rules import (  # noqa: E402
     RULE_FILE, Rule, RuleFile, command_matches, find_rule_files, load_rule_file, path_matches,
 )
@@ -50,8 +50,8 @@ class Project:
             files.append(self._files[path])
         return files
 
-    def covering(self, directory: str) -> list[RuleFile]:
-        local = self.at(directory)
+    def covering(self, *directories: str) -> list[RuleFile]:
+        local = self.at(*directories)
         return local + [item for item in self.session if item not in local]
 
 
@@ -62,7 +62,7 @@ def is_interactive(payload: dict[str, Any]) -> bool:
         payload.get("hook_event_name") == "PreToolUse"
         and payload.get("permission_mode") != "dontAsk"
         and env.get("CLAUDE_CODE_ENTRYPOINT") in INTERACTIVE_ENTRYPOINTS
-        and env.get("CLAUDE_CODE_SESSION_ATTENDED") != "0"
+        and env.get("CLAUDE_CODE_SESSION_ATTENDED") == "1"
         # Adapters for other editors set these; they read exit codes only.
         and not any(env.get(name) for name in
                     ("DISPATCH_SESSION_ID", "CI", "AI_TOOLKIT_HOOK_FORMAT", "AI_TOOLKIT_HOOK_QUIET"))
@@ -118,13 +118,19 @@ def check_paths(targets: list[str], project: Project) -> tuple[list[Rule], list[
     return hits, broken
 
 
+def places(segment: Segment) -> list[str]:
+    """Where a command runs and, when it names a script by path, where that is."""
+    script = segment.argv[0]
+    return [segment.cwd, *([os.path.dirname(os.path.join(segment.cwd, script))] if "/" in script else [])]
+
+
 def check_command(command: str, cwd: str, project: Project) -> tuple[list[Rule], list[RuleFile]]:
     resolver = CommandResolver(cwd)
     resolver.read(command)
     hits, broken = check_paths(resolver.writes, project)
     broken += [item for item in project.session if item.errors and item not in broken]
     for segment in resolver.segments:
-        for item in project.covering(segment.cwd) if segment.host is None else project.session:
+        for item in project.covering(*places(segment)) if segment.host is None else project.session:
             if item.errors and item not in broken:
                 broken.append(item)
             hits += [rule for rule in item.rules if rule.command and rule not in hits
