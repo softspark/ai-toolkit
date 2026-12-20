@@ -8,14 +8,18 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2080%20passing-success)](tests/)
 
-## What's New in v6.6.0
+## What's New in v6.7.0
 
-- **Functions up to 50 lines, files up to 500.** The common coding rules
-  (and the Java rules) no longer ask for 20 to 30 line functions and 300 line
-  files; the old caps pushed agents into helpers that only forwarded their
-  arguments.
-- **Ecosystem snapshot refreshed** against the current docs of every
-  registered tool.
+- **`/refactor` splits very large files.** A verdict per file, tests first, one
+  move per commit, and `refactor-scan.py --oversized` to list what is over the
+  limit. It now runs on `code-archaeologist`, which can write and test.
+- **Skills and agents get the tools their instructions need.** `validate.py`
+  fails a skill or agent told to run a script, command or MCP tool it is not
+  granted; grants were fixed to match (the Security section of the changelog
+  lists every change).
+- **`code-reviewer` is read-only** and shares one set of verdicts
+  (`REQUEST_CHANGES`, `APPROVE`, `NEEDS_DISCUSSION`) with `/review`, which now
+  treats the diff as untrusted data.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 

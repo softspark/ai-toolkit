@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-20T11:38:18Z",
+  "last_run": "2026-12-20T13:28:10Z",
   "schema_version": 1,
   "tools": {
     "aider": {
@@ -57,7 +57,7 @@
       }
     },
     "claude-app": {
-      "docs_hash": "6be49659dbde4ee3",
+      "docs_hash": "16aca5e26c4f2a1a",
       "headings": [
         "Add global and folder instructions",
         "Availability",
@@ -374,7 +374,7 @@
       "version": "codex-cli 0.177.4"
     },
     "cursor": {
-      "docs_hash": "d141c9f00d9864b6",
+      "docs_hash": "f9037a9300c1b5c0",
       "headings": [
         "Agents Window",
         "Explore the Agents Window documentation",
@@ -401,7 +401,7 @@
       }
     },
     "gemini-cli": {
-      "docs_hash": "3ea66675522fc432",
+      "docs_hash": "2722ef7d5f8fc467",
       "headings": [
         "Breadcrumbs",
         "Directory actions",

@@ -7,6 +7,86 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## v6.7.0 - Large-File Splits and Tool Access That Matches the Instructions (2026-12-20)
+
+### Added
+
+- **Splitting very large files in `/refactor`.** A new reference,
+  `app/skills/refactor/reference/large-file-split.md`, gives a method for
+  bringing files over the size limit down: a verdict per file (SPLIT, KEEP or
+  GENERATED) before any change, a few files at a time ranked by change
+  frequency times size, characterization tests first in their own commit, one
+  named move per commit with the tests unchanged, a revert limited to the files
+  of a broken step, bugs fixed in separate commits, and `--follow` /
+  `.git-blame-ignore-revs` for history. Written in our own words from four
+  public refactoring skills; nothing copied.
+- **`refactor-scan.py --oversized [--max-lines N]`** lists source files over the
+  limit (default 500), longest first. It skips data, lockfiles, vendored code
+  and migrations, and lists large generated files apart so a wrong guess shows.
+- **Tool access check in `validate.py`** (`scripts/tool_access.py`). A skill or
+  agent fails validation when its own instructions need a tool it is not
+  granted: a bundled script or command it is told to run, an MCP tool it is
+  told to call (exact server and tool), or a tool a skill with `context: fork`
+  needs from its agent. Only executable command forms count, in `SKILL.md` and
+  the skill files it links to; examples for the reader do not. A grant nothing
+  can use is a warning.
+
+### Changed
+
+- **`/refactor` runs on `code-archaeologist`**, which can write files and run
+  tests; `code-reviewer` could only plan.
+- **`code-reviewer` is read-only** (Read, Grep, Glob and the knowledge base). It
+  reports findings worth keeping to `documenter` or the caller instead of
+  editing `kb/`, and asks the caller to run checks it cannot run.
+- **One set of review verdicts.** The `code-reviewer` agent and the `review`
+  skill both use `REQUEST_CHANGES`, `APPROVE` and `NEEDS_DISCUSSION`. A reader
+  of the agent's `approval` field gets `REQUEST_CHANGES` instead of `rejected`,
+  and `APPROVE` instead of `approved_with_changes` and `approved`.
+- **`/review` treats the diff as data.** Command output sits between untrusted
+  data markers, staged and unstaged changes are shown apart, and another base
+  or PR stops with the command that writes the right diff.
+- **`introspect` runs in the current conversation** instead of a fork into
+  `debugger`.
+- **`evolve`** says it works only in the ai-toolkit repository; it runs the
+  installed `ai-toolkit validate <path>` without asking.
+- **`chaos-monkey` and `night-watchman`** steps now do what their tests check:
+  an injected delay is removed after the test, failed or not, and dependency
+  updates stay within the declared ranges (larger jumps are only reported).
+
+### Fixed
+
+- **`refactor-scan.py` found no repository root in a git worktree.**
+- **The `review` secret scan skipped added lines whose content starts with
+  `++`**, and with `++ ` it took the line for a file header and skipped the
+  rest of the hunk. A "No newline at end of file" marker no longer shifts the
+  reported line number.
+
+### Security
+
+Permission changes, for review against `audit_skills.py --permissions`:
+
+- **Grown, skills:** `analyze`, `explore`, `docs`, `brand-voice` and `briefing`
+  may run their own bundled script (one `Bash(...)` pattern each, two for
+  `brand-voice`); `evolve` may run `ai-toolkit validate`; `debug` and `docs`
+  gain Edit; `plan`, `prd-to-plan`, `brainstorm`, `pr` and `refactor` gain
+  Write to save what they produce.
+- **Grown, agents:** 35 agents list the `rag-mcp` knowledge base tools their
+  instructions call (`smart_query` and `get_document`, plus `hybrid_search_kb`,
+  `crag_search`, `multi_hop_search` or `verify_answer` where named);
+  `fact-checker` gains Grep and Glob; `orchestrator` gains TaskStop, which the
+  constitution requires to stop finished agents.
+- **Shrunk:** `code-reviewer` loses Edit; `review` replaces full Bash with its
+  one script; `triage-issue` loses Agent; `orchestrate`, `swarm` and `workflow`
+  lose TaskGet and TaskOutput; the `reviewer` template loses Bash.
+
+### Ecosystem
+
+- Ecosystem doctor snapshot refreshed. Claude Chat / Cowork, Cursor and Gemini
+  CLI showed content changes without new headings (class A, no generator
+  change).
+
+---
+
 ## v6.6.0 - Longer Function and File Limits (2026-12-20)
 
 ### Changed
