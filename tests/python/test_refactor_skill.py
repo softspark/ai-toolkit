@@ -2,7 +2,7 @@
 # Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
 # Source: https://github.com/softspark/ai-toolkit
 
-"""Tests for app/skills/refactor: the smell scan and --oversized."""
+"""Tests for app/skills/refactor: the --oversized scan and the large-file method."""
 from __future__ import annotations
 
 import json
@@ -15,6 +15,7 @@ import pytest
 
 SKILL = Path(__file__).resolve().parents[2] / "app" / "skills" / "refactor"
 SCRIPT = SKILL / "scripts" / "refactor-scan.py"
+REFERENCE = SKILL / "reference" / "large-file-split.md"
 
 
 def run(*args: object) -> subprocess.CompletedProcess[str]:
@@ -129,3 +130,37 @@ def test_invalid_limit_is_a_usage_error(args: list[str]) -> None:
     result = run(*args)
     assert result.returncode == 2
     assert "--max-lines" in result.stderr
+
+
+def test_skill_links_the_reference_and_the_scan_option() -> None:
+    body = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    assert "(reference/large-file-split.md)" in body
+    assert "refactor-scan.py --oversized" in body
+    assert REFERENCE.is_file()
+
+
+@pytest.mark.parametrize("verdict", ["SPLIT", "KEEP", "GENERATED"])
+def test_reference_defines_each_verdict(verdict: str) -> None:
+    assert f"\n| {verdict} |" in REFERENCE.read_text(encoding="utf-8")
+
+
+def test_reference_limits_a_revert_to_the_files_of_the_step() -> None:
+    text = " ".join(REFERENCE.read_text(encoding="utf-8").split())
+    assert "Revert **only the files of that step**" in text
+    assert "git restore --staged --worktree -- <files>" in text
+    never = text.split("**Never** ", 1)[1].split(": they", 1)[0]
+    for command in ("git checkout .", "git restore .", "git reset --hard", "git clean", "git stash"):
+        assert f"`{command}`" in never
+
+
+def test_reference_keeps_the_rules_of_the_method() -> None:
+    text = " ".join(REFERENCE.read_text(encoding="utf-8").split())
+    for rule in (
+        "Never split only to lower the line count",
+        "Plan three files at a time",
+        "Tests and production code never change in the same commit",
+        ".git-blame-ignore-revs",
+        "## Residual risks",
+        "## Sources",
+    ):
+        assert rule in text
