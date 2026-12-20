@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-18T21:23:56Z",
+  "last_run": "2026-12-20T11:38:18Z",
   "schema_version": 1,
   "tools": {
     "aider": {
@@ -57,7 +57,7 @@
       }
     },
     "claude-app": {
-      "docs_hash": "ee2761e6915d6c98",
+      "docs_hash": "6be49659dbde4ee3",
       "headings": [
         "Add global and folder instructions",
         "Availability",
@@ -100,7 +100,7 @@
       }
     },
     "claude-code": {
-      "docs_hash": "cde8c5760f2a5d26",
+      "docs_hash": "5652691565d17bba",
       "headings": [
         "Code review and pull requests",
         "Core concepts",
@@ -174,7 +174,7 @@
       "version": "2.1.348 (Claude Code)"
     },
     "cline": {
-      "docs_hash": "3a9f3f624082879a",
+      "docs_hash": "2c35cb0b4339b628",
       "headings": [
         "Best Practices",
         "Cline is joining Replit",
@@ -213,7 +213,7 @@
       }
     },
     "codex-cli": {
-      "docs_hash": "b0fa6a30b87810c2",
+      "docs_hash": "0c6f1b1c8ffb35c8",
       "headings": [
         "API Reference",
         "Advanced deployment",
@@ -374,7 +374,7 @@
       "version": "codex-cli 0.177.4"
     },
     "cursor": {
-      "docs_hash": "af06c7cc287a25f1",
+      "docs_hash": "d141c9f00d9864b6",
       "headings": [
         "Agents Window",
         "Explore the Agents Window documentation",
@@ -401,7 +401,7 @@
       }
     },
     "gemini-cli": {
-      "docs_hash": "16ec5feb46404a51",
+      "docs_hash": "3ea66675522fc432",
       "headings": [
         "Breadcrumbs",
         "Directory actions",
@@ -442,7 +442,7 @@
       "version": "0.73.0"
     },
     "github-copilot": {
-      "docs_hash": "b188dd35bef93ace",
+      "docs_hash": "1045f1ece90412bb",
       "headings": [
         "About GitHub Copilot",
         "About GitHub Copilot agents",
@@ -480,7 +480,7 @@
       }
     },
     "google-antigravity": {
-      "docs_hash": "afd28c91373ffeb4",
+      "docs_hash": "08a65e92d83d8b01",
       "headings": [
         "Additional resources",
         "Authentication configuration",
@@ -601,7 +601,7 @@
       }
     },
     "windsurf": {
-      "docs_hash": "53fa9f23c0695189",
+      "docs_hash": "4dad811ce9b5e027",
       "headings": [
         "Accounts",
         "Agent Command Center",

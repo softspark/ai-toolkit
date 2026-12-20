@@ -7,6 +7,28 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## v6.6.0 - Longer Function and File Limits (2026-12-20)
+
+### Changed
+
+- **Function and file length limits in the common coding rules.** A function
+  may now have up to 50 lines (was 20 to 30) and a file up to 500 lines (was
+  300). The 20 to 30 line cap split ordinary UI builders and request handlers
+  into helpers that only forwarded their arguments, and the 300 line cap
+  flagged files with one cohesive concept. `app/rules/common/coding-style.md`
+  1.2.0 → 1.3.0, and the generated `ai-toolkit-rules` skill of the Claude app
+  plugin follows it.
+- **Java method limit.** `app/rules/java/coding-style.md` 1.0.0 → 1.1.0: a
+  method may have up to 50 lines (was 20 to 30); `java-rules` is regenerated.
+
+### Ecosystem
+
+- Ecosystem doctor snapshot refreshed. Nine registered tools showed content
+  changes without new headings or marker changes (class A, no generator
+  change).
+
+---
+
 ## v6.5.0 - Writing Rules, Explainers and Kubernetes (2026-12-18)
 
 ### Added

@@ -8,21 +8,14 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2080%20passing-success)](tests/)
 
-## What's New in v6.5.0
+## What's New in v6.6.0
 
-- **Writing rules for English and Polish.** One rule set in `brand-voice` lists
-  the tells of machine-written prose in both languages, and
-  `/brand-voice rewrite <text or file>` rewrites a text in the same language
-  with the same facts. `tells.py` counts the tells and fails a rewrite that
-  lost a fact.
-- **`/explain` writes a one-page explainer** with one panel per sub-question
-  and every `path:line` source pinned to the commit it was read at
-  (`scripts/pin_sources.py`).
-- **`kubernetes-patterns` skill.** Reviews manifests, Helm charts and Kustomize
-  overlays by six failure modes before generating YAML. Skill count: 116 → 117.
-- **Rust rules for agent mistakes.** Workspace lints, no `unwrap` outside
-  tests, a reason on every `#[allow]`, and a gate whose tool is missing is
-  reported as skipped, not passed.
+- **Functions up to 50 lines, files up to 500.** The common coding rules
+  (and the Java rules) no longer ask for 20 to 30 line functions and 300 line
+  files; the old caps pushed agents into helpers that only forwarded their
+  arguments.
+- **Ecosystem snapshot refreshed** against the current docs of every
+  registered tool.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
