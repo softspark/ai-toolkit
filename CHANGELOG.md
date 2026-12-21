@@ -7,7 +7,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## Unreleased
+## v6.9.0 - Claude Opus 5.6 and Audits That Ask First (2026-12-21)
+
+### Added
+
+- **Claude Opus 5.6 (`claude-opus-5-6`)** in `model-routing-patterns`,
+  `prompt-caching-patterns` and the default model map (`scripts/_common.py`). Opus
+  5.5 stays supported. `kb/reference/model-compatibility.md` 1.8.0 compares the two
+  row by row with Anthropic's page for each row, and names what an application
+  must check before it switches: 30-day data retention, edited earlier turns,
+  `schema_enforcement_failed`, and thinking blocks tied to one account. Sonnet 5.6
+  is in the reference tables; new Aider configurations keep `claude-sonnet-5-5`.
 
 ### Changed
 
@@ -31,6 +41,24 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **`/cve-scan` asks before package names leave the machine**, unless the user asked
   for that scan in the same request. The new `cve_scan.py --dry-run` lists each audit
   command and what it sends, and runs nothing. Direct script calls work as before.
+
+### Fixed
+
+- **The Antigravity command guard blocks input it cannot read.** Since agy 1.5.25 a
+  `PreToolUse` hook that exits non-zero lets the command run. The generated adapter
+  did that for malformed, oversized (over 1 MiB) or slow input; it now answers
+  `deny` with a reason. Run `ai-toolkit update` to replace the installed adapter.
+
+### Ecosystem
+
+- Phase 0 sync of 13 tools: 9 drifted. Reviewed Claude Code 2.1.354, Codex 0.179.0
+  and agy 1.6.1 (`kb/history/completed/ecosystem-sync-20261221.md`).
+- **`claude-switch` profiles without shared config.** Claude Code 2.1.347 and later no
+  longer load `~/.claude/CLAUDE.md` and `~/.claude/rules` in a named profile.
+  Profiles made with `--share-config` keep them through their links;
+  `kb/howto/claude-account-profiles.md` shows how to add the links to the others.
+- `hook-creator` and the hooks catalog describe the `Interrupt` event, which Claude
+  Code now documents.
 
 ## v6.8.0 - Project Guard Rules (2026-12-20)
 

@@ -6,17 +6,20 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-117-brightgreen)](app/skills/)
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
-[![Tests](https://img.shields.io/badge/tests-2085%20passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/tests-2086%20passing-success)](tests/)
 
-## What's New in v6.8.0
+## What's New in v6.9.0
 
-- **Project guard rules.** `.claude/guards.json` adds a project's own `deny` and
-  `ask` rules to the guards: by command or path, narrowed by branch, checkout,
-  host, container, SQL that changes data, or files nobody may read.
-- **`ask` reaches a person.** A permission prompt in an attended session, a
-  question card under SoftSpark Dispatch, `deny` everywhere else.
-- **The guards protect themselves.** Changing the rule file, a guard script or
-  the hooks in Claude Code's settings asks first.
+- **Claude Opus 5.6.** The model references and the default model map know
+  `claude-opus-5-6`; Opus 5.5 stays supported. A sourced comparison lists what to
+  check before an application switches.
+- **Security audits ask first.** Security skills give guidance by default. A
+  multi-agent audit shows its scope, agents and estimated cost, then waits for a yes,
+  and a second agent tries to disprove each finding.
+- **The Antigravity command guard blocks input it cannot read**, which agy 1.5.25
+  and later would have let through.
+- **Reviewed against current clients.** Claude Code 2.1.354, Codex 0.179.0 and agy
+  1.6.1, with steps for `claude-switch` profiles that no longer load `~/.claude` rules.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 

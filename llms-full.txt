@@ -29,6 +29,7 @@
 - [Ecosystem sync: 2026-12-02](kb/history/completed/ecosystem-sync-20261202.md)
 - [Ecosystem sync: 2026-12-06](kb/history/completed/ecosystem-sync-20261206.md)
 - [Ecosystem sync: 2026-12-18](kb/history/completed/ecosystem-sync-20261218.md)
+- [Ecosystem sync: 2026-12-21](kb/history/completed/ecosystem-sync-20261221.md)
 - [Editor support and delegation refresh](kb/history/completed/editor-and-delegation-refresh-20261001.md)
 - [Plan: Enterprise Config Inheritance — Multi-Repo Governance with `extends`](kb/history/completed/enterprise-config-inheritance-plan-20260412.md)
 - [Spike: F2 MCP Context Trim — Hook Feasibility & Path Decision](kb/history/completed/f2-mcp-trim-spike-20260504.md)
@@ -2892,6 +2893,72 @@ with `ecosystem_doctor.py --update` and committed with the release.
 
 ## Phase 7
 
+Archived here on completion.
+
+---
+
+## kb/history/completed/ecosystem-sync-20261221.md
+
+---
+title: "Ecosystem sync: 2026-12-21"
+category: planning
+status: completed
+service: ai-toolkit
+tags: [ecosystem, editors, compatibility, models, hooks, release]
+version: "1.0.0"
+created: "2026-12-21"
+last_updated: "2026-12-21"
+description: "Phase 0 check before v6.9.0: Claude Code 2.1.354 with Opus 5.6, Codex 0.179.0 and agy 1.6.1; one hook fix for Antigravity, 9 of 13 tools drifted."
+---
+
+# Ecosystem sync: 2026-12-21
+
+Executed under [SOP: Ecosystem Sync](../../procedures/sop-ecosystem-sync.md) as
+the Phase 0 check of the v6.9.0 release, after the
+[2026-12-18 sync](ecosystem-sync-20261218.md). Scope: the doctor diff for all
+tools, and the release notes of Claude Code (2.1.338 to 2.1.354), Codex (0.175.0
+to 0.179.0) and the Antigravity CLI (1.5.23 to 1.6.1), filtered for the surfaces
+the toolkit uses. Release notes of the other tools were not read.
+
+## Phase 1: doctor baseline
+
+The online doctor checked 13 tools: 9 drifted, 4 were clean, none errored.
+
+## Phase 2: classification
+
+| Tool | Finding | Class | Disposition |
+|------|---------|-------|-------------|
+| Claude Code | 2.1.347: with `CLAUDE_CONFIG_DIR` set, `~/.claude` instructions stop loading | D | `claude-switch add --share-config` links `CLAUDE.md` and `rules`, so those profiles keep them. The account profile guide shows how to link the others. |
+| Claude Code | 2.1.354: `opus` and `sonnet` resolve to Opus 5.6 and Sonnet 5.6 | C | Agents and skills use the aliases. Model references updated, see below. |
+| Claude Code | `Interrupt` hook now documented | A | `hook-creator` and the hooks catalog describe its input. No script wired. |
+| Claude Chat/Cowork, Cursor, Devin (windsurf), GitHub Copilot, Gemini CLI, Cline | content changed, no heading or marker change | A | Snapshot only. |
+| Google Antigravity | CLI 1.5.25: a `PreToolUse` hook that exits non-zero no longer blocks | B | Fixed, see Phase 3. |
+| Google Antigravity | heading "Mobile controls and quick actions" added | C | Host feature. |
+| Codex CLI | 0.175.0 deprecates `-c`, refuses unknown keys, removes `codex cloud` and `codex apply` | D | The toolkit passes only `-c sqlite_home`. 0.179.0 accepts it and refuses an unknown key (checked locally). No migration issue filed; check the key again in the next sync. |
+| Codex CLI | hooks in a portable `plugin.json`, workspace roots in hook inputs | C | Not adopted. |
+
+### Models
+
+Claude Opus 5.6 was released on 2026-12-21. Its ID, limits, prices, effort and
+cache rules were read from Anthropic's pages, listed per row in
+[model compatibility](../../reference/model-compatibility.md#claude-opus-56-and-55).
+Opus 5.5 stays supported. Sonnet 5.6, released the same day, is added to the
+reference tables; new Aider configurations keep `claude-sonnet-5-5`, because a
+new release does not decide a default. agy 1.6.1 does not offer the 5.6 models.
+
+## Phase 3: changes
+
+- `scripts/generate_antigravity_hooks.py`: the adapter exited 1 for malformed,
+  oversized or slow `PreToolUse` input, which agy 1.5.25 and later let through. It
+  now exits 0 with `{"decision": "deny"}` and a reason. Covered by
+  `tests/test_antigravity_hooks.bats`.
+- The Claude-to-Antigravity bridge ran one read-only task on agy 1.6.1 and
+  returned a valid structured result. No change needed.
+
+## Phases 4 to 7
+
+The registry entries of the three tools and the snapshot
+(`ecosystem_doctor.py --update`) are part of the v6.9.0 release preparation.
 Archived here on completion.
 
 ---
@@ -8006,7 +8073,7 @@ category: howto
 service: ai-toolkit
 tags: [claude, accounts, profiles, cli, authentication]
 created: "2026-10-04"
-last_updated: "2026-10-10"
+last_updated: "2026-12-21"
 description: "Keep a default Claude Code login and route selected project directories to separate account profiles."
 ---
 
@@ -8049,6 +8116,28 @@ those links. Review `settings.json` for authentication environment variables,
 credential helpers, and account-specific hooks before sharing it. Omit
 `--share-config` to start with an independent configuration. Plugins need
 separate setup.
+
+Instructions: Claude Code 2.1.347 and later read `CLAUDE.md` and `rules` only from
+the profile's own directory, no longer from `~/.claude/` as well. A profile
+made with `--share-config` keeps them through its links. A profile without those
+links runs without the toolkit's rules and constitution. To bring them back,
+link them ([source](https://code.claude.com/docs/en/memory)):
+
+```bash
+profile=~/.softspark/ai-toolkit/claude-profiles/<name>
+ln -s ~/.claude/CLAUDE.md "$profile/CLAUDE.md"
+ln -s ~/.claude/rules "$profile/rules"
+```
+
+`ln -s` refuses to replace an existing `CLAUDE.md`; add the line
+`@~/.claude/CLAUDE.md` to that file instead. If `rules` is already a directory,
+`ln -s` puts the link inside it, so check with `ls -ld` first.
+
+Switching a conversation's account: Opus 5.6 thinking blocks work only in the
+account that produced them, or a linked one, and are dropped elsewhere
+([source](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6)).
+A conversation continued under another profile goes on without that reasoning.
+Claude Code 2.1.339 and later also ask in the terminal before they do this.
 
 MCP servers: a profile's sessions read user-scope servers from
 `<profile>/.claude.json`, not from `~/.claude.json`. `--share-config` seeds that
@@ -8249,6 +8338,7 @@ and `refreshed: true`. Failed reads contain empty `windows`, null timestamps,
 | Symptom | Resolution |
 |---------|------------|
 | Old shell command fails after upgrade | Remove the old startup evaluation, open a new terminal or run `unset -f claude` and `hash -r`; use `ai-toolkit claude-switch` |
+| Toolkit rules are missing in a named profile | The profile has no `CLAUDE.md` and `rules` links; see "Create profiles" |
 | Plain `claude` uses the original login | Use `ai-toolkit claude-switch run` for project-based selection |
 | `authentication_expired` | Run `ai-toolkit claude-switch login NAME` and retry status |
 | A usage request fails | Read the profile's error; no previous quota value is used as a fallback |
@@ -16490,9 +16580,9 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.27.0"
+version: "1.28.0"
 created: "2026-03-27"
-last_updated: "2026-12-20"
+last_updated: "2026-12-21"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
 ---
 
@@ -16520,7 +16610,7 @@ See [account profile statistics](../howto/claude-account-profiles.md).
 
 ## Supported Surface
 
-`scripts/validate.py` validates both event names and handler shapes before release. The accepted lifecycle surface includes `PostToolUseFailure`, `PostToolBatch`, and `UserPromptExpansion` in addition to the installed ai-toolkit events below. Claude Code 2.1.335 adds `Interrupt`, which fires when a turn is interrupted. Event-name validation accepts it, so user and plugin hooks can subscribe. The toolkit wires no script to it, because only the release notes announce it and the hooks reference does not yet document its payload, matcher or output.
+`scripts/validate.py` validates both event names and handler shapes before release. The accepted lifecycle surface includes `PostToolUseFailure`, `PostToolBatch`, and `UserPromptExpansion` in addition to the installed ai-toolkit events below. Claude Code 2.1.335 adds `Interrupt`, which fires when an interrupt ends the main conversation's turn; the [hooks reference](https://code.claude.com/docs/en/hooks#interrupt) documents its input (`source`, `reason`, optional `via`) and ignores its output and exit code, except `terminalSequence`. Event-name validation accepts it, so user and plugin hooks can subscribe. The toolkit wires no script to it, because it has nothing to log or clean up there.
 
 Supported handler types are `command`, `http`, `prompt`, `agent`, and `mcp_tool`. ai-toolkit ships command hooks by default; non-command handlers are validated so external consumers can safely inject richer hook definitions through `inject-hook`.
 
@@ -17363,7 +17453,12 @@ variable to hooks; only stdin carries `workspacePaths`).
 
 The adjacent Python runtime maps `.toolCall.name` and
 `.toolCall.args.CommandLine` to native camelCase responses. `PreToolUse`
-returns `allow`, `deny`, or `ask`; `PreInvocation` uses object-shaped
+returns `allow`, `deny`, or `ask`. Input it cannot read (malformed, over 1 MiB,
+or past its 4-second deadline) gets `deny` with a reason and exit 0, because agy
+1.5.25 and later run the command when a user or workspace `PreToolUse` hook
+exits non-zero (`agy changelog`, 1.5.25). A hook that cannot start at all, for
+example without `python3`, still lets the command through on those versions.
+`PreInvocation` uses object-shaped
 `injectSteps`; `Stop` reads the official `executionNum`, `terminationReason`,
 optional `error`, and `fullyIdle` inputs. It returns `decision: continue` only
 when the invocation is not fully idle and has not passed its first execution;
@@ -19144,21 +19239,21 @@ title: "Model compatibility for skills and agents"
 category: reference
 service: ai-toolkit
 tags: [models, skills, agents, codex, copilot, claude, effort]
-version: "1.7.0"
+version: "1.8.0"
 created: "2026-09-23"
-last_updated: "2026-12-12"
+last_updated: "2026-12-21"
 description: "Dated model snapshot and rules separating runtime selection, API parameters and prompt guidance."
 ---
 
 # Model compatibility for skills and agents
 
-Reviewed 2026-12-12. Check the active client's picker, project policy and user
+Reviewed 2026-12-21 (Claude and Antigravity) and 2026-12-12 (the rest). Check the active client's picker, project policy and user
 selection before choosing a model. Account access varies by provider and client.
 
 ## Runtime selection and API examples are different surfaces
 
 All 44 native Claude agents declare a tier alias (18 Opus, 25 Sonnet, one Haiku).
-Thirteen set effort (12 `high`, one `xhigh`). Of 116 skills, only `orchestrate`,
+Thirteen set effort (12 `high`, one `xhigh`). Of 117 skills, only `orchestrate`,
 `swarm` and `workflow` set a model, each using Opus. Skill effort declarations
 comprise 13 `low`, 74 `medium`, 26 `high`, one `xhigh` and two omitted. Use the
 configured role in delegation examples unless the user requests an override.
@@ -19174,12 +19269,18 @@ configured role in delegation examples unless the user requests an override.
 | API examples | Explicit provider model ID plus that model's endpoint and capability contract | Receive configured models, budgets and rates; application fallback must use an approved compatible set |
 
 Claude aliases do not imply the same concrete model on every provider. The
-current Claude Code reference maps Anthropic API `opus` to Opus 5.5, `sonnet`
-to Sonnet 5.5 and `haiku` to Haiku 5.5, while other providers can resolve
+current Claude Code reference maps Anthropic API `opus` to Opus 5.6, `sonnet`
+to Sonnet 5.6 and `haiku` to Haiku 5.5, while other providers can resolve
 differently. By default, `fable` selects Fable 5.2 except in Claude apps gateway
-sessions, where it selects Fable 5. Opus 5.5 requires Claude Code 2.1.280 or
-later, Sonnet 5.5 requires 2.1.284 and Haiku 5.5 requires 2.1.293. See
+sessions, where it selects Fable 5. Opus 5.6 and Sonnet 5.6 need Claude Code
+2.1.354 or later; Opus 5.5 needs 2.1.280, Sonnet 5.5 2.1.284 and Haiku 5.5
+2.1.293. See
 [Claude Code model configuration](https://code.claude.com/docs/en/model-config).
+
+The toolkit's agents and skills use the aliases, so Claude Code 2.1.354 moves them
+from the 5.5 to the 5.6 models without a toolkit change. To stay on Opus 5.5, set
+`ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-5`
+([2.1.354 release notes](https://github.com/anthropics/claude-code/releases/tag/v2.1.354)).
 
 ## Reviewed model families
 
@@ -19187,9 +19288,9 @@ later, Sonnet 5.5 requires 2.1.284 and Haiku 5.5 requires 2.1.293. See
 |------------------|---------------------------------|--------------------|
 | OpenAI API | `gpt-6.3-astra`, `gpt-6.2-astra` and `gpt-6.2-sol` | Use Responses for tool calling. Use `low` when migrating a request from `none` or `minimal`; `gpt-6.3-astra` takes `low`, `medium`, `high`, `xhigh` or `max` (no `none`) and $8 / $40 per million input / output tokens, with long-context rates above 272,000 input tokens. Keep prefix history stable across turns. |
 | Codex | `gpt-6.2-sol` for everyday coding, `gpt-6.3-astra` for demanding work where the account's picker lists it, `gpt-6.1-terra` for visual and writing tasks, `gpt-6-luna` for focused work | `gpt-6.2-astra` and earlier Sol IDs remain in the model catalog. Preserve configured choices within the account's available models. |
-| Claude API | `claude-opus-5-5`, `claude-fable-5-2`, `claude-sonnet-5-5`, `claude-haiku-5-5` | Opus and Haiku default to `medium`. Fable and Sonnet default to `high`. All four support `low`, `medium`, `high`, `xhigh` and `max`. Fable 5.1 remains selectable by ID. |
+| Claude API | `claude-opus-5-6`, `claude-fable-5-2`, `claude-sonnet-5-6`, `claude-haiku-5-5` | Opus, Sonnet 5.6 and Haiku default to `medium`; Fable and Sonnet 5.5 default to `high`. All support `low`, `medium`, `high`, `xhigh` and `max`. `claude-opus-5-5`, `claude-sonnet-5-5` and Fable 5.1 remain selectable by ID. |
 | GitHub Copilot | Offers models from multiple providers, including current GPT-6 and Claude families | Plan, organization policy and client determine the actual list; utility models are not selectable session models |
-| Antigravity CLI 1.5.22 | `gemini-4-neon-low`, `medium`, `high`, `xhigh`, plus `gemini-pro-orchestrator-neon` when available | Availability depends on account/plan. The unmodified harness is a task executor, not a Gemini API or Claude model override. |
+| Antigravity CLI 1.6.1 | `gemini-4-neon-low`, `medium`, `high`, `xhigh`, plus `gemini-pro-orchestrator-neon` when available | Availability depends on account/plan. `agy models` lists Opus 5.5 and Sonnet 5.5 but not the 5.6 models (2026-12-21); the toolkit bridge accepts only the Gemini slugs. The unmodified harness is a task executor, not a Gemini API or Claude model override. |
 
 Sources: [OpenAI latest model guide](https://developers.openai.com/api/docs/guides/latest-model),
 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra),
@@ -19198,6 +19299,27 @@ Sources: [OpenAI latest model guide](https://developers.openai.com/api/docs/guid
 [Claude effort](https://platform.claude.com/docs/en/build-with-claude/effort),
 [Copilot availability](https://docs.github.com/en/copilot/reference/ai-models/supported-models).
 
+### Claude Opus 5.6 and 5.5
+
+Read on 2026-12-21 from Anthropic's pages; each row names its source.
+
+| Property | Opus 5.6 | Opus 5.5 | Source |
+|----------|----------|----------|--------|
+| API ID | `claude-opus-5-6` | `claude-opus-5-5` | [5.6](https://platform.claude.com/docs/en/models/opus-5-6/overview), [5.5](https://platform.claude.com/docs/en/models/opus-5-5/overview) |
+| Status | Active (latest); retirement not before 2027-12-21 | Active (legacy); retirement not before 2027-09-22 | [Deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations) |
+| Context window / max output | 1M / 128K tokens | 1M / 128K tokens | [Models overview](https://platform.claude.com/docs/en/models/overview) |
+| Batch output up to 300K (beta header) | No | Yes | [What's new](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6) |
+| Input / output per million tokens | $4 / $20 | $4 / $20 | [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
+| Cache write, 5 minutes / 1 hour | $5 / $8 | $5 / $8 | [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
+| Cache read | $0.20 (5% of input) | $0.20 (5% of input) | [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
+| Minimum cacheable prompt | 512 tokens | 512 tokens | [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) |
+| Effort levels, default | `low` to `max`, `medium` | `low` to `max`, `medium` | [Effort](https://platform.claude.com/docs/en/build-with-claude/effort) |
+| Thinking | Adaptive, always on | Adaptive, always on | [Effort](https://platform.claude.com/docs/en/build-with-claude/effort) |
+| Data retention | 30 days required, unless eligible for zero retention | No such requirement | [What's new](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6) |
+
+Unconfirmed: the Opus 5.6 pages do not say whether its tokenizer differs from
+that of 5.5. Measure token counts before you reuse a 5.5 budget.
+
 Retirement is also surface-specific. At this review date, Codex with ChatGPT
 sign-in has retired GPT-5.4/mini and GPT-5.5 (2026-10-14).
 That notice does not retire those models from the OpenAI API or establish
@@ -19205,6 +19327,16 @@ Copilot availability. Check the relevant account/client instead of applying
 one product's retirement list globally. See the Codex models reference above.
 
 ## Effort, caching and prompting
+
+Opus 5.6 API migrations from 5.5 keep the prices and the thinking, effort and tool
+choice settings, but not the behavior. Editing an earlier turn that carries
+thinking blocks returns a 400 error by default. Structured outputs can end with
+the stop reason `schema_enforcement_failed`, and most nonstandard schema keywords
+(`nullable`) are rejected. Thinking blocks work only in the account that produced
+them and do not carry over to other models. Forced `tool_choice` (`any`, `tool`)
+returns a 400 error. An effort level gives a different amount of thinking.
+[What's new](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6),
+[migration guide](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide).
 
 Sonnet 5.5 API migrations are not model-name substitutions: forced `tool_choice`
 values `any` and `tool` are rejected, and thinking-block handling changed.
@@ -20781,9 +20913,9 @@ title: "Supported Tools Registry"
 category: reference
 service: ai-toolkit
 tags: [editors, platforms, generators, integration, ecosystem]
-version: "1.25.0"
+version: "1.26.0"
 created: "2026-04-23"
-last_updated: "2026-12-07"
+last_updated: "2026-12-21"
 description: "Human-readable view of scripts/ecosystem_tools.json: Claude Code, Claude Chat/Cowork, and 11 editors."
 ---
 
@@ -20804,7 +20936,10 @@ each distribution channel; local doctor probes describe only the workstation
 where they ran.
 
 Completed sync records live in `kb/history/completed/`. The latest is
-[December 6](../history/completed/ecosystem-sync-20261206.md), after the full
+[December 21](../history/completed/ecosystem-sync-20261221.md) (Claude Code, Codex and
+Antigravity release notes; the other tools by documentation diff only), after
+[December 18](../history/completed/ecosystem-sync-20261218.md),
+[December 6](../history/completed/ecosystem-sync-20261206.md) and the full
 [December 2](../history/completed/ecosystem-sync-20261202.md) sync. Earlier reviews
 are available for [November 6](../history/completed/ecosystem-sync-20261106.md)
 and [October 2](../history/completed/ecosystem-sync-20261002.md).
@@ -20826,7 +20961,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `claude-code` |
-| Review 2026-12-06 | Classes A/B/C. GitHub and npm `latest` report 2.1.337; npm `stable` reports 2.1.332. 2.1.335 announces an `Interrupt` hook event that the hooks reference does not yet document. The toolkit accepts the event name in hook validation so user and plugin hooks can subscribe, and wires no script to it. Skill `background` frontmatter is already covered by skill-creator; the plugin ZIP has no `bin/` folder and its hooks stay inside `CLAUDE_PLUGIN_ROOT`. The `PreSkillShellCommand` guard (2.1.332 minimum) is unchanged. [2.1.335](https://github.com/anthropics/claude-code/releases/tag/v2.1.335) · [2.1.337](https://github.com/anthropics/claude-code/releases/tag/v2.1.337) · [hooks](https://code.claude.com/docs/en/hooks) · [npm channels](https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags) |
+| Review 2026-12-21 | Classes A/C/D. GitHub and npm `latest` report 2.1.354; npm `stable` reports 2.1.352. Since 2.1.347 a session with `CLAUDE_CONFIG_DIR` set no longer loads instructions from `~/.claude`: `claude-switch` profiles made with `--share-config` keep them through their links, the others need the links described in the [account profile guide](../howto/claude-account-profiles.md). 2.1.354 moves the `opus` and `sonnet` aliases to Opus 5.6 and Sonnet 5.6. The hooks reference now documents `Interrupt`; the toolkit accepts it and wires no script to it. The `PreSkillShellCommand` guard (2.1.332 minimum) is unchanged. [2.1.354](https://github.com/anthropics/claude-code/releases/tag/v2.1.354) · [changelog](https://code.claude.com/docs/en/changelog) · [memory](https://code.claude.com/docs/en/memory) · [hooks](https://code.claude.com/docs/en/hooks) |
 | Docs | https://code.claude.com/docs (platform.claude.com/docs 307-redirects here) |
 | Release notes | https://github.com/anthropics/claude-code/releases |
 | Changelog | https://code.claude.com/docs/en/changelog; GitHub release feed is authoritative when the generated page lags (local version observed 2026-09-23: 2.1.280; documentation contracts were reviewed independently of the local version) |
@@ -21005,7 +21140,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `google-antigravity` |
-| Review 2026-12-06 | Class A. App 2.38.0 fixes Agent Plugins 1.1.0 plugins dropping MCP servers or letting pre-tool hooks bypass confirmation, and excluded subdirectory rules being re-injected; toolkit output is unchanged. The public changelog's newest CLI entry is 1.5.16, while the bridge contract stays on the locally inventoried CLI 1.5.22 (headless stream-json, exact `--model`/`--agent`). Current Terms permit the unmodified harness as a tool/subagent from Claude while forbidding credential export and raw-proxy use. [Changelog](https://antigravity.google/docs/changelog) · [Terms](https://antigravity.google/terms) · [FAQ](https://antigravity.google/docs/faq) · [headless](https://antigravity.google/docs/cli/headless/) |
+| Review 2026-12-21 | Classes A/B/C. CLI 1.6.1, reviewed from its bundled changelog; App 2.38.0 stays the last reviewed App. Since CLI 1.5.25 a user or workspace `PreToolUse` hook that exits non-zero lets the call through, so the generated adapter now answers `deny` for input it cannot read. The bridge returned a valid structured result on 1.6.1; `agy models` offers Opus 5.5 and Sonnet 5.5, not the 5.6 models. Current Terms permit the unmodified harness as a tool/subagent from Claude while forbidding credential export and raw-proxy use (read 2026-12-06). [Changelog](https://antigravity.google/docs/changelog) · [Terms](https://antigravity.google/terms) · [FAQ](https://antigravity.google/docs/faq) · [headless](https://antigravity.google/docs/cli/headless/) |
 | Docs | https://antigravity.google/docs (official hook and configuration pages are now readable through the web index; use feature pages to verify) |
 | Changelog | https://antigravity.google/docs/changelog |
 | Config paths | Rules/workflows: `.agents/rules/*.md` (each needs `trigger:` frontmatter or Antigravity silently discards it; 24,000-byte per-file cap; always-on and global rules share a 20,000-token budget), `.agents/workflows/*.md`. Skills: canonical `.agents/skills/*/SKILL.md`; `.agent/skills/*/SKILL.md` is legacy, no longer written, and the old pointer copy is removed on reinstall. Agents: `.agents/agents/ai-toolkit-*/agent.md`. Hooks: `.agents/hooks.json` plus `.agents/hooks/ai-toolkit-antigravity-hook.py`, invoked as `python3 hooks/…` because handlers run from the `hooks.json` directory. Plugins: `.agents/plugins/<plugin>/plugin.json`. MCP: `.agents/mcp_config.json`. Cross-tool instructions: `AGENTS.md`, `GEMINI.md`. |
@@ -21022,7 +21157,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `codex-cli` |
-| Review 2026-12-06 | Classes A/B/C. npm and GitHub list CLI 0.174.0 as stable; 0.176.0-alpha is prerelease. 0.173.0 adds per-handler `onFailure` (`continue` default, or `block`) for command and MCP tool hooks and refuses `block` on `SessionEnd`, model-request events and async commands; 0.174.0 lets MCP tool hooks set `additionalContextLimit`. Hook merges preserve valid user values and reject what Codex refuses. Generated `PreToolUse` destructive-command and path guards set `onFailure: "block"`, matching Claude Code; 0.172.0 ignores unknown handler fields. The hooks reference does not document these keys yet, so the contract comes from the release notes, PR and tagged sources ([hooks.rs](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/protocol/src/hooks.rs)). Shared MCP connections and Cloud chats are host features; generated agent TOML leaves model and effort to the session. [0.173.0](https://github.com/openai/codex/releases/tag/rust-v0.173.0) · [0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0) · [PR 62831](https://github.com/openai/codex/pull/62831) |
+| Review 2026-12-21 | Classes A/C/D. npm and GitHub list CLI 0.179.0 as stable. 0.175.0 deprecates `-c`/`--config`, refuses keys outside a legacy list and removes `codex cloud` and `codex apply`. `codex-switch run` and the usage reader pass `-c sqlite_home`, which 0.179.0 still accepts. No hook event or handler contract changed: `onFailure` (0.173.0) and MCP `additionalContextLimit` (0.174.0) stay as adopted, with `onFailure: "block"` on the generated guards. [0.175.0](https://github.com/openai/codex/releases/tag/rust-v0.175.0) · [PR 65357](https://github.com/openai/codex/pull/65357) · [0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0) · [PR 62831](https://github.com/openai/codex/pull/62831) |
 | Docs | https://learn.chatgpt.com/docs/codex/cli (official Codex CLI documentation; local version observed during the 2026-09-23 review: codex-cli 0.155.1) |
 | Release notes | https://github.com/openai/codex/releases |
 | Config paths | **Instructions:** project `AGENTS.md` (root→cwd chain, closest wins) and global `~/.codex/AGENTS.md` (`$CODEX_HOME/AGENTS.md`; `~/.codex/AGENTS.override.md` takes precedence). NOTE: `~/AGENTS.md` is NOT a global-instruction surface — Codex only reads it if a session's cwd is exactly `$HOME`. Plus `.agents/skills/*/SKILL.md`, `.codex/agents/*.toml`, `~/.codex/agents/*.toml`, `.codex/hooks.json`, `~/.codex/hooks.json`, `.codex/config.toml` (project layers, root→cwd, closest wins, trusted projects only), `~/.codex/config.toml`. **Native plugins:** root `plugin.json` (portable Agent Plugins manifest), `.codex-plugin/plugin.json` (compatibility overlay), root `skills/*/SKILL.md`, default `hooks/hooks.json`, and `.agents/plugins/marketplace.json`. |
