@@ -104,14 +104,16 @@ skills_dir: Path = app_dir / "skills"
 
 
 # ---------------------------------------------------------------------------
-# Default Claude API IDs, reviewed 2026-10-08 against:
+# Default Claude API IDs, reviewed 2026-12-21 against:
 # https://platform.claude.com/docs/en/models/overview
 # Consumed by generators that need to emit a concrete model string.
 # Aliases like "opus"/"sonnet"/"haiku" in agent frontmatter are resolved by
 # the client at runtime and do NOT need updating here.
+# Sonnet 5.6 is out too; "sonnet" is what new Aider configurations run, so it
+# stays on 5.5 until that switch is decided.
 # ---------------------------------------------------------------------------
 DEFAULT_CLAUDE_MODELS: dict[str, str] = {
-    "opus": "claude-opus-5-5",
+    "opus": "claude-opus-5-6",
     "sonnet": "claude-sonnet-5-5",
     "haiku": "claude-haiku-5-5",
 }

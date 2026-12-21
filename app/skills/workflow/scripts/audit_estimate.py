@@ -70,7 +70,10 @@ class AgentUsage:
 # Measured 2026-12-21 with measure_run() on the subagents of Claude Code sessions
 # on one machine: every agent that ran on Opus 5.5 or Sonnet 5.5. They did code,
 # research and fact-check work, not security audits, so a real audit recorded with
-# --earlier-run is the better basis as soon as one exists.
+# --earlier-run is the better basis as soon as one exists. No Opus 5.6 agent is
+# recorded. Its prices equal those of 5.5, but an effort level gives a different
+# amount of thinking, so its usage is unknown until measured:
+# https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6
 BUNDLED_RUN: tuple[AgentUsage, ...] = (
     AgentUsage(49_513, 124_749, 4_435_555, 55_641, 29.3),
     AgentUsage(8_792, 54_441, 101_422, 22_257, 2.6),
@@ -84,7 +87,8 @@ BUNDLED_RUN: tuple[AgentUsage, ...] = (
     AgentUsage(117_450, 155_531, 2_899_208, 21_114, 3.6),
     AgentUsage(92_729, 126_793, 4_673_643, 20_325, 4.0),
 )
-BUNDLED_BASIS = "11 recorded Opus 5.5 and Sonnet 5.5 agents, 2026-12-21, none of them an audit"
+BUNDLED_BASIS = ("11 recorded Opus 5.5 and Sonnet 5.5 agents, 2026-12-21, "
+                 "none of them an audit and none on Opus 5.6")
 
 
 @dataclass(frozen=True, slots=True)

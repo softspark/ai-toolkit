@@ -121,14 +121,22 @@ Antigravity are executor routes, not Claude `model:` values. Preserve each
 runtime's sandbox, authentication and permission restrictions.
 <!-- CLAUDE_CODE_ONLY_END -->
 
-## Reviewed model reference (2026-12-02)
+## Reviewed model reference (2026-12-21)
 
 | Model | Claude API ID | API effort default |
 |-------|---------------|--------------------|
+| Claude Opus 5.6 | `claude-opus-5-6` | `medium` |
 | Claude Opus 5.5 | `claude-opus-5-5` | `medium` |
 | Claude Fable 5.2 | `claude-fable-5-2` | `high` |
+| Claude Sonnet 5.6 | `claude-sonnet-5-6` | `medium` |
 | Claude Sonnet 5.5 | `claude-sonnet-5-5` | `high` |
 | Claude Haiku 5.5 | `claude-haiku-5-5` | `medium` |
+
+Opus 5.5 stays supported. Moving an application from it to Opus 5.6 is more than
+an ID change: 5.6 needs 30-day data retention unless the organization is
+eligible for zero retention, rejects edited earlier turns by default, and its
+thinking blocks work only in the account that produced them.
+[What's new in Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6).
 
 Codex lists `gpt-6.3-astra` for demanding work, where it appears in the
 account's picker, and `gpt-6.2-sol` for everyday coding. `gpt-6.2-astra` stays
@@ -144,9 +152,11 @@ surface retirement or availability problems explicitly.
 
 ## Effort and caching
 
-Opus 5.5, Fable 5.2, Sonnet 5.5 and Haiku 5.5 support `low`, `medium`, `high`,
-`xhigh` and `max` API effort. Opus 5.5 and Fable 5.2 use always-on adaptive
-thinking. A small output limit can truncate an answer at any effort.
+Every model in the table supports `low`, `medium`, `high`, `xhigh` and `max` API
+effort. Opus 5.6, Opus 5.5, Sonnet 5.6 and Fable 5.2 use always-on adaptive
+thinking. A level does not mean the same amount of thinking on Opus 5.6 as on
+5.5, so test levels again after a switch. A small output limit can truncate an
+answer at any effort.
 
 Changing effective top-level `output_config.effort` can invalidate message cache
 blocks and, on some models, earlier caches. Explicitly sending the model's default
@@ -211,10 +221,11 @@ confidence thresholds, traffic percentages or cost multipliers as universal rule
 
 ## Sources and related skills
 
-Reviewed 2026-12-12.
+Reviewed 2026-12-21 (Claude) and 2026-12-12 (OpenAI).
 - [Claude model overview](https://platform.claude.com/docs/en/models/overview)
 - [Effort](https://platform.claude.com/docs/en/build-with-claude/effort)
 - [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+- [Opus 5.6 migration guide](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide)
 - [Sonnet 5.5 prompting](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-5)
 - [Codex models](https://learn.chatgpt.com/docs/models)
 - [GPT-6.3 Astra model](https://developers.openai.com/api/docs/models/gpt-6.3-astra)

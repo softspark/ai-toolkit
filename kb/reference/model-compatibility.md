@@ -3,21 +3,21 @@ title: "Model compatibility for skills and agents"
 category: reference
 service: ai-toolkit
 tags: [models, skills, agents, codex, copilot, claude, effort]
-version: "1.7.0"
+version: "1.8.0"
 created: "2026-09-23"
-last_updated: "2026-12-12"
+last_updated: "2026-12-21"
 description: "Dated model snapshot and rules separating runtime selection, API parameters and prompt guidance."
 ---
 
 # Model compatibility for skills and agents
 
-Reviewed 2026-12-12. Check the active client's picker, project policy and user
+Reviewed 2026-12-21 (Claude and Antigravity) and 2026-12-12 (the rest). Check the active client's picker, project policy and user
 selection before choosing a model. Account access varies by provider and client.
 
 ## Runtime selection and API examples are different surfaces
 
 All 44 native Claude agents declare a tier alias (18 Opus, 25 Sonnet, one Haiku).
-Thirteen set effort (12 `high`, one `xhigh`). Of 116 skills, only `orchestrate`,
+Thirteen set effort (12 `high`, one `xhigh`). Of 117 skills, only `orchestrate`,
 `swarm` and `workflow` set a model, each using Opus. Skill effort declarations
 comprise 13 `low`, 74 `medium`, 26 `high`, one `xhigh` and two omitted. Use the
 configured role in delegation examples unless the user requests an override.
@@ -33,12 +33,18 @@ configured role in delegation examples unless the user requests an override.
 | API examples | Explicit provider model ID plus that model's endpoint and capability contract | Receive configured models, budgets and rates; application fallback must use an approved compatible set |
 
 Claude aliases do not imply the same concrete model on every provider. The
-current Claude Code reference maps Anthropic API `opus` to Opus 5.5, `sonnet`
-to Sonnet 5.5 and `haiku` to Haiku 5.5, while other providers can resolve
+current Claude Code reference maps Anthropic API `opus` to Opus 5.6, `sonnet`
+to Sonnet 5.6 and `haiku` to Haiku 5.5, while other providers can resolve
 differently. By default, `fable` selects Fable 5.2 except in Claude apps gateway
-sessions, where it selects Fable 5. Opus 5.5 requires Claude Code 2.1.280 or
-later, Sonnet 5.5 requires 2.1.284 and Haiku 5.5 requires 2.1.293. See
+sessions, where it selects Fable 5. Opus 5.6 and Sonnet 5.6 need Claude Code
+2.1.354 or later; Opus 5.5 needs 2.1.280, Sonnet 5.5 2.1.284 and Haiku 5.5
+2.1.293. See
 [Claude Code model configuration](https://code.claude.com/docs/en/model-config).
+
+The toolkit's agents and skills use the aliases, so Claude Code 2.1.354 moves them
+from the 5.5 to the 5.6 models without a toolkit change. To stay on Opus 5.5, set
+`ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-5`
+([2.1.354 release notes](https://github.com/anthropics/claude-code/releases/tag/v2.1.354)).
 
 ## Reviewed model families
 
@@ -46,9 +52,9 @@ later, Sonnet 5.5 requires 2.1.284 and Haiku 5.5 requires 2.1.293. See
 |------------------|---------------------------------|--------------------|
 | OpenAI API | `gpt-6.3-astra`, `gpt-6.2-astra` and `gpt-6.2-sol` | Use Responses for tool calling. Use `low` when migrating a request from `none` or `minimal`; `gpt-6.3-astra` takes `low`, `medium`, `high`, `xhigh` or `max` (no `none`) and $8 / $40 per million input / output tokens, with long-context rates above 272,000 input tokens. Keep prefix history stable across turns. |
 | Codex | `gpt-6.2-sol` for everyday coding, `gpt-6.3-astra` for demanding work where the account's picker lists it, `gpt-6.1-terra` for visual and writing tasks, `gpt-6-luna` for focused work | `gpt-6.2-astra` and earlier Sol IDs remain in the model catalog. Preserve configured choices within the account's available models. |
-| Claude API | `claude-opus-5-5`, `claude-fable-5-2`, `claude-sonnet-5-5`, `claude-haiku-5-5` | Opus and Haiku default to `medium`. Fable and Sonnet default to `high`. All four support `low`, `medium`, `high`, `xhigh` and `max`. Fable 5.1 remains selectable by ID. |
+| Claude API | `claude-opus-5-6`, `claude-fable-5-2`, `claude-sonnet-5-6`, `claude-haiku-5-5` | Opus, Sonnet 5.6 and Haiku default to `medium`; Fable and Sonnet 5.5 default to `high`. All support `low`, `medium`, `high`, `xhigh` and `max`. `claude-opus-5-5`, `claude-sonnet-5-5` and Fable 5.1 remain selectable by ID. |
 | GitHub Copilot | Offers models from multiple providers, including current GPT-6 and Claude families | Plan, organization policy and client determine the actual list; utility models are not selectable session models |
-| Antigravity CLI 1.5.22 | `gemini-4-neon-low`, `medium`, `high`, `xhigh`, plus `gemini-pro-orchestrator-neon` when available | Availability depends on account/plan. The unmodified harness is a task executor, not a Gemini API or Claude model override. |
+| Antigravity CLI 1.6.1 | `gemini-4-neon-low`, `medium`, `high`, `xhigh`, plus `gemini-pro-orchestrator-neon` when available | Availability depends on account/plan. `agy models` lists Opus 5.5 and Sonnet 5.5 but not the 5.6 models (2026-12-21); the toolkit bridge accepts only the Gemini slugs. The unmodified harness is a task executor, not a Gemini API or Claude model override. |
 
 Sources: [OpenAI latest model guide](https://developers.openai.com/api/docs/guides/latest-model),
 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra),
@@ -57,6 +63,27 @@ Sources: [OpenAI latest model guide](https://developers.openai.com/api/docs/guid
 [Claude effort](https://platform.claude.com/docs/en/build-with-claude/effort),
 [Copilot availability](https://docs.github.com/en/copilot/reference/ai-models/supported-models).
 
+### Claude Opus 5.6 and 5.5
+
+Read on 2026-12-21 from Anthropic's pages; each row names its source.
+
+| Property | Opus 5.6 | Opus 5.5 | Source |
+|----------|----------|----------|--------|
+| API ID | `claude-opus-5-6` | `claude-opus-5-5` | [5.6](https://platform.claude.com/docs/en/models/opus-5-6/overview), [5.5](https://platform.claude.com/docs/en/models/opus-5-5/overview) |
+| Status | Active (latest); retirement not before 2027-12-21 | Active (legacy); retirement not before 2027-09-22 | [Deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations) |
+| Context window / max output | 1M / 128K tokens | 1M / 128K tokens | [Models overview](https://platform.claude.com/docs/en/models/overview) |
+| Batch output up to 300K (beta header) | No | Yes | [What's new](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6) |
+| Input / output per million tokens | $4 / $20 | $4 / $20 | [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
+| Cache write, 5 minutes / 1 hour | $5 / $8 | $5 / $8 | [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
+| Cache read | $0.20 (5% of input) | $0.20 (5% of input) | [Pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
+| Minimum cacheable prompt | 512 tokens | 512 tokens | [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) |
+| Effort levels, default | `low` to `max`, `medium` | `low` to `max`, `medium` | [Effort](https://platform.claude.com/docs/en/build-with-claude/effort) |
+| Thinking | Adaptive, always on | Adaptive, always on | [Effort](https://platform.claude.com/docs/en/build-with-claude/effort) |
+| Data retention | 30 days required, unless eligible for zero retention | No such requirement | [What's new](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6) |
+
+Unconfirmed: the Opus 5.6 pages do not say whether its tokenizer differs from
+that of 5.5. Measure token counts before you reuse a 5.5 budget.
+
 Retirement is also surface-specific. At this review date, Codex with ChatGPT
 sign-in has retired GPT-5.4/mini and GPT-5.5 (2026-10-14).
 That notice does not retire those models from the OpenAI API or establish
@@ -64,6 +91,16 @@ Copilot availability. Check the relevant account/client instead of applying
 one product's retirement list globally. See the Codex models reference above.
 
 ## Effort, caching and prompting
+
+Opus 5.6 API migrations from 5.5 keep the prices and the thinking, effort and tool
+choice settings, but not the behavior. Editing an earlier turn that carries
+thinking blocks returns a 400 error by default. Structured outputs can end with
+the stop reason `schema_enforcement_failed`, and most nonstandard schema keywords
+(`nullable`) are rejected. Thinking blocks work only in the account that produced
+them and do not carry over to other models. Forced `tool_choice` (`any`, `tool`)
+returns a 400 error. An effort level gives a different amount of thinking.
+[What's new](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6),
+[migration guide](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide).
 
 Sonnet 5.5 API migrations are not model-name substitutions: forced `tool_choice`
 values `any` and `tool` are rejected, and thinking-block handling changed.
