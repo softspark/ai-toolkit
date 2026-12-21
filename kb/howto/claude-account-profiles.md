@@ -4,7 +4,7 @@ category: howto
 service: ai-toolkit
 tags: [claude, accounts, profiles, cli, authentication]
 created: "2026-10-04"
-last_updated: "2026-10-10"
+last_updated: "2026-12-21"
 description: "Keep a default Claude Code login and route selected project directories to separate account profiles."
 ---
 
@@ -47,6 +47,28 @@ those links. Review `settings.json` for authentication environment variables,
 credential helpers, and account-specific hooks before sharing it. Omit
 `--share-config` to start with an independent configuration. Plugins need
 separate setup.
+
+Instructions: Claude Code 2.1.347 and later read `CLAUDE.md` and `rules` only from
+the profile's own directory, no longer from `~/.claude/` as well. A profile
+made with `--share-config` keeps them through its links. A profile without those
+links runs without the toolkit's rules and constitution. To bring them back,
+link them ([source](https://code.claude.com/docs/en/memory)):
+
+```bash
+profile=~/.softspark/ai-toolkit/claude-profiles/<name>
+ln -s ~/.claude/CLAUDE.md "$profile/CLAUDE.md"
+ln -s ~/.claude/rules "$profile/rules"
+```
+
+`ln -s` refuses to replace an existing `CLAUDE.md`; add the line
+`@~/.claude/CLAUDE.md` to that file instead. If `rules` is already a directory,
+`ln -s` puts the link inside it, so check with `ls -ld` first.
+
+Switching a conversation's account: Opus 5.6 thinking blocks work only in the
+account that produced them, or a linked one, and are dropped elsewhere
+([source](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6)).
+A conversation continued under another profile goes on without that reasoning.
+Claude Code 2.1.339 and later also ask in the terminal before they do this.
 
 MCP servers: a profile's sessions read user-scope servers from
 `<profile>/.claude.json`, not from `~/.claude.json`. `--share-config` seeds that
@@ -247,6 +269,7 @@ and `refreshed: true`. Failed reads contain empty `windows`, null timestamps,
 | Symptom | Resolution |
 |---------|------------|
 | Old shell command fails after upgrade | Remove the old startup evaluation, open a new terminal or run `unset -f claude` and `hash -r`; use `ai-toolkit claude-switch` |
+| Toolkit rules are missing in a named profile | The profile has no `CLAUDE.md` and `rules` links; see "Create profiles" |
 | Plain `claude` uses the original login | Use `ai-toolkit claude-switch run` for project-based selection |
 | `authentication_expired` | Run `ai-toolkit claude-switch login NAME` and retry status |
 | A usage request fails | Read the profile's error; no previous quota value is used as a fallback |

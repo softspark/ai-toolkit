@@ -3,9 +3,9 @@ title: "Supported Tools Registry"
 category: reference
 service: ai-toolkit
 tags: [editors, platforms, generators, integration, ecosystem]
-version: "1.25.0"
+version: "1.26.0"
 created: "2026-04-23"
-last_updated: "2026-12-07"
+last_updated: "2026-12-21"
 description: "Human-readable view of scripts/ecosystem_tools.json: Claude Code, Claude Chat/Cowork, and 11 editors."
 ---
 
@@ -26,7 +26,10 @@ each distribution channel; local doctor probes describe only the workstation
 where they ran.
 
 Completed sync records live in `kb/history/completed/`. The latest is
-[December 6](../history/completed/ecosystem-sync-20261206.md), after the full
+[December 21](../history/completed/ecosystem-sync-20261221.md) (Claude Code, Codex and
+Antigravity release notes; the other tools by documentation diff only), after
+[December 18](../history/completed/ecosystem-sync-20261218.md),
+[December 6](../history/completed/ecosystem-sync-20261206.md) and the full
 [December 2](../history/completed/ecosystem-sync-20261202.md) sync. Earlier reviews
 are available for [November 6](../history/completed/ecosystem-sync-20261106.md)
 and [October 2](../history/completed/ecosystem-sync-20261002.md).
@@ -48,7 +51,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `claude-code` |
-| Review 2026-12-06 | Classes A/B/C. GitHub and npm `latest` report 2.1.337; npm `stable` reports 2.1.332. 2.1.335 announces an `Interrupt` hook event that the hooks reference does not yet document. The toolkit accepts the event name in hook validation so user and plugin hooks can subscribe, and wires no script to it. Skill `background` frontmatter is already covered by skill-creator; the plugin ZIP has no `bin/` folder and its hooks stay inside `CLAUDE_PLUGIN_ROOT`. The `PreSkillShellCommand` guard (2.1.332 minimum) is unchanged. [2.1.335](https://github.com/anthropics/claude-code/releases/tag/v2.1.335) · [2.1.337](https://github.com/anthropics/claude-code/releases/tag/v2.1.337) · [hooks](https://code.claude.com/docs/en/hooks) · [npm channels](https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags) |
+| Review 2026-12-21 | Classes A/C/D. GitHub and npm `latest` report 2.1.354; npm `stable` reports 2.1.352. Since 2.1.347 a session with `CLAUDE_CONFIG_DIR` set no longer loads instructions from `~/.claude`: `claude-switch` profiles made with `--share-config` keep them through their links, the others need the links described in the [account profile guide](../howto/claude-account-profiles.md). 2.1.354 moves the `opus` and `sonnet` aliases to Opus 5.6 and Sonnet 5.6. The hooks reference now documents `Interrupt`; the toolkit accepts it and wires no script to it. The `PreSkillShellCommand` guard (2.1.332 minimum) is unchanged. [2.1.354](https://github.com/anthropics/claude-code/releases/tag/v2.1.354) · [changelog](https://code.claude.com/docs/en/changelog) · [memory](https://code.claude.com/docs/en/memory) · [hooks](https://code.claude.com/docs/en/hooks) |
 | Docs | https://code.claude.com/docs (platform.claude.com/docs 307-redirects here) |
 | Release notes | https://github.com/anthropics/claude-code/releases |
 | Changelog | https://code.claude.com/docs/en/changelog; GitHub release feed is authoritative when the generated page lags (local version observed 2026-09-23: 2.1.280; documentation contracts were reviewed independently of the local version) |
@@ -227,7 +230,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `google-antigravity` |
-| Review 2026-12-06 | Class A. App 2.38.0 fixes Agent Plugins 1.1.0 plugins dropping MCP servers or letting pre-tool hooks bypass confirmation, and excluded subdirectory rules being re-injected; toolkit output is unchanged. The public changelog's newest CLI entry is 1.5.16, while the bridge contract stays on the locally inventoried CLI 1.5.22 (headless stream-json, exact `--model`/`--agent`). Current Terms permit the unmodified harness as a tool/subagent from Claude while forbidding credential export and raw-proxy use. [Changelog](https://antigravity.google/docs/changelog) · [Terms](https://antigravity.google/terms) · [FAQ](https://antigravity.google/docs/faq) · [headless](https://antigravity.google/docs/cli/headless/) |
+| Review 2026-12-21 | Classes A/B/C. CLI 1.6.1, reviewed from its bundled changelog; App 2.38.0 stays the last reviewed App. Since CLI 1.5.25 a user or workspace `PreToolUse` hook that exits non-zero lets the call through, so the generated adapter now answers `deny` for input it cannot read. The bridge returned a valid structured result on 1.6.1; `agy models` offers Opus 5.5 and Sonnet 5.5, not the 5.6 models. Current Terms permit the unmodified harness as a tool/subagent from Claude while forbidding credential export and raw-proxy use (read 2026-12-06). [Changelog](https://antigravity.google/docs/changelog) · [Terms](https://antigravity.google/terms) · [FAQ](https://antigravity.google/docs/faq) · [headless](https://antigravity.google/docs/cli/headless/) |
 | Docs | https://antigravity.google/docs (official hook and configuration pages are now readable through the web index; use feature pages to verify) |
 | Changelog | https://antigravity.google/docs/changelog |
 | Config paths | Rules/workflows: `.agents/rules/*.md` (each needs `trigger:` frontmatter or Antigravity silently discards it; 24,000-byte per-file cap; always-on and global rules share a 20,000-token budget), `.agents/workflows/*.md`. Skills: canonical `.agents/skills/*/SKILL.md`; `.agent/skills/*/SKILL.md` is legacy, no longer written, and the old pointer copy is removed on reinstall. Agents: `.agents/agents/ai-toolkit-*/agent.md`. Hooks: `.agents/hooks.json` plus `.agents/hooks/ai-toolkit-antigravity-hook.py`, invoked as `python3 hooks/…` because handlers run from the `hooks.json` directory. Plugins: `.agents/plugins/<plugin>/plugin.json`. MCP: `.agents/mcp_config.json`. Cross-tool instructions: `AGENTS.md`, `GEMINI.md`. |
@@ -244,7 +247,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `codex-cli` |
-| Review 2026-12-06 | Classes A/B/C. npm and GitHub list CLI 0.174.0 as stable; 0.176.0-alpha is prerelease. 0.173.0 adds per-handler `onFailure` (`continue` default, or `block`) for command and MCP tool hooks and refuses `block` on `SessionEnd`, model-request events and async commands; 0.174.0 lets MCP tool hooks set `additionalContextLimit`. Hook merges preserve valid user values and reject what Codex refuses. Generated `PreToolUse` destructive-command and path guards set `onFailure: "block"`, matching Claude Code; 0.172.0 ignores unknown handler fields. The hooks reference does not document these keys yet, so the contract comes from the release notes, PR and tagged sources ([hooks.rs](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/protocol/src/hooks.rs)). Shared MCP connections and Cloud chats are host features; generated agent TOML leaves model and effort to the session. [0.173.0](https://github.com/openai/codex/releases/tag/rust-v0.173.0) · [0.174.0](https://github.com/openai/codex/releases/tag/rust-v0.174.0) · [PR 62831](https://github.com/openai/codex/pull/62831) |
+| Review 2026-12-21 | Classes A/C/D. npm and GitHub list CLI 0.179.0 as stable. 0.175.0 deprecates `-c`/`--config`, refuses keys outside a legacy list and removes `codex cloud` and `codex apply`. `codex-switch run` and the usage reader pass `-c sqlite_home`, which 0.179.0 still accepts. No hook event or handler contract changed: `onFailure` (0.173.0) and MCP `additionalContextLimit` (0.174.0) stay as adopted, with `onFailure: "block"` on the generated guards. [0.175.0](https://github.com/openai/codex/releases/tag/rust-v0.175.0) · [PR 65357](https://github.com/openai/codex/pull/65357) · [0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0) · [PR 62831](https://github.com/openai/codex/pull/62831) |
 | Docs | https://learn.chatgpt.com/docs/codex/cli (official Codex CLI documentation; local version observed during the 2026-09-23 review: codex-cli 0.155.1) |
 | Release notes | https://github.com/openai/codex/releases |
 | Config paths | **Instructions:** project `AGENTS.md` (root→cwd chain, closest wins) and global `~/.codex/AGENTS.md` (`$CODEX_HOME/AGENTS.md`; `~/.codex/AGENTS.override.md` takes precedence). NOTE: `~/AGENTS.md` is NOT a global-instruction surface — Codex only reads it if a session's cwd is exactly `$HOME`. Plus `.agents/skills/*/SKILL.md`, `.codex/agents/*.toml`, `~/.codex/agents/*.toml`, `.codex/hooks.json`, `~/.codex/hooks.json`, `.codex/config.toml` (project layers, root→cwd, closest wins, trusted projects only), `~/.codex/config.toml`. **Native plugins:** root `plugin.json` (portable Agent Plugins manifest), `.codex-plugin/plugin.json` (compatibility overlay), root `skills/*/SKILL.md`, default `hooks/hooks.json`, and `.agents/plugins/marketplace.json`. |

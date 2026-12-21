@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "description": "Authoritative registry of tools ai-toolkit integrates with. Consumed by scripts/ecosystem_doctor.py to detect upstream doc/version drift.",
-  "last_updated": "2026-12-07",
+  "last_updated": "2026-12-21",
   "tools": [
     {
       "id": "claude-code",
       "display_name": "Claude Code",
       "kind": "primary",
-      "reviewed_version": "2.1.337",
-      "release_review_note": "2026-12-06: GitHub and npm latest report 2.1.337. The conservative npm stable channel reports 2.1.332.",
+      "reviewed_version": "2.1.354",
+      "release_review_note": "2026-12-21: GitHub and npm latest report 2.1.354. The conservative npm stable channel reports 2.1.352.",
       "urls": {
         "docs": "https://code.claude.com/docs",
         "release_notes": "https://github.com/anthropics/claude-code/releases",
@@ -101,23 +101,23 @@
         "command": "claude --version"
       },
       "documentation_review": {
-        "date": "2026-12-06",
+        "date": "2026-12-21",
         "classes": [
           "A",
-          "B",
-          "C"
+          "C",
+          "D"
         ],
-        "note": "2.1.335 announces an Interrupt hook event, but the hooks reference does not yet document its payload, matcher or handler contract. The toolkit accepts the event name in validate.py and plugin_schema.py so user and plugin hooks can subscribe, and wires no script to it. The skill background frontmatter field (2.1.337) is already documented by skill-creator. The plugin ZIP ships no bin/ folder, which claude plugin validate now warns about, and its hooks stay inside CLAUDE_PLUGIN_ROOT. Enterprise Admin Console settings, mods and the MCP built_in hook detail remain class C. PreSkillShellCommand guarding from 2026-12-02 is unchanged.",
+        "note": "Since 2.1.347 a session with CLAUDE_CONFIG_DIR set no longer loads instructions from ~/.claude (breaking upstream). claude-switch profiles made with --share-config link CLAUDE.md and rules and keep them; the account profile guide tells the others how to link them. 2.1.354 moves the opus and sonnet aliases to Opus 5.6 and Sonnet 5.6; toolkit agents and skills use the aliases and need no change. The hooks reference now documents Interrupt (source, reason, via; matcher on source); hook-creator and the hooks catalog follow it, and the toolkit still wires no script to it. mcp_tool hooks that block when their server is lost (2.1.353), the new model and attachments input fields and the account-change prompt are host features.",
         "sources": [
-          "https://github.com/anthropics/claude-code/releases/tag/v2.1.335",
-          "https://github.com/anthropics/claude-code/releases/tag/v2.1.336",
-          "https://github.com/anthropics/claude-code/releases/tag/v2.1.337",
+          "https://github.com/anthropics/claude-code/releases/tag/v2.1.354",
+          "https://code.claude.com/docs/en/changelog",
+          "https://code.claude.com/docs/en/model-config",
+          "https://code.claude.com/docs/en/memory",
           "https://code.claude.com/docs/en/hooks",
-          "https://code.claude.com/docs/en/skills",
           "https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags"
         ],
         "access_notes": [
-          "Interrupt appears only in the 2.1.335 release notes; the hooks reference lifecycle table (34 events) omits it as of 2026-12-06 and again on 2026-12-07."
+          "On 2026-12-21 the changelog page ended at 2.1.353; the 2.1.354 entry was read from the GitHub release. Entries from 2.1.338 to 2.1.354 were filtered for hooks, instructions, models, accounts and headless mode, not read line by line."
         ]
       }
     },
@@ -728,7 +728,7 @@
       "display_name": "Google Antigravity",
       "kind": "editor",
       "reviewed_version": "2.38.0",
-      "release_review_note": "2026-12-06: Google lists Antigravity App 2.38.0 (2026-12-03). The public changelog's newest CLI entry is 1.5.16; the bridge contract remains the locally inventoried CLI 1.5.22 with headless stream-json and exact model and agent selection.",
+      "release_review_note": "2026-12-21: CLI 1.6.1 reviewed from its bundled changelog (1.5.23 to 1.6.1). The App release was not re-read; 2.38.0 stays the last reviewed App version.",
       "urls": {
         "docs": "https://antigravity.google/docs",
         "release_notes": "https://antigravity.google/docs/changelog",
@@ -767,7 +767,7 @@
         "scripts/antigravity_harness.py",
         "scripts/claude_antigravity_capability.py"
       ],
-      "status_note": "Reviewed App 2.38.0 and CLI 1.5.22. The unmodified CLI may be called as a bounded tool or subagent from another harness through supported headless interfaces; credentials stay inside Antigravity and the harness must not become a raw model proxy. The shared ~/.gemini/config/skills surface remains canonical. Host model, agent, permission and effort selections remain independent runtime choices.",
+      "status_note": "Reviewed App 2.38.0 and CLI 1.6.1. The unmodified CLI may be called as a bounded tool or subagent from another harness through supported headless interfaces; credentials stay inside Antigravity and the harness must not become a raw model proxy. The shared ~/.gemini/config/skills surface remains canonical. Host model, agent, permission and effort selections remain independent runtime choices.",
       "capability_markers": [
         "agent manager",
         "artifacts",
@@ -800,18 +800,20 @@
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-12-06",
+        "date": "2026-12-21",
         "classes": [
-          "A"
+          "A",
+          "B",
+          "C"
         ],
-        "note": "App 2.38.0 fixes Agent Plugins 1.1.0 plugins dropping their MCP servers or letting pre-tool hooks bypass confirmation, and excluded subdirectory rules being re-injected. These are host fixes; toolkit plugin, hook, rule and bridge output is unchanged. Terms and the task-level bridge contract from 2026-12-02 still apply.",
+        "note": "CLI 1.5.25 lets a tool call through when a user or workspace PreToolUse hook exits non-zero; a gate must exit 0 with decision deny. The generated adapter exited 1 on input it could not read, so it now answers deny. The Claude bridge returned a valid structured result on 1.6.1 in a read-only run. agy models lists Opus 5.5 and Sonnet 5.5, not the 5.6 models. Agent Plugins 1.1.0 support and the new docs heading \"Mobile controls and quick actions\" need no toolkit change.",
         "sources": [
           "https://antigravity.google/docs/changelog",
-          "https://antigravity.google/terms",
-          "https://antigravity.google/docs/faq",
-          "https://antigravity.google/docs/cli/headless/",
-          "https://antigravity.google/docs/models",
-          "https://antigravity.google/docs/subagents/"
+          "https://antigravity.google/docs/hooks/",
+          "https://antigravity.google/docs/cli/headless/"
+        ],
+        "access_notes": [
+          "The CLI entries come from the output of agy changelog on 1.6.1. Claims in the bridge comments about custom --agent sessions and --disable-slash-commands date from 1.5.22 and were not repeated on 1.6.1."
         ]
       }
     },
@@ -819,8 +821,8 @@
       "id": "codex-cli",
       "display_name": "Codex CLI",
       "kind": "editor",
-      "reviewed_version": "0.174.0",
-      "release_review_note": "2026-12-06: npm latest and GitHub stable report 0.174.0; 0.176.0-alpha is prerelease.",
+      "reviewed_version": "0.179.0",
+      "release_review_note": "2026-12-21: npm latest and GitHub stable report 0.179.0; 0.180.0-alpha is prerelease.",
       "urls": {
         "docs": "https://learn.chatgpt.com/docs/codex/cli",
         "release_notes": "https://github.com/openai/codex/releases",
@@ -886,24 +888,19 @@
         "command": "codex --version"
       },
       "documentation_review": {
-        "date": "2026-12-06",
+        "date": "2026-12-21",
         "classes": [
           "A",
-          "B",
-          "C"
+          "C",
+          "D"
         ],
-        "note": "Codex 0.173.0 adds per-handler onFailure (continue by default, or block) for command and MCP tool hooks and refuses block on SessionEnd, model-request events and async commands; 0.174.0 lets MCP tool hooks set additionalContextLimit. Hook merges now preserve valid user values and reject what Codex refuses. Generated PreToolUse destructive-command and path guards set onFailure block, matching Claude Code; 0.172.0 does not deny unknown handler fields, so older clients ignore it. Shared MCP connections, Cloud chats, reasoning-summary settings and gateway sign-in are host features. Native agent TOML continues to inherit model and reasoning effort.",
+        "note": "0.175.0 deprecates -c/--config and refuses keys outside a legacy list, and removes codex cloud and codex apply, which the toolkit never called. codex-switch run and the usage reader pass -c sqlite_home, which 0.179.0 still accepts while it refuses an unknown key (checked locally on 2026-12-21). Watch that key: when Codex drops it, named profiles need another way to keep their state apart. Hooks declared in a portable plugin.json, opt-in workspace roots in hook inputs and Cloud features are not adopted. No hook event or handler contract changed.",
         "sources": [
-          "https://github.com/openai/codex/releases/tag/rust-v0.173.0",
-          "https://github.com/openai/codex/releases/tag/rust-v0.174.0",
-          "https://github.com/openai/codex/pull/62831",
-          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/protocol/src/hooks.rs",
-          "https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/hooks/src/engine/discovery.rs",
-          "https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/protocol/src/hooks.rs",
-          "https://learn.chatgpt.com/docs/hooks"
-        ],
-        "access_notes": [
-          "The hooks page and config reference do not yet document onFailure or MCP additionalContextLimit; the contract comes from the release notes, PR 62831 and the tagged Rust sources."
+          "https://github.com/openai/codex/releases/tag/rust-v0.175.0",
+          "https://github.com/openai/codex/pull/65357",
+          "https://github.com/openai/codex/releases/tag/rust-v0.177.0",
+          "https://github.com/openai/codex/releases/tag/rust-v0.178.0",
+          "https://github.com/openai/codex/releases/tag/rust-v0.179.0"
         ]
       }
     },
