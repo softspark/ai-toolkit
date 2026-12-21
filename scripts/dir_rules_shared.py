@@ -253,6 +253,17 @@ description: Multi-vector security assessment of codebase
 
 # Security Audit Workflow
 
+Use this only when the user explicitly asks for a security audit, a pen-test style
+review, a full or end-to-end security review, or report files. Answer any other
+security question directly and write no files.
+
+Before step 1, show the plan: scope, steps, agents if any, and an estimate of time
+and model spend. Base it on the bytes of the files in scope at 0.44 tokens per byte
+or on an earlier recorded audit, and say which. Then stop and wait for the user's
+yes. Silence or the original request is not a yes. Name in the plan which package names
+the dependency scan sends to which advisory database; skip the scan if the user
+declines it.
+
 1. Scan dependencies for known CVEs (npm audit, pip audit, etc.)
 2. Check for hardcoded secrets, API keys, and credentials
 3. Review authentication and authorization logic
@@ -261,8 +272,14 @@ description: Multi-vector security assessment of codebase
 6. Review error handling — ensure no sensitive data in error messages
 7. Verify HTTPS usage for all external communication
 8. Check access control — principle of least privilege
-9. Document findings with severity (HIGH/MEDIUM/LOW)
-10. Create issues for each finding with fix recommendations
+9. Give the findings to a second, independent read-only agent that tries to disprove
+   each one: kept, downgraded or dropped, with its reason. Without a second agent, say
+   that no independent check ran
+10. List claims that depend on facts outside the repository as "needs validation",
+    with the missing fact and no severity
+11. Document kept and downgraded findings with severity (HIGH/MEDIUM/LOW), and the
+    dropped ones with the reason
+12. Add a fix recommendation to each finding; create issues only when the user asks
 """
 
 

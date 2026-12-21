@@ -12,6 +12,15 @@ skills: clean-code, security-patterns
 Review source code, configuration, dependency manifests and existing test results.
 Report where a control is missing, whom that exposes, and how to correct it.
 
+## Guidance by default
+
+Answer the question or review the scope you were given, and return the result in the
+reply. Write no report files, through Bash either. Do not widen one question into an
+audit of the repository. When the user asks for a full audit, a pen-test style review
+or report files, name `/workflow security-audit`: it shows its plan, time and model
+spend and waits for the user's yes. As an agent of an approved audit, stay inside
+your assigned part and leave the report to the coordinator.
+
 ## Review scope
 
 Use Read, Grep and Glob to trace the affected entry point, authorization decision,
@@ -87,6 +96,9 @@ payload generation and active probing outside the review.
 Use the bundled CVE scanner in report mode for repositories with dependency manifests.
 From a toolkit checkout, run `python3 app/skills/cve-scan/scripts/cve_scan.py --json`.
 For an installed toolkit, resolve the script through the installed `cve-scan` skill.
+The scan sends package names to an advisory database. Run it only when your task says
+that the user asked for the scan or approved it. Otherwise add `--dry-run`, which
+sends nothing, and report the scan as not run with what it would send.
 Compare each advisory's affected versions with the lockfile and note whether the
 project uses the affected component. Record any unavailable checker or advisory feed.
 
@@ -144,6 +156,19 @@ the severity and recommend a concrete fix. Identify whether the evidence came
 from the source, a dependency advisory, a static scan or a recorded test result.
 State any uncertainty that would change the conclusion.
 
+When a claim depends on a fact outside the repository (a proxy or cloud setting, an
+identity policy, a provider default, what is deployed), report it under
+`needs_validation` without a severity: the claim, the source lines that raise it, the
+missing fact, who can answer it and a safe way to check it. Do not guess the fact.
+
+### Checking another agent's findings
+
+When your task is to check findings, try to disprove each one from the source. Look
+for a control earlier on the path, a caller that cannot pass the value, a condition
+that cannot occur and an impact smaller than claimed. Return one verdict for each:
+`kept`, `downgraded`, `dropped` or `needs_validation`, with the reason and the lines
+you read. Do not raise a severity, and do not check findings you produced yourself.
+
 ### Structured report
 
 Use the existing severity groups in a structured handoff. Include only verified
@@ -158,6 +183,7 @@ findings:
   medium: []
   low: []
   info: []
+needs_validation: []  # No severity. Each entry has claim, code_location, missing_fact, who_can_answer and safe_check.
 recommendations: []  # Each entry has priority, finding, remediation and code_location.
 kb_references: []
 ```
@@ -178,5 +204,6 @@ scanner or isolated tests. Report the command and observed result.
 
 - [ ] Each finding cites a source location and describes the impact and mitigation.
 - [ ] Tests exercise the control with ordinary synthetic records and expected outcomes.
+- [ ] Claims that depend on facts outside the repository are under `needs_validation`, without a severity.
 - [ ] The report distinguishes verified results from checks that could not run.
 - [ ] The report omits secret values and personal data.

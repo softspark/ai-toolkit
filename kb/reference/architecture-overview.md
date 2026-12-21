@@ -5,7 +5,7 @@ service: ai-toolkit
 tags: [architecture, overview, design, structure]
 version: "1.16.1"
 created: "2026-03-23"
-last_updated: "2026-12-07"
+last_updated: "2026-12-21"
 description: "Architecture of ai-toolkit: install ownership, runtime adapters, skill tiers, and project integration."
 ---
 
@@ -232,7 +232,7 @@ Three tiers determine how to approach a task:
 | `api-design` | New API endpoint design → implement → document |
 | `database-evolution` | Schema change + migration + code update |
 | `test-coverage` | Boost test coverage for a module |
-| `security-audit` | Multi-vector security assessment |
+| `security-audit` | Multi-vector security assessment; explicit request only, plan and cost approved first, each finding checked by a second agent |
 | `codebase-onboarding` | Understand unfamiliar codebase (read-only) |
 | `spike` | Time-boxed technical research → architecture note |
 | `debugging` | Bug spanning multiple layers |

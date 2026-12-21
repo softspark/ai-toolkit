@@ -63,6 +63,15 @@ Startup trust dialogs require the user's decision; never approve them by sending
 terminal keys or editing trust flags on the user's behalf without explicit consent.
 See `kb/troubleshooting/claude-teammate-startup.md` for read-only diagnostics.
 
+### Security Audits Wait for a Yes
+
+Before starting agents for a security audit, follow
+`reference/security-audit-gate.md` in the installed `workflow` skill: return the
+plan with a measured estimate of time and model spend, then stop. Go on only when
+you were given the user's own yes to that plan. Without one, start no agent.
+Report no finding before a new, independent agent has tried to disprove it; see
+`reference/finding-check.md` in the same skill.
+
 ### Teammate Context (MANDATORY)
 
 Each teammate prompt MUST include:

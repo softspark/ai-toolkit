@@ -326,7 +326,7 @@ ai-toolkit/
 
 **29 lifecycle hook entries:** Executable handlers across 15 events (SessionStart through SessionEnd, including injected skill-shell checks, InstructionsLoaded, and ConfigChange). Guards, governance, quality gates, session persistence, MCP health checks, revert protection, test-cohesion enforcement, loop guard, secrets-at-rest reminders, and search-first discipline. See [Hooks Catalog](kb/reference/hooks-catalog.md).
 
-**Security scanning** — `/skill-audit` for code-level risks, `/cve-scan` for dependency CVEs. Both CI-ready with exit codes.
+**Security scanning** — `/skill-audit` for code-level risks, `/cve-scan` for dependency CVEs. Both CI-ready with exit codes. Security skills answer the question and write no files; the multi-agent `/workflow security-audit` runs only on an explicit request, and first shows its plan with a measured estimate of time and model spend and waits for your yes. A second, independent agent tries to disprove each finding before the audit reports it, and `/cve-scan` asks before it sends package names out unless you asked for the scan.
 
 **Iron Law enforcement** — `/tdd`, `debugging-tactics`, and `verification-before-completion` enforce non-negotiable gates with anti-rationalization tables. 15 skills total include rationalization resistance.
 

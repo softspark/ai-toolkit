@@ -253,7 +253,7 @@ installed. See `kb/howto/autonomous-development.md` for the public contract.
 |-------|---------|
 | `docker-devops` | Docker, CI/CD |
 | `kubernetes-patterns` | Kubernetes manifests, Helm, Kustomize by failure mode |
-| `security-patterns` | Auth, validation, security |
+| `security-patterns` | Auth, validation, security; guidance by default, never starts an audit |
 | `ci-cd-patterns` | GitHub Actions, GitLab CI, Kubernetes |
 | `observability-patterns` | Logging, metrics, tracing, monitoring |
 | `testing-patterns` | Multi-language testing strategies |

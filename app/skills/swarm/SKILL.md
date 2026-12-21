@@ -33,6 +33,13 @@ When delegation is available, decompose the task and invoke agents via parallel
 use the current session and explicitly report single-agent execution. Never
 present simulated agents as a real swarm.
 
+**Security audits wait for a yes.** When the task is a security audit, read
+`reference/security-audit-gate.md` in the installed `workflow` skill first: return
+the plan with a measured estimate of time and model spend, start no agent, and go
+on only after the user's own yes to that plan.
+Before reporting, have a new agent try to disprove each finding, as described in
+`reference/finding-check.md` of the same skill.
+
 ## Modes
 
 ### Map-Reduce (default)

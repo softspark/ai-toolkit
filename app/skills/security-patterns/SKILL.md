@@ -8,6 +8,25 @@ allowed-tools: Read
 
 # Security Patterns Skill
 
+## Guidance by default
+
+Loading this skill gives guidance. It does not start an audit.
+
+- **Default:** answer the question that was asked, or review the code that was named,
+  in the reply. Write no report, checklist or other file, and start no group of agents.
+  The same holds for `/security-review`, `/cve-scan` and the `security-auditor` agent.
+- **Full audit:** only when the user explicitly asks for a security audit, a pen-test
+  style review, a full or end-to-end security review, or report files. Then use
+  `/workflow security-audit`, which first shows its plan, time and model spend and
+  waits for the user's yes.
+- **Unclear request:** ask which of the two the user wants before doing either.
+
+When an answer depends on a fact outside the repository (a proxy, cloud or identity
+setting, what is deployed), call it "needs validation", name the missing fact and give
+no severity.
+
+An explicit request to fix code is still a request to change that code.
+
 ## OWASP Top 10 Prevention
 
 | Risk | Prevention |
@@ -166,5 +185,6 @@ For marketing e-mail and SMS (commercial vs transactional classification, per-ch
 - For dependency vulnerability scanning — use `/cve-scan`
 - For HIPAA-specific healthcare compliance — use `/hipaa-validate`
 - For threat modeling of a new architecture — delegate to the `security-architect` agent
+- For a full audit with several agents and report files, use `/workflow security-audit`
 - For a source and configuration review with remediation and regression checks, use the `security-auditor` agent.
 - For content moderation (LLM safety filters) — use `/content-moderation-patterns`

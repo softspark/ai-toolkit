@@ -51,11 +51,15 @@ New feature (frontend only)?      → frontend-feature
 New API endpoint?                 → api-design
 Schema / migration change?        → database-evolution
 Boost test coverage?              → test-coverage
-Security assessment?              → security-audit
+Full security audit asked for?    → security-audit (plan, cost and a yes first)
 Exploring unfamiliar codebase?    → codebase-onboarding
 Technical research / spike?       → spike
 Autonomous task-to-PR delivery?    → autonomous-development (autonomous-dev)
 ```
+
+A security question, a review of one change or a check of one finding is not a
+`security-audit`: start no agents and write no files, answer it with the
+`security-patterns` skill or point to the `security-auditor` agent.
 
 ## Step 2 — Define success criteria (MANDATORY)
 
@@ -68,6 +72,23 @@ Definition of done: [quality bar]
 ```
 
 Present to user and wait for approval.
+
+**`security-audit` has a stricter gate.** Read
+[reference/security-audit-gate.md](reference/security-audit-gate.md) and follow it
+before you start any agent. It shows the scope, phases and agents, and a measured
+estimate of time and model spend:
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/audit_estimate.py <path>... --stages 1r,4r,1r,1,1
+```
+
+Return that plan and stop. Start agents only when the arguments carry the user's
+own yes to that plan. Silence, the original request or an earlier general
+approval is not a yes.
+
+No finding is reported before a second, independent agent has tried to disprove it.
+Follow [reference/finding-check.md](reference/finding-check.md) for the verdicts and
+for results that need validation outside the repository.
 
 ## Step 3 — Spawn agents via Agent tool
 
@@ -208,16 +229,19 @@ Agent(subagent_type="code-reviewer",         prompt="Review test quality — no 
 
 **`security-audit`** — comprehensive multi-vector security assessment
 ```
+# Gate: the user said yes to the plan and estimate of Step 2. No yes, no agents.
 # Sequential recon:
 Agent(subagent_type="explorer-agent",        prompt="Map attack surface, entry points, data flows. READ-ONLY.")
 # Parallel audit:
-Agent(subagent_type="security-auditor",      prompt="Run /cve-scan first, then OWASP Top 10, injection, auth review. READ-ONLY.")
+Agent(subagent_type="security-auditor",      prompt="Run /cve-scan first if the approved plan names what it sends out, then OWASP Top 10, injection, auth review. READ-ONLY.")
 Agent(subagent_type="code-reviewer",         prompt="Secrets in code, error handling, logging gaps. READ-ONLY.")
 Agent(subagent_type="devops-implementer",    prompt="Infra misconfig, Docker hardening, network. READ-ONLY.")
 Agent(subagent_type="database-architect",    prompt="SQL injection vectors, access controls, encryption. READ-ONLY.")
+# Sequential check by a new, independent agent (reference/finding-check.md):
+Agent(subagent_type="security-auditor",      prompt="Try to disprove each finding. Verdict with reason: kept, downgraded, dropped or needs validation. READ-ONLY.")
 # Sequential:
-Agent(subagent_type="tech-lead",             prompt="Prioritize findings including CVE scan results, assign severity (CVSS).")
-Agent(subagent_type="documenter",            prompt="Security audit report + CVE inventory + remediation checklist. Own files: kb/")
+Agent(subagent_type="tech-lead",             prompt="Prioritize kept and downgraded findings including CVE scan results, assign severity (CVSS) no higher than the verdict. None for needs validation.")
+Agent(subagent_type="documenter",            prompt="Security audit report (findings, needs validation, dropped, not checked) + CVE inventory + remediation checklist + measured time and tokens. Own files: kb/")
 ```
 
 **`codebase-onboarding`** — understand an unfamiliar codebase fast (READ-ONLY)

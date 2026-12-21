@@ -40,6 +40,13 @@ Analyze the task and identify 3–6 sub-domains (e.g. backend, frontend, securit
 Present the decomposition and obtain any approval not already covered by the
 user's instructions. Preserve approval already given for the task.
 
+**Security audits are the exception.** When the task is a security audit, read
+`reference/security-audit-gate.md` in the installed `workflow` skill first: return
+the plan with a measured estimate of time and model spend, start no agent, and go
+on only after the user's own yes to that plan. An earlier approval does not count.
+Before reporting, have a new agent try to disprove each finding, as described in
+`reference/finding-check.md` of the same skill.
+
 ## Step 2 — Spawn agents in parallel (REQUIRED)
 
 When available, call the `Agent` tool for independent sub-domains in parallel,

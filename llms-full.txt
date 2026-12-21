@@ -12393,7 +12393,7 @@ service: ai-toolkit
 tags: [agents, catalog, roles, ai-development]
 version: "1.6.0"
 created: "2026-03-23"
-last_updated: "2026-11-18"
+last_updated: "2026-12-21"
 description: "Complete catalog of specialized agents with roles, models, and use cases."
 ---
 
@@ -12450,7 +12450,7 @@ keep their configured models. See [conditional delegation](model-compatibility.m
 | **code-reviewer** | opus | Code review, standards, quality audit |
 | **test-engineer** | sonnet | Test strategy, TDD, unit/integration/E2E tests |
 | **qa-automation-engineer** | sonnet | Playwright, Cypress, API testing, performance testing |
-| **security-auditor** | opus | OWASP code review, CVE applicability, configuration hardening |
+| **security-auditor** | opus | OWASP code review, CVE applicability, configuration hardening. Answers in the reply, writes no files. Checks other agents' findings in an audit |
 | **security-architect** | opus | Threat modeling, secure design, AuthN/AuthZ |
 | **system-governor** | opus | Constitution guardian, validates changes, VETO power |
 
@@ -12757,7 +12757,7 @@ service: ai-toolkit
 tags: [architecture, overview, design, structure]
 version: "1.16.1"
 created: "2026-03-23"
-last_updated: "2026-12-07"
+last_updated: "2026-12-21"
 description: "Architecture of ai-toolkit: install ownership, runtime adapters, skill tiers, and project integration."
 ---
 
@@ -12984,7 +12984,7 @@ Three tiers determine how to approach a task:
 | `api-design` | New API endpoint design → implement → document |
 | `database-evolution` | Schema change + migration + code update |
 | `test-coverage` | Boost test coverage for a module |
-| `security-audit` | Multi-vector security assessment |
+| `security-audit` | Multi-vector security assessment; explicit request only, plan and cost approved first, each finding checked by a second agent |
 | `codebase-onboarding` | Understand unfamiliar codebase (read-only) |
 | `spike` | Time-boxed technical research → architecture note |
 | `debugging` | Bug spanning multiple layers |
@@ -20270,7 +20270,7 @@ service: ai-toolkit
 tags: [skills, domain-knowledge, catalog, task-skills, hybrid-skills]
 version: "1.9.2"
 created: "2026-03-23"
-last_updated: "2026-12-20"
+last_updated: "2026-12-21"
 description: "Complete skills catalog with task, hybrid, and knowledge skills. Includes Codex adaptation notes, effort levels, skill-scoped hooks, executable scripts, security auditor, and persona presets."
 ---
 
@@ -20346,7 +20346,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | **plan** | `/plan` | high | Create structured plan with task breakdown and agent assignments |
 | **refactor** | `/refactor` | high | Plan and execute code refactoring with safety checks; splits very large source files by verdict, tests first, one move per commit (Tier 1 — single agent, `code-archaeologist`) |
 | **analyze** | `/analyze` | medium | Analyze code quality, complexity, and patterns |
-| **cve-scan** | `/cve-scan` | medium | Scan project dependencies for known CVEs using native audit tools (npm, pip, composer, cargo, go, ruby, dart) |
+| **cve-scan** | `/cve-scan` | medium | Scan project dependencies for known CVEs using native audit tools (npm, pip, composer, cargo, go, ruby, dart). Reports in the reply; asks before package names leave the machine unless the user asked for the scan |
 | **docs** | `/docs` | high | Generate/update docs: README, API docs, architecture notes, changelogs (Tier 1 — single agent) |
 | **explain** | `/explain` | medium | Explain architecture of a file/module using Mermaid diagrams, or as a one-page explainer with commit-pinned sources |
 | **orchestrate** | `/orchestrate` | max | Custom multi-agent parallelism — Tier 3, native in Claude, Codex-adapted with semantic subagent guidance |
@@ -20384,7 +20384,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | `api-design` | 7 | API contract → implement → test → benchmark → document |
 | `database-evolution` | 7 | Schema change + migration + ORM update + tests + perf + security |
 | `test-coverage` | 4 | Boost coverage: map gaps → unit tests + fixtures → review |
-| `security-audit` | 7 | Multi-vector: OWASP + code + infra + DB → prioritize → report |
+| `security-audit` | 8 | Multi-vector: OWASP + code + infra + DB → independent check of each finding → prioritize → report. Explicit request only; shows plan, time and model spend first ([gate](#security-audit-gate)) |
 | `codebase-onboarding` | 6 | Read-only: structure + architecture + DB + tests + security → guide |
 | `spike` | 7 | Research → feasibility → security + perf → architecture note |
 | `debugging` | 5 | Diagnose → fix → test → document |
@@ -20393,6 +20393,45 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | `infrastructure-change` | 5 | Design + implement + security + tests + runbook |
 | `application-deploy` | 3 | Deploy → smoke test → release notes |
 | `proactive-troubleshooting` | 4 | Investigate → check perf → preventive fix → docs |
+
+#### Security audit gate
+
+`security-patterns`, `/cve-scan` and the `security-auditor` agent answer the question
+asked and write no files. A full audit starts only when the user explicitly asks for
+an audit, a pen-test style review, a full or end-to-end security review, or report
+files. `/security-review` is a Claude Code command, not a toolkit skill; the guidance
+in `security-patterns` covers it only when that skill is loaded with it.
+
+Before a multi-agent audit (`/workflow security-audit`, or `/orchestrate` and `/swarm`
+with an audit as the task) the skill returns its plan and stops. It continues only on
+the user's own yes to that plan. The rules are in
+`app/skills/workflow/reference/security-audit-gate.md`.
+
+`app/skills/workflow/scripts/audit_estimate.py` makes the estimate from two
+measurements: the bytes of the files in scope at 0.44 tokens per byte, and the usage of
+recorded agents. The bundled record is 11 agents that were not audits;
+`--earlier-run <subagents dir>` uses a real audit instead. The low end has the reading
+agents share the scope, the high end has each of them read all of it. Prices are passed
+in with `--rates`; without them the spend is `null`.
+
+#### Finding check and needs validation
+
+After the auditing agents return, a new read-only `security-auditor` that produced none
+of the findings tries to disprove each one. A finding is kept, downgraded or dropped,
+always with the reason. Only kept and downgraded findings get a severity, and no later
+step can raise it above the verdict.
+
+A claim that depends on a fact outside the repository (a proxy, cloud or identity
+setting, what is deployed) is reported as "needs validation": the claim, the missing
+fact, who can answer it and a safe check, without a severity. The rules are in
+`app/skills/workflow/reference/finding-check.md`.
+
+#### Consent for dependency scans
+
+The audit tools behind `/cve-scan` contact an advisory database or registry. When the
+user asked for the scan in the same request, it runs. Otherwise the skill shows the
+output of `cve_scan.py --dry-run`, which lists each command and what it sends and runs
+nothing, and asks. Started directly by a person or in CI, the script still scans at once.
 
 ## Knowledge Skills - Development
 | Skill | Directory | Domain |
@@ -20418,7 +20457,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 |-------|-----------|--------|
 | **docker-devops** | `skills/docker-devops/` | Docker, deployment, infrastructure |
 | **kubernetes-patterns** | `skills/kubernetes-patterns/` | Kubernetes manifests, Helm, Kustomize reviewed by failure mode; references load per mode |
-| **security-patterns** | `skills/security-patterns/` | OWASP, auth, encryption, vulnerability prevention |
+| **security-patterns** | `skills/security-patterns/` | OWASP, auth, encryption, vulnerability prevention. Guidance by default: writes no files, starts no audit |
 | **ci-cd-patterns** | `skills/ci-cd-patterns/` | GitHub Actions, GitLab CI, Docker builds, Kubernetes |
 | **observability-patterns** | `skills/observability-patterns/` | Logging, metrics, tracing, monitoring, SLOs |
 | **testing-patterns** | `skills/testing-patterns/` | Multi-language TDD: pytest, vitest, phpunit, go test, flutter |
@@ -21152,7 +21191,7 @@ category: reference
 service: ai-toolkit
 tags: [features, differentiators, constitution, hooks, security, tdd, memory]
 created: "2026-04-13"
-last_updated: "2026-12-20"
+last_updated: "2026-12-21"
 description: "Detailed description of ai-toolkit's unique features: constitution enforcement, hooks system, security scanning, effort budgeting, quality gates, and more."
 ---
 
@@ -21231,9 +21270,19 @@ Detects: `eval()`/`exec()`, hardcoded secrets, permission issues, bash risks.
 /cve-scan                                 # Auto-detect ecosystems, scan all
 python3 app/skills/cve-scan/scripts/cve_scan.py          # Direct invocation
 python3 app/skills/cve-scan/scripts/cve_scan.py --json   # Machine-readable
+python3 app/skills/cve-scan/scripts/cve_scan.py --dry-run  # What would be sent out; runs nothing
 ```
 
+The skill asks before package names leave the machine, unless the user asked for the scan.
+
 Supports: npm, pip, composer, cargo, go, ruby, dart. Uses native audit tools — zero external deps.
+
+**`/workflow security-audit`** — the multi-agent audit. It runs only on an explicit
+request, and first shows scope, phases, agents and a measured estimate of time and
+model spend, then waits for the user's yes. A second, independent agent tries to
+disprove each finding before it is reported; claims that depend on facts outside the
+repository are listed as "needs validation", without a severity. See
+[Security audit gate](skills-catalog.md#security-audit-gate).
 
 **Severity levels:** HIGH (blocks CI), WARN (should fix), INFO (review)
 

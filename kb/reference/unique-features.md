@@ -4,7 +4,7 @@ category: reference
 service: ai-toolkit
 tags: [features, differentiators, constitution, hooks, security, tdd, memory]
 created: "2026-04-13"
-last_updated: "2026-12-20"
+last_updated: "2026-12-21"
 description: "Detailed description of ai-toolkit's unique features: constitution enforcement, hooks system, security scanning, effort budgeting, quality gates, and more."
 ---
 
@@ -83,9 +83,19 @@ Detects: `eval()`/`exec()`, hardcoded secrets, permission issues, bash risks.
 /cve-scan                                 # Auto-detect ecosystems, scan all
 python3 app/skills/cve-scan/scripts/cve_scan.py          # Direct invocation
 python3 app/skills/cve-scan/scripts/cve_scan.py --json   # Machine-readable
+python3 app/skills/cve-scan/scripts/cve_scan.py --dry-run  # What would be sent out; runs nothing
 ```
 
+The skill asks before package names leave the machine, unless the user asked for the scan.
+
 Supports: npm, pip, composer, cargo, go, ruby, dart. Uses native audit tools — zero external deps.
+
+**`/workflow security-audit`** — the multi-agent audit. It runs only on an explicit
+request, and first shows scope, phases, agents and a measured estimate of time and
+model spend, then waits for the user's yes. A second, independent agent tries to
+disprove each finding before it is reported; claims that depend on facts outside the
+repository are listed as "needs validation", without a severity. See
+[Security audit gate](skills-catalog.md#security-audit-gate).
 
 **Severity levels:** HIGH (blocks CI), WARN (should fix), INFO (review)
 

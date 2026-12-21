@@ -7,6 +7,31 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **Security skills give guidance by default.** `security-patterns`, `/cve-scan`
+  and the `security-auditor` agent answer the question asked and write no files.
+  The full audit starts only on an explicit request for an audit, a pen-test style
+  review, a full or end-to-end security review, or report files.
+- **A multi-agent security audit shows its plan and cost first.** `/workflow
+  security-audit`, and `/orchestrate` or `/swarm` with an audit as the task, return
+  scope, phases, agents and an estimate of time and model spend, then stop until the
+  user says yes. Silence and the original request do not count. The estimate comes
+  from `app/skills/workflow/scripts/audit_estimate.py`: file sizes in scope and the
+  usage of recorded agents, or of an earlier audit with `--earlier-run`. The security
+  audit workflow for other editors has the same gate, and creates issues only when
+  asked.
+- **A second agent checks each audit finding before it is reported.** A new, read-only
+  `security-auditor` tries to disprove every finding and returns kept, downgraded or
+  dropped, with the reason. `/workflow security-audit` now has 8 agents.
+- **Security results can be "needs validation".** A claim that depends on a fact
+  outside the repository is reported with the missing fact and without a severity.
+- **`/cve-scan` asks before package names leave the machine**, unless the user asked
+  for that scan in the same request. The new `cve_scan.py --dry-run` lists each audit
+  command and what it sends, and runs nothing. Direct script calls work as before.
+
 ## v6.8.0 - Project Guard Rules (2026-12-20)
 
 ### Added
