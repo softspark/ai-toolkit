@@ -158,6 +158,30 @@ PY
     [ "$status" -eq 2 ]
 }
 
+@test "antigravity hooks: PreToolUse denies what the adapter cannot read" {
+    # agy 1.5.25 lets a call through when the hook exits non-zero, so the
+    # adapter has to answer with an explicit deny.
+    generate_hooks
+    adapter="$AG_HOOK_TMP/.agents/hooks/ai-toolkit-antigravity-hook.py"
+    run python3 - "$adapter" <<'PY'
+import json, subprocess, sys
+oversized = {"toolCall": {"name": "run_command", "args": {"CommandLine": "echo " + "x" * 1024 * 1024}}}
+payloads = {"malformed": "{bad", "not an object": "[]", "oversized": json.dumps(oversized),
+            "nested too deep": "[" * 200_000}
+for name, payload in payloads.items():
+    done = subprocess.run([sys.executable, sys.argv[1], "PreToolUse"], input=payload,
+                          text=True, capture_output=True, timeout=10)
+    assert done.returncode == 0, (name, done.returncode, done.stderr[-300:])
+    result = json.loads(done.stdout)
+    assert result["decision"] == "deny" and result["reason"], (name, result)
+    other = subprocess.run([sys.executable, sys.argv[1], "Stop"], input=payload,
+                           text=True, capture_output=True, timeout=10)
+    assert other.returncode == 1 and not other.stdout, (name, other)
+PY
+    echo "$output"
+    [ "$status" -eq 0 ]
+}
+
 @test "antigravity hooks: invocation and Stop outputs use native camelCase" {
     generate_hooks
     adapter="$AG_HOOK_TMP/.agents/hooks/ai-toolkit-antigravity-hook.py"

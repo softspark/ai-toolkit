@@ -4,9 +4,9 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.27.0"
+version: "1.28.0"
 created: "2026-03-27"
-last_updated: "2026-12-20"
+last_updated: "2026-12-21"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
 ---
 
@@ -34,7 +34,7 @@ See [account profile statistics](../howto/claude-account-profiles.md).
 
 ## Supported Surface
 
-`scripts/validate.py` validates both event names and handler shapes before release. The accepted lifecycle surface includes `PostToolUseFailure`, `PostToolBatch`, and `UserPromptExpansion` in addition to the installed ai-toolkit events below. Claude Code 2.1.335 adds `Interrupt`, which fires when a turn is interrupted. Event-name validation accepts it, so user and plugin hooks can subscribe. The toolkit wires no script to it, because only the release notes announce it and the hooks reference does not yet document its payload, matcher or output.
+`scripts/validate.py` validates both event names and handler shapes before release. The accepted lifecycle surface includes `PostToolUseFailure`, `PostToolBatch`, and `UserPromptExpansion` in addition to the installed ai-toolkit events below. Claude Code 2.1.335 adds `Interrupt`, which fires when an interrupt ends the main conversation's turn; the [hooks reference](https://code.claude.com/docs/en/hooks#interrupt) documents its input (`source`, `reason`, optional `via`) and ignores its output and exit code, except `terminalSequence`. Event-name validation accepts it, so user and plugin hooks can subscribe. The toolkit wires no script to it, because it has nothing to log or clean up there.
 
 Supported handler types are `command`, `http`, `prompt`, `agent`, and `mcp_tool`. ai-toolkit ships command hooks by default; non-command handlers are validated so external consumers can safely inject richer hook definitions through `inject-hook`.
 
@@ -877,7 +877,12 @@ variable to hooks; only stdin carries `workspacePaths`).
 
 The adjacent Python runtime maps `.toolCall.name` and
 `.toolCall.args.CommandLine` to native camelCase responses. `PreToolUse`
-returns `allow`, `deny`, or `ask`; `PreInvocation` uses object-shaped
+returns `allow`, `deny`, or `ask`. Input it cannot read (malformed, over 1 MiB,
+or past its 4-second deadline) gets `deny` with a reason and exit 0, because agy
+1.5.25 and later run the command when a user or workspace `PreToolUse` hook
+exits non-zero (`agy changelog`, 1.5.25). A hook that cannot start at all, for
+example without `python3`, still lets the command through on those versions.
+`PreInvocation` uses object-shaped
 `injectSteps`; `Stop` reads the official `executionNum`, `terminationReason`,
 optional `error`, and `fullyIdle` inputs. It returns `decision: continue` only
 when the invocation is not fully idle and has not passed its first execution;

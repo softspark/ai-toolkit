@@ -158,9 +158,14 @@ def main() -> int:
         result = respond(sys.argv[1], _read_payload())
         print(json.dumps(result, separators=(",", ":"), sort_keys=True))
         return 0
-    except (ValueError, json.JSONDecodeError, TimeoutError) as error:
+    except Exception as error:
         print(str(error), file=sys.stderr)
-        return 1
+        if sys.argv[1] != "PreToolUse":
+            return 1
+        # agy 1.5.25 and later run the command when this hook exits non-zero.
+        reason = "ai-toolkit could not check this command, so it is blocked."
+        print(json.dumps({"decision": "deny", "reason": reason}))
+        return 0
     finally:
         signal.alarm(0)
 
