@@ -662,6 +662,72 @@ for needle in sys.argv[1:]:
     grep -q "QUALITY GATE FAILED: ruff found errors" "$TEST_TMP/stderr"
 }
 
+# A TypeScript project at $1. Its npx stands in for the real one: it runs the
+# nearest node_modules/.bin/tsc, or npm's placeholder package "tsc" (exit 1)
+# when no parent directory has one.
+make_typescript_project() {
+    mkdir -p "$1" "$TEST_TMP/bin"
+    echo '{}' > "$1/package.json"
+    echo '{}' > "$1/tsconfig.json"
+    cat > "$TEST_TMP/bin/npx" <<'EOF'
+#!/usr/bin/env bash
+dir="$PWD"
+while [ -n "$dir" ]; do
+    [ -x "$dir/node_modules/.bin/$1" ] && exec "$dir/node_modules/.bin/$@"
+    dir="${dir%/*}"
+done
+echo "This is not the tsc command you are looking for"
+exit 1
+EOF
+    chmod +x "$TEST_TMP/bin/npx"
+}
+
+# Installs a tsc under $1 that prints $3 and exits $2.
+install_tsc() {
+    mkdir -p "$1/node_modules/.bin"
+    printf '#!/usr/bin/env bash\necho "%s"\nexit %s\n' "$3" "$2" > "$1/node_modules/.bin/tsc"
+    chmod +x "$1/node_modules/.bin/tsc"
+}
+
+@test "quality-gate: a TypeScript project without installed dependencies is skipped, not failed" {
+    make_typescript_project "$TEST_TMP/project"
+    cd "$TEST_TMP/project"
+    PATH="$TEST_TMP/bin:$PATH" run_gate_split
+    [ "$status" -eq 0 ]
+    assert_system_message "QUALITY GATE SKIPPED: TypeScript is not installed in this project"
+    ! grep -q "QUALITY GATE FAILED" "$TEST_TMP/stderr"
+    ! grep -q "not the tsc command" "$TEST_TMP/stderr"
+}
+
+@test "quality-gate: errors from the project's own tsc still block" {
+    make_typescript_project "$TEST_TMP/project"
+    install_tsc "$TEST_TMP/project" 2 "a.ts(1,7): error TS2322"
+    cd "$TEST_TMP/project"
+    PATH="$TEST_TMP/bin:$PATH" run_gate_split
+    [ "$status" -eq 2 ]
+    [ "$output" = "a.ts(1,7): error TS2322" ]
+    grep -q "QUALITY GATE FAILED: TypeScript compilation errors" "$TEST_TMP/stderr"
+}
+
+@test "quality-gate: a tsc hoisted to the workspace root is used" {
+    make_typescript_project "$TEST_TMP/project/packages/app"
+    install_tsc "$TEST_TMP/project" 2 "a.ts(1,7): error TS2322"
+    cd "$TEST_TMP/project/packages/app"
+    PATH="$TEST_TMP/bin:$PATH" run_gate_split
+    [ "$status" -eq 2 ]
+    [ "$output" = "a.ts(1,7): error TS2322" ]
+}
+
+@test "quality-gate: a passing tsc lets the stop through without a warning" {
+    make_typescript_project "$TEST_TMP/project"
+    install_tsc "$TEST_TMP/project" 0 "no errors"
+    cd "$TEST_TMP/project"
+    PATH="$TEST_TMP/bin:$PATH" run_gate_split
+    [ "$status" -eq 0 ]
+    [ "$output" = "no errors" ]
+    ! grep -q "SKIPPED" "$TEST_TMP/stderr"
+}
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # quality-check.sh
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -783,6 +849,32 @@ run_quality_check() {
     run_quality_check --blocking
     [ "$status" -eq 3 ]
     echo "$output" | grep -q "PHPStan: skipped (vendor/bin/phpstan not found or not executable)"
+}
+
+@test "quality-check: a TypeScript project without installed dependencies is skipped in both modes" {
+    make_typescript_project "$TEST_TMP/project"
+
+    run_quality_check --blocking
+    [ "$status" -eq 3 ]
+    [ "$output" = "[ai-toolkit] tsc: skipped (not installed in this project: no node_modules/.bin/tsc)" ]
+
+    run_quality_check
+    [ "$status" -eq 0 ]
+    [ "$output" = "[ai-toolkit] tsc: skipped (not installed in this project: no node_modules/.bin/tsc)" ]
+}
+
+@test "quality-check: --blocking runs the project's own or hoisted tsc" {
+    make_typescript_project "$TEST_TMP/project"
+    install_tsc "$TEST_TMP" 2 "a.ts(1,7): error TS2322"
+    run_quality_check --blocking
+    [ "$status" -eq 1 ]
+    echo "$output" | grep -q "a.ts(1,7): error TS2322"
+    echo "$output" | grep -q "tsc: FAILED (exit 2)"
+
+    install_tsc "$TEST_TMP/project" 0 "no errors"
+    run_quality_check --blocking
+    [ "$status" -eq 0 ]
+    [ "$output" = "[ai-toolkit] tsc: passed" ]
 }
 
 @test "quality-check: --blocking reports skipped when a Python project never configured ruff" {

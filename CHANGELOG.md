@@ -7,6 +7,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **A TypeScript project without installed dependencies no longer fails the quality
+  gate.** Without `node_modules/.bin/tsc`, `npx tsc` downloads npm's placeholder
+  package `tsc` and exits 1, which `quality-gate.sh` reported as "TypeScript
+  compilation errors" and `quality-check.sh --blocking` as a failed commit check.
+  Both now report the check as skipped. A `tsc` in the project or in a parent
+  directory (workspaces) still runs, and its errors still block.
+
+---
+
 ## v6.9.0 - Claude Opus 5.6 and Audits That Ask First (2026-12-21)
 
 ### Added

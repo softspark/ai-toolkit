@@ -78,6 +78,17 @@ phpstan_make_target() {
     return 1
 }
 
+# Without a local tsc, npx downloads npm's placeholder package "tsc", which
+# exits 1 and reads as a type error (same rule as quality-gate.sh). Searches
+# parent directories like npx does.
+has_local_tsc() {
+    local dir="$PWD"
+    while [ ! -x "$dir/node_modules/.bin/tsc" ]; do
+        [ -n "$dir" ] || return 1
+        dir="${dir%/*}"
+    done
+}
+
 # Prints the whole file when short, otherwise its head and tail: a crash
 # message is at the end of the output as often as at the start.
 show_output() {
@@ -145,6 +156,11 @@ if [ -f pyproject.toml ] || [ -f setup.py ]; then
     fi
     run_checker "ruff" "" ruff check .
 elif [ -f package.json ] && [ -f tsconfig.json ]; then
+    if ! has_local_tsc; then
+        say "tsc: skipped (not installed in this project: no node_modules/.bin/tsc)"
+        [ "$BLOCKING" -eq 1 ] && exit 3
+        exit 0
+    fi
     run_checker "tsc" "" npx tsc --noEmit
 elif [ -f composer.json ] && { PHPSTAN_TARGET="$(phpstan_make_target)" || [ -f vendor/bin/phpstan ]; }; then
     if [ -n "$PHPSTAN_TARGET" ]; then
