@@ -165,6 +165,7 @@ Default response mode for this project is **concise**. The `brand-voice` skill (
 - Delete commented-out code. That is what version control is for.
 - Use TODO/FIXME with ticket references: `// TODO(PROJ-123): migrate to v2`.
 - Document public APIs with doc comments (JSDoc, docstrings, etc.).
+- Claim only what the code or a test shows, and name the exception in the same place.
 
 ## Formatting
 - Use project formatter (Prettier, Black, gofmt, rustfmt). No manual formatting debates.
@@ -417,6 +418,7 @@ Solo-safe core: everything here holds whether one person or twenty merge into
 - Tests must be fast: unit tests <100ms each, test suite <60s.
 - Avoid `sleep` in tests: use polling, events, or test clocks.
 - Do not test implementation details (private methods, internal state).
+- A new or changed test must be able to fail: run it once without the change it guards and put that failure in the report. Assert the result itself, not only that nothing threw.
 - Run integration suites serially when they share or reset a database. Parallel runners need isolated databases/stores; a filtered test must not invalidate an in-progress full suite.
 
 ## API Error Paths

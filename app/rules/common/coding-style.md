@@ -1,7 +1,7 @@
 ---
 language: common
 category: coding-style
-version: "1.3.0"
+version: "1.4.0"
 ---
 
 # Universal Coding Style
@@ -39,6 +39,7 @@ version: "1.3.0"
 - Delete commented-out code. That is what version control is for.
 - Use TODO/FIXME with ticket references: `// TODO(PROJ-123): migrate to v2`.
 - Document public APIs with doc comments (JSDoc, docstrings, etc.).
+- Claim only what the code or a test shows, and name the exception in the same place.
 
 ## Formatting
 - Use project formatter (Prettier, Black, gofmt, rustfmt). No manual formatting debates.

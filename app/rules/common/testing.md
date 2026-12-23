@@ -1,7 +1,7 @@
 ---
 language: common
 category: testing
-version: "1.1.0"
+version: "1.2.0"
 paths:
   - "**/*.test.*"
   - "**/*.spec.*"
@@ -46,6 +46,7 @@ paths:
 - Tests must be fast: unit tests <100ms each, test suite <60s.
 - Avoid `sleep` in tests: use polling, events, or test clocks.
 - Do not test implementation details (private methods, internal state).
+- A new or changed test must be able to fail: run it once without the change it guards and put that failure in the report. Assert the result itself, not only that nothing threw.
 - Run integration suites serially when they share or reset a database. Parallel runners need isolated databases/stores; a filtered test must not invalidate an in-progress full suite.
 
 ## API Error Paths

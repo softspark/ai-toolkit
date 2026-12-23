@@ -9,6 +9,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Changed
+
+- **Two common rules gain one line each.** `app/rules/common/testing.md` 1.2.0:
+  a new or changed test is run once without the change it guards, and that
+  failure goes in the report. `app/rules/common/coding-style.md` 1.4.0: claim
+  only what the code or a test shows, and name the exception in the same place.
+
 ### Fixed
 
 - **`ai-toolkit doctor` no longer warns about six Python hook helpers.** They run
