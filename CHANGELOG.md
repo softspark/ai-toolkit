@@ -7,7 +7,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## Unreleased
+## v6.9.1 - No False TypeScript Errors Without Dependencies (2026-12-23)
 
 ### Fixed
 
@@ -16,7 +16,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   package `tsc` and exits 1, which `quality-gate.sh` reported as "TypeScript
   compilation errors" and `quality-check.sh --blocking` as a failed commit check.
   Both now report the check as skipped. A `tsc` in the project or in a parent
-  directory (workspaces) still runs, and its errors still block.
+  directory (workspaces) still runs, and its errors still block. Contributed by Jack
+  Przybyl (#51).
+
+### Changed
+
+- **A globally installed `tsc` no longer stands in for a missing project one** in
+  these two hooks. Without the project's dependencies it reports missing modules as
+  errors. Install the dependencies to get the types checked.
+- **Pinned actions:** `actions/setup-node` 7.1.0 to 7.2.0 (#48) in `publish.yml` and
+  `action.yml`, `softprops/action-gh-release` 3.0.4 to 3.1.0 (#52) in `publish.yml`.
 
 ---
 

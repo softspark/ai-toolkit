@@ -8,23 +8,23 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2092%20passing-success)](tests/)
 
-## What's New in v6.9.0
+## What's New in v6.9.1
 
-- **Claude Opus 5.6.** The model references and the default model map know
-  `claude-opus-5-6`; Opus 5.5 stays supported. A sourced comparison lists what to
-  check before an application switches.
-- **Security audits ask first.** Security skills give guidance by default. A
-  multi-agent audit shows its scope, agents and estimated cost, then waits for a yes,
-  and a second agent tries to disprove each finding.
-- **The Antigravity command guard blocks input it cannot read**, which agy 1.5.25
-  and later would have let through.
-- **Reviewed against current clients.** Claude Code 2.1.354, Codex 0.179.0 and agy
-  1.6.1, with steps for `claude-switch` profiles that no longer load `~/.claude` rules.
+- **No false TypeScript errors in a fresh clone.** Without `node_modules/.bin/tsc` the
+  quality gate and the pre-commit check skip the TypeScript check and say so; before,
+  npm's placeholder package `tsc` made both report compilation errors.
+- **Real type errors still block**, with a `tsc` in the project or in a parent
+  directory of a workspace. A globally installed `tsc` is no longer used in its place.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
 ### Earlier updates
 
+- **Claude Opus 5.6 (v6.9.0).** The model references and the default model map know
+  `claude-opus-5-6`; Opus 5.5 stays supported.
+- **Security audits ask first (v6.9.0).** Security skills give guidance by default. A
+  multi-agent audit shows its scope, agents and estimated cost, then waits for a yes,
+  and a second agent tries to disprove each finding.
 - **`llm-status` says when to retry a rate-limited account.** A refused usage
   read shows `Unavailable: rate_limited, retry in 40m` from the provider's
   `Retry-After` header (`retry_after_seconds` in JSON), once per account.
