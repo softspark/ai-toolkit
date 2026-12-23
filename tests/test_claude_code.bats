@@ -470,6 +470,10 @@ for config in configs:
             if scenario == "typescript-fail":
                 (project / "package.json").write_text("{}")
                 (project / "tsconfig.json").write_text("{}")
+                # The gate calls npx only when the project has its own tsc.
+                local_tsc = project / "node_modules/.bin/tsc"
+                local_tsc.parent.mkdir(parents=True)
+                local_tsc.touch(mode=0o755)
             env = dict(os.environ, HOME=str(home), CLAUDE_PLUGIN_ROOT=str(plugin),
                        AI_TOOLKIT_DIR=str(runtime), TOOLKIT_HOOK_PROFILE="standard",
                        AI_TOOLKIT_DISABLED_HOOKS="save-session,stop-search-check",

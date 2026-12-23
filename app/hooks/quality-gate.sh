@@ -95,6 +95,19 @@ require_command() {
     return 1
 }
 
+# Without a local tsc, npx downloads npm's placeholder package "tsc", which
+# exits 1 and reads as a type error. Searches parent directories like npx does.
+require_local_tsc() {
+    local dir="$PWD"
+    while [ ! -x "$dir/node_modules/.bin/tsc" ]; do
+        if [ -z "$dir" ]; then
+            warn_skipped "QUALITY GATE SKIPPED: TypeScript is not installed in this project (no node_modules/.bin/tsc); types not checked."
+            return 1
+        fi
+        dir="${dir%/*}"
+    done
+}
+
 cohesion_for_session_edits() {
     # Run cohesion-mapped tests for every path touched this session.
     # Used by projects that ship a test-cohesion-map.json (e.g. ai-toolkit).
@@ -179,7 +192,7 @@ if [ -f pyproject.toml ] || [ -f setup.py ]; then
         fi
     fi
 elif [ -f package.json ] && [ -f tsconfig.json ]; then
-    if require_command npx; then
+    if require_command npx && require_local_tsc; then
         run_required "TypeScript compilation errors" "tail -10" npx tsc --noEmit
     fi
 elif [ -f pubspec.yaml ]; then

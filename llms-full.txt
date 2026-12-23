@@ -16875,7 +16875,7 @@ The delegated PHP pass runs synchronously on both `Stop` and `TaskCompleted`: it
 
 **Action:** Runs language-appropriate linter:
 - Python: `ruff check .`
-- TypeScript: `npx tsc --noEmit`
+- TypeScript: `npx tsc --noEmit`, only when `node_modules/.bin/tsc` exists in the project or a parent directory
 - PHP: the repo's `make php-stan` / `phpstan` / `stan` target when the `Makefile` defines one, else `vendor/bin/phpstan analyse --memory-limit=${AI_TOOLKIT_PHPSTAN_MEMORY:-1G}`. The explicit limit replaces the host `php.ini` default (128M), on which parallel PHPStan workers crash
 - Dart: `dart analyze`
 - Go: `go vet ./...`
@@ -16888,7 +16888,7 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 |------|---------|--------------|
 | `0` | The checker ran and passed | `[ai-toolkit] <tool>: passed` |
 | `1` | The checker exited non-zero, or (PHPStan) printed a worker crash such as `Child process error` even with exit 0 | `[ai-toolkit] <tool>: FAILED (exit N)` |
-| `3` | Nothing ran: no supported project, tool missing or not executable, ruff not configured (no `ruff.toml`, `.ruff.toml` or `[tool.ruff]`), profile `minimal`, or hook listed in `AI_TOOLKIT_DISABLED_HOOKS` | `[ai-toolkit] <tool>: skipped (reason)` |
+| `3` | Nothing ran: no supported project, tool missing or not executable, TypeScript not installed in the project, ruff not configured (no `ruff.toml`, `.ruff.toml` or `[tool.ruff]`), profile `minimal`, or hook listed in `AI_TOOLKIT_DISABLED_HOOKS` | `[ai-toolkit] <tool>: skipped (reason)` |
 
 The pre-commit hook blocks the commit on `1` and on any status it does not know, and prints `Pre-commit gate: conflict scan passed, quality check skipped.` instead of `Pre-commit checks passed.` on `3` or when `quality-check.sh` is not installed. Earlier versions called the advisory mode, whose pipeline (`checker | head -15 || true`) dropped the checker's status, so a crashed PHPStan still ended in "Pre-commit checks passed". A project's `.git/hooks/pre-commit` is a generated copy: run `ai-toolkit update` to refresh it.
 
@@ -16927,7 +16927,7 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | Script | `~/.softspark/ai-toolkit/hooks/quality-gate.sh` |
 | Fires | Before Claude is allowed to finish a response |
 
-**Action:** Runs lint/typecheck. **Blocks stopping (exit 2)** if errors found, so Claude must continue and fix the issues. It blocks once: on the continuation it caused (`stop_hook_active: true`) a failure is reported as `QUALITY GATE STILL FAILED`, on stderr and in the user-visible `systemMessage` described below, and the stop goes through, so an agent whose tools cannot run the checker (a read-only reviewer without a shell) does not loop. Missing local tooling is reported as skipped rather than blocking the session. Ruff runs only when the project configured it (`ruff.toml`, `.ruff.toml`, or a `[tool.ruff]` table in `pyproject.toml`); a `pyproject.toml` that only carries build or pytest/mypy metadata does not trigger `ruff check .` under whatever configuration the machine resolves (v4.32.0).
+**Action:** Runs lint/typecheck. **Blocks stopping (exit 2)** if errors found, so Claude must continue and fix the issues. It blocks once: on the continuation it caused (`stop_hook_active: true`) a failure is reported as `QUALITY GATE STILL FAILED`, on stderr and in the user-visible `systemMessage` described below, and the stop goes through, so an agent whose tools cannot run the checker (a read-only reviewer without a shell) does not loop. Missing local tooling is reported as skipped rather than blocking the session. Ruff runs only when the project configured it (`ruff.toml`, `.ruff.toml`, or a `[tool.ruff]` table in `pyproject.toml`); a `pyproject.toml` that only carries build or pytest/mypy metadata does not trigger `ruff check .` under whatever configuration the machine resolves (v4.32.0). TypeScript is checked only when `node_modules/.bin/tsc` exists in the project or a parent directory. Without it, `npx tsc` downloads npm's placeholder package `tsc`, which exits 1; earlier versions reported that as `TypeScript compilation errors` in every checkout without installed dependencies.
 
 In repositories with a test cohesion map, the gate first runs the tests mapped to files edited this session. A failing test command blocks (exit 2, `QUALITY GATE FAILED: cohesion tests failed.`). When the command's runner (its first word, for example `bats`) is not on `PATH`, or the command exits 127, the gate prints `QUALITY GATE SKIPPED: ... cohesion tests not run. Command: ...` on stderr and continues. Before 2026-12-07 a missing runner counted as failed tests and blocked every Stop in a loop.
 
