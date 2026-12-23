@@ -448,7 +448,11 @@ def check_global_install(dr: DiagResult, fix_mode: bool) -> None:
 # ---------------------------------------------------------------------------
 
 def check_hook_scripts(dr: DiagResult, fix_mode: bool) -> None:
-    """Check that expected hook scripts exist and are executable."""
+    """Check that expected hook scripts exist, and are executable where the package ships them so.
+
+    The Python helpers are run through ``python3`` or imported, so they ship
+    without the executable bit.
+    """
     print("## Hook Scripts")
 
     if not HOOKS_DIR.is_dir():
@@ -459,8 +463,9 @@ def check_hook_scripts(dr: DiagResult, fix_mode: bool) -> None:
     for hook in EXPECTED_HOOKS:
         hook_path = HOOKS_DIR / hook
         source_path = toolkit_dir / "app" / "hooks" / hook
+        runs_directly = not source_path.is_file() or os.access(source_path, os.X_OK)
 
-        if hook_path.is_file() and os.access(hook_path, os.X_OK):
+        if hook_path.is_file() and (not runs_directly or os.access(hook_path, os.X_OK)):
             dr.ok(hook)
         elif hook_path.is_file():
             if fix_mode:
@@ -473,7 +478,6 @@ def check_hook_scripts(dr: DiagResult, fix_mode: bool) -> None:
                 HOOKS_DIR.mkdir(parents=True, exist_ok=True)
                 import shutil as _shutil
                 _shutil.copy2(source_path, hook_path)
-                hook_path.chmod(hook_path.stat().st_mode | 0o111)
                 dr.fixed(f"restored {hook}")
             else:
                 dr.fail(f"{hook} missing from {HOOKS_DIR}")

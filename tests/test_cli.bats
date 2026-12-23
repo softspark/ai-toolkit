@@ -554,6 +554,11 @@ print('OK: cached rule preserved after failed refresh')
     echo "$output" | grep -q '## Hook Configuration'
     echo "$output" | grep -q 'PreCompact'
     echo "$output" | grep -q '## Benchmark Freshness'
+    # The Python helpers run through python3 and ship without the executable bit.
+    [ "$(echo "$output" | grep -c 'not executable')" -eq 0 ]
+    chmod -x "$HOME/.softspark/ai-toolkit/hooks/guard-path.sh"
+    run $CLI doctor
+    echo "$output" | grep -q 'WARN: guard-path.sh exists but is not executable'
 }
 
 @test "cli: doctor exits non-zero when global install is missing" {

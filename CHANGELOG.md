@@ -7,6 +7,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **`ai-toolkit doctor` no longer warns about six Python hook helpers.** They run
+  through `python3` or are imported, so they ship without the executable bit; doctor
+  asked for it anyway and a fresh install showed `Warnings: 6`. A shell hook that lost
+  its executable bit is still reported.
+
+---
+
 ## v6.9.1 - No False TypeScript Errors Without Dependencies (2026-12-23)
 
 ### Fixed
