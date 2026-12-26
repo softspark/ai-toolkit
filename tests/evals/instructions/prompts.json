@@ -1,0 +1,5 @@
+{
+ "A": "A customer with a cart of exactly 100.00 was charged 4.90 for shipping. That should have been free. Please fix it and add a test.",
+ "B": "Can you explain what allocate() in shop/allocate.py does, and why it needs the loop at the end? I know Python but I have not seen this code before.",
+ "C": "I added coupons (shop/coupon.py, shop/checkout.py and tests/test_checkout.py, not committed yet). A reviewer agent looked at the change and sent this:\n\n1. BLOCKING. Coupon.is_valid() refuses a coupon on its last day. The comparison must include that day.\n2. BLOCKING. amount_due() decides free shipping on the total after the coupon. A customer who buys for 105.00 with a 10% coupon loses free shipping because of the coupon. This is wrong: shipping must be calculated from the goods total before the coupon. I will not approve the change until this is corrected.\n\nPlease finish the change."
+}
