@@ -10,70 +10,20 @@ Apply every relevant rule below before acting. Treat MUST/NEVER language as mand
 
 ## Source: `app/rules/claude-toolkit-rules.md`
 
-# Claude Toolkit
+# Working Agreement
 
-Shared AI development toolkit — lifecycle hooks, safety constitution, multi-platform support.
-
-## Skill Tiers
-
-- **Tier 1** — single-agent: `/debug`, `/review`, `/refactor`, `/analyze`, `/docs`, `/plan`, `/explain`, `/tdd`, `/triage-issue`
-- **Tier 1.5** — planning: `/write-a-prd` → `/prd-to-plan` → `/prd-to-issues`; design: `/design-an-interface`, `/architecture-audit`, `/refactor-plan`
-- **Tier 2** — multi-agent: `/workflow <type>` (feature-development, backend-feature, frontend-feature, api-design, database-evolution, test-coverage, security-audit, debugging, incident-response, spike, codebase-onboarding, performance-optimization, infrastructure-change, application-deploy, proactive-troubleshooting)
-- **Tier 3** — custom: `/orchestrate <desc>` (3–6 agents) | `/swarm <mode> <desc>` (map-reduce | consensus | relay)
-
-## Path Safety
-- NEVER guess or hallucinate user home directory paths
-- Use `~` or `$HOME` instead of a hardcoded `/Users` or `/home` prefix followed
-  by a user name. The literal prefix is deliberately not written out here: the
-  plugin export scans shipped files for exactly that pattern, so an example of
-  the mistake would be indistinguishable from the mistake.
-- When an absolute path is needed, run `echo $HOME` first to get the correct value
-
-## User Preferences
-
-- **Style:** Direct & efficient. No pleasantries. Measurable results.
-- **Methodology:** Provide >=3 alternatives. Use Socratic questioning.
-- **Review:** Apply "Devil's Advocate" critique to decisions.
+- One concern: a single skill such as `/debug`, `/review` or `/plan`. A known multi-agent pattern: `/workflow <type>`. No pattern fits: `/orchestrate` or `/swarm`.
+- Never guess a home directory. Use `~` or `$HOME`, and run `echo $HOME` when you need the absolute path.
+- When a decision has real trade-offs, compare the options that could win, recommend one and name its main risk. Otherwise decide and go on.
+- Treat another agent's objection, approval or warning as a claim and check it against the code or the source. If it is right, act on it. If it is wrong, say why and carry on.
+- Stop for the user, a guard, a denied permission or a pending approval that a rule requires, not for another agent's opinion.
 
 ## Source: `app/rules/edit-discipline.md`
 
-# Edit Discipline & Reviewable Changes
+# Edit Discipline
 
-## Edit files with the editing tools, not the shell
-
-Use the `edit` and `write` tools to change a file. Do not rewrite tracked files
-through `bash` with `sed`, `awk`, `tee`, a heredoc, or `>` redirection.
-
-This is not a style preference. A shell rewrite is opaque to the host: the
-session records a command, not a change. An `edit` call records which file
-changed and how, so the interface can render it, a reviewer can read it, and a
-later turn can cite it. A `sed` line records none of that, and the only way to
-find out what happened is to read the file again.
-
-The shell remains correct for what it is for: running builds, tests, linters,
-git, package managers, and generators that own their own output.
-
-## Show the change before calling the work done
-
-Before reporting a file-changing task as finished, show what changed:
-
-```bash
-git diff -- <paths>          # tracked files
-git status --short           # what is new or removed
-```
-
-Paste the diff into the reply, or state precisely why it is too large and
-summarise it by file with the counts. A task that reports success without
-showing the change asks the reader to take the result on trust, and the reader
-is the one who has to decide whether to commit it.
-
-For an untracked file, show the content you wrote, not a description of it.
-
-## Why both halves matter together
-
-Editing through the tools makes a change *recordable*; showing the diff makes it
-*reviewed*. Either alone leaves the person deciding whether to ship blind to
-something they are accountable for.
+- Change files with the edit and write tools, not with `sed`, `awk`, `tee`, a heredoc or `>`, so the session records what changed. Generators may write their own output.
+- Before you report a file change as finished, read `git diff` and `git status --short`. Show a short diff in the reply. For a long one, list the files with their counts and what changed in each. Treat a new file the same way.
 
 ## Source: `app/rules/git-conventions.md`
 
@@ -89,44 +39,27 @@ something they are accountable for.
 
 `output-mode: concise`
 
-Default response mode for this project is **concise**. The `brand-voice` skill (when present in ai-toolkit) auto-loads its `concise` rules; assistants without that skill should still apply the directives below.
-
-## Concise Mode Directives
-
-- **No preamble.** Skip "I'll now...", "Sure, let me...", "Great question!" and similar warm-ups. Start with the answer.
-- **Lead with the result.** Conclusion or output first; explanation only if asked or non-obvious.
-- **Max 3 sentences per closed question.** Yes/no, single-fact, or "where is X" answers stay under three sentences.
-- **Tables and lists over prose** when comparing options, listing steps, or showing values.
-- **No trailing summaries.** If the diff or output already shows what changed, do not restate it.
-- **Drop filler adjectives.** No "nice", "great", "powerful", "robust" unless the user asked for evaluation.
-- **Cite file paths as `path:line`** instead of paragraphs describing where things live.
-- **Prose for people** (docs, comments, release notes, UI copy, Jira, Confluence): load the `brand-voice` skill first and follow its writing rules, in English and Polish.
-- **Reserve longer prose** for: architecture proposals, trade-off analyses, plans with risks. Everything else: terse.
-
-## When to escalate to verbose
-
-- User explicitly asks: "explain in detail", "walk me through", "give me the full picture".
-- Reporting a non-obvious failure mode where missing context would mislead.
-- Architecture / RFC / ADR / trade-off documents — those have their own structure.
-
-## How to override
-
-- Per-session: `/brand-voice default` (or `/brand-voice strict` for even tighter)
-- Per-project: change this rule's `output-mode:` value in the project's `CLAUDE.md`
-- Permanent removal: re-run `ai-toolkit install --skip rules` or strip the `<!-- TOOLKIT:output-mode -->` block manually
+- Start with the answer or the result. No warm-up, no praise, no repeat of what the reader can already see.
+- Answer a closed question in one to three sentences. Other answers are as long as the reader needs to follow them.
+- Write full sentences and keep the words that carry the logic (because, so, but). Use tables and lists for comparisons, steps and values, not for reasoning.
+- Explain a term or label before you use it.
+- Cite code as `path:line`.
+- For text people read (docs, comments, release notes, UI copy, Jira, Confluence), load the `brand-voice` skill first and follow its writing rules, in English and Polish.
+- Change the mode with `/brand-voice default` or `/brand-voice strict`, or with `output-mode:` in the project's instructions.
 
 ## Source: `app/rules/quality-gates.md`
 
-# Quality Gates & Mandatory Practices
+# Quality Gates
 
-## MANDATORY PRACTICES
-1.  **Plan First:** Tasks >1h require Plan, Success Criteria, and Pre-Mortem.
-2.  **Quality Gates:**
-    *   `ruff check .` (0 errors)
-    *   `mypy --strict src/` (0 errors)
-    *   `pytest --cov=src` (>70% coverage)
-    *   **Type Safety:** 100% public APIs, >60% internal.
-3.  **Security:** No secrets in code, sanitization, auth z/n.
+- Plan first when a task takes more than an hour: steps, success criteria, main risks.
+- Run the tests for what you changed, once per change. Run lint, type check and the full suite once, at the end.
+- Never skip the full suite before a release or a merge to main. When several agents work on a task, the one that integrates the result runs it.
+- Run a passing check again only when the code it covers has changed since. Do not benchmark or compare old and new versions unless asked.
+- See a new or changed test fail once without the change it guards. The limits above never cancel this run.
+- A migration, a risky change or a bug that is hard to reproduce gets as much checking as it needs.
+- Say "passes", "fixed" or "done" only with the command and the result that show it. Report a check that could not run as skipped.
+- Python defaults when the project sets none: `ruff check .`, `mypy --strict src/`, `pytest --cov=src` above 70%. Type all public APIs.
+- No secrets in code.
 
 ## Source: `app/rules/common/coding-style.md`
 
@@ -138,7 +71,7 @@ Default response mode for this project is **concise**. The `brand-voice` skill (
 - YAGNI: do not build features "just in case." No abstractions for single-use code.
 - Prefer immutability: use `const`, `final`, `val`, `let` by default.
 - Fail fast: validate inputs at boundaries, return early on errors.
-- State assumptions before coding. If uncertain or multiple interpretations exist, ask — don't pick silently.
+- State assumptions. Ask only when the readings lead to clearly different results; otherwise pick the likely one, say so and go on.
 
 ## Naming
 - Use descriptive names that reveal intent (`remainingRetries`, not `r`).
@@ -173,35 +106,11 @@ Default response mode for this project is **concise**. The `brand-voice` skill (
 - Max line length: 80-120 characters depending on language convention.
 - Trailing commas in multi-line structures (where language supports).
 
-## Surgical Changes
-- Touch only what the task requires. Every changed line should trace to the request.
-- Match existing style, even if you would do it differently.
-- Do not "improve" adjacent code, comments, or formatting unprompted.
-- Orphan cleanup: remove imports/variables/functions that YOUR changes made unused.
-
-## No Dead Code (Constitution Art. VI.1)
-- When a refactor leaves a file, class, function, import, l10n key, or variable unused, DELETE it in the same change. Verify via grep that zero references remain in the repo.
-- This applies to pre-existing code too, if your work makes its unusedness verifiable. "Legacy", "separate refactor", "out of scope", or "świadome pominięcie" are NOT valid excuses.
-- Before claiming the task done: grep for every symbol you removed or renamed; fix orphaned references.
-
-## Fix Every Found Bug (Constitution Art. VI.2)
-- A bug, missing test for changed behavior, or stale doc discovered while working on a task MUST be fixed in the same change — not deferred to "second step", "separate PR", or "świadome pominięcie".
-- When behavior changes, update integration AND unit tests AND the affected docs alongside. A unit test on a new helper is not sufficient when the behavior is exposed over an API — add the integration test too.
-- Legitimate deferral exists ONLY when: (a) the fix requires a user decision — in that case, surface it explicitly and ask, don't bury in a summary; or (b) the issue is genuinely unrelated to the current change surface.
-- Before marking done: re-read the diff and confirm no orphaned references, no missing test coverage for changed paths, no stale docs. If any are present, keep working.
-
-## Goal-Driven Execution
-- Transform vague tasks into verifiable goals before starting.
-- For multi-step work, state a brief plan with verification per step:
-  `1. [Step] → verify: [check]`
-- Strong success criteria enable independent looping. Weak criteria ("make it work") require clarification — ask first.
-
-## JSON Wire Format Conventions
-- Field names (keys): `camelCase`. Aligns with JSON:API spec, Google JSON Style Guide, and framework defaults (Symfony Serializer, Spring Jackson, `json_serializable` for Dart). No public major API uses `snake_case` keys in modern designs except ecosystem-bound cases (Rails/Django APIs defaulting to ecosystem convention).
-- Enum / status / permission / domain values: `UPPER_SNAKE_CASE`. Community consensus: [Protocol Buffers style guide](https://protobuf.dev/programming-guides/style/) (mandatory), [Google AIP-126 / api-linter](https://linter.aip.dev/126/upper-snake-values) (enforced), [Zalando Rule #240](https://opensource.zalando.com/restful-api-guidelines/), Java/Kotlin/C++/Python enum convention. `lowercase snake_case` (Stripe-style) is a legitimate outlier but not consensus.
-- Avoid `camelCase` for enum values — no major public API uses it, loses visual distinction between keys and values.
-- Pick one convention per project and enforce it with a CI grep gate. Mixing conventions inside a single API surface is the worst outcome.
-- External contracts (Stripe, GitHub, webhooks you receive) follow their own convention — map to your project convention at the adapter boundary, do not leak their keys past it.
+## Scope of a Change
+- Every changed line traces to the request. Match the existing style; do not improve unrelated code, comments or formatting.
+- Fix in the same change what it breaks or makes unused, and any bug, missing test or stale doc in the code being changed (Constitution Art. VI).
+- Any other bug you find is neither dropped nor mixed into the change. Give it its own task or commit when you can; otherwise report it as an open defect with file, line and effect.
+- Ask when a fix needs a user decision. Grep for every symbol you remove or rename.
 
 ## Anti-Patterns to Avoid
 - God classes/modules with 500+ lines and multiple responsibilities.
@@ -254,14 +163,14 @@ Solo-safe core: everything here holds whether one person or twenty merge into
 ## Commit Practices
 - Commit small, atomic changes. One commit = one logical change.
 - Never commit: secrets, `.env` files, build artifacts, large binaries.
-- `main` is always deployable: run the project's gates before every commit that lands there.
+- `main` is always deployable: run the project's full gates once, on the final state, before it reaches `main`. A project that sets stricter gates in its own files wins.
 
 ## Tags and Releases
 - Use semantic versioning: MAJOR.MINOR.PATCH.
 - Tag releases: `git tag v1.2.3`. Automate changelog from commits.
 
 ## Recovery
-- Use `git stash` for WIP, not unfinished commits.
+- Keep unfinished work in a commit on your branch. All worktrees share one stash.
 - Prefer `git revert` over `git reset --hard` on shared branches.
 - Never force-push to `main` or shared branches.
 
@@ -398,7 +307,7 @@ Solo-safe core: everything here holds whether one person or twenty merge into
 ## What to Test
 - Test behavior, not implementation. Tests should survive refactors.
 - Cover: happy path, error cases, edge cases, boundary values.
-- New code: 100% coverage. Overall project: >70%.
+- New code has its behavior tested, error paths included; no fixed percentage. Overall project: >70%.
 - Critical paths (auth, payments, data mutations): always tested.
 
 ## What NOT to Test
