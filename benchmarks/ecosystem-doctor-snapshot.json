@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-21T20:53:51Z",
+  "last_run": "2026-12-26T11:00:55Z",
   "schema_version": 1,
   "tools": {
     "aider": {
@@ -57,7 +57,7 @@
       }
     },
     "claude-app": {
-      "docs_hash": "d808858265cba424",
+      "docs_hash": "7a03deb6d98624aa",
       "headings": [
         "Add global and folder instructions",
         "Availability",
@@ -100,7 +100,7 @@
       }
     },
     "claude-code": {
-      "docs_hash": "c37c88d9033317fe",
+      "docs_hash": "fdde030ee05a3ea5",
       "headings": [
         "Code review and pull requests",
         "Core concepts",
@@ -171,10 +171,10 @@
         "userConfig": false,
         "workflows": true
       },
-      "version": "2.1.354 (Claude Code)"
+      "version": "2.1.358 (Claude Code)"
     },
     "cline": {
-      "docs_hash": "0762d95879f48b25",
+      "docs_hash": "df4e4d231979c0bb",
       "headings": [
         "Best Practices",
         "Cline is joining Replit",
@@ -213,7 +213,7 @@
       }
     },
     "codex-cli": {
-      "docs_hash": "d06f5f57b94d16e0",
+      "docs_hash": "f08d803889ff753a",
       "headings": [
         "API Reference",
         "Advanced deployment",
@@ -371,10 +371,10 @@
         "plugin.json": false,
         "sandbox": true
       },
-      "version": "codex-cli 0.179.0"
+      "version": "codex-cli 0.177.4"
     },
     "cursor": {
-      "docs_hash": "ae414f8041ed7683",
+      "docs_hash": "f48776ca6262b3cb",
       "headings": [
         "Agents Window",
         "Explore the Agents Window documentation",
@@ -401,7 +401,7 @@
       }
     },
     "gemini-cli": {
-      "docs_hash": "644b482001d32010",
+      "docs_hash": "7806a4c899855371",
       "headings": [
         "Breadcrumbs",
         "Directory actions",
@@ -442,7 +442,7 @@
       "version": "0.73.0"
     },
     "github-copilot": {
-      "docs_hash": "cbd5bc955550134e",
+      "docs_hash": "abd93cbd2ae63732",
       "headings": [
         "About GitHub Copilot",
         "About GitHub Copilot agents",
@@ -480,7 +480,7 @@
       }
     },
     "google-antigravity": {
-      "docs_hash": "9cab58a3514a9a86",
+      "docs_hash": "2c7882222fb6996c",
       "headings": [
         "Additional resources",
         "Authentication configuration",
@@ -538,7 +538,7 @@
       }
     },
     "opencode": {
-      "docs_hash": "bf5376bd0813372f",
+      "docs_hash": "95806f3af2738372",
       "headings": [
         "CLI",
         "Connect",
@@ -602,7 +602,7 @@
       }
     },
     "windsurf": {
-      "docs_hash": "680ff1e31f7bbd0d",
+      "docs_hash": "6a79fe2a7db94d1f",
       "headings": [
         "Accounts",
         "Agent Command Center",

@@ -7,14 +7,50 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## Unreleased
+## v6.10.0 - Ads Skill and Shorter Rules (2026-12-26)
+
+### Added
+
+- **New skill `paid-ads` for Google Ads and Meta Ads on small accounts.** It audits an
+  account from a CSV export or a screenshot, plans campaigns and budgets, writes ad texts
+  within the character limits, and prepares account changes. "Not enough data to judge" is
+  a normal answer, and each platform fact carries its source and the date of the check. A
+  change needs a plan with before and after values and a yes to that plan; new campaigns
+  are created paused and nothing is deleted. This rule is an instruction to the model: only
+  a read-only connection blocks changes technically. `ads_math.py` reads Polish and UTF-16
+  exports and does the arithmetic. The comparison with no skill and with a public skill
+  set, including where that set is better, is in `tests/evals/paid-ads/`.
+  Skill count: 117 → 118.
 
 ### Changed
 
-- **Two common rules gain one line each.** `app/rules/common/testing.md` 1.2.0:
-  a new or changed test is run once without the change it guards, and that
-  failure goes in the report. `app/rules/common/coding-style.md` 1.4.0: claim
-  only what the code or a test shows, and name the exception in the same place.
+- **The rules limit repeated checks.** Test what you changed once per change, and run lint,
+  types and the full suite once at the end. The full suite is still never skipped before a
+  release or a merge to `main`, and a new test is still seen failing first. In three small
+  tasks with Opus 5.6 (18 runs) full test runs fell from 2.0 to 1.0 and from 3.3 to 1.7 per
+  run, and no task scored lower. Method and limits: `tests/evals/instructions/`.
+- **The rules every session loads are 26% shorter** (15,079 to 11,158 bytes).
+- **A bug found outside the change is not mixed into it.** It gets its own task or commit,
+  or is reported with file, line and effect. A bug in the code being changed is still fixed
+  in the same change. Constitution VI.1 and VI.2 say this now, and `validate.py` fails when
+  a copy of the rule drifts.
+- **Another agent's objection is a claim to check, not an order.** Review findings are
+  verified before they are fixed, with at most two rounds of fixes. `orchestrator` has no
+  minimum number of agents.
+- **Answers use full sentences, and options are compared only for real trade-offs.** The
+  demand for at least three alternatives and Socratic questions is gone.
+- **The prompt hook speaks only when a knowledge-base search is needed.** The session start
+  hook says nothing about Codex when Codex is not available.
+- **`common` rules:** `coding-style` 2.0.0 (the JSON naming conventions moved to the
+  `api-patterns` skill), `git-workflow` 2.1.0 and `testing` 1.3.0.
+- **`json-mode-patterns` covers Structured Outputs v2** on Opus 5.6 and Sonnet 5.6. These
+  models can end with `schema_enforcement_failed` instead of a matching response, so the
+  skill says to validate every result locally.
+- **Ecosystem sync** with Claude Code 2.1.358, Codex 0.180.0, agy 1.6.4 and seven other
+  tools. The record is `kb/history/completed/ecosystem-sync-20261226.md`.
+- **Tests and claims need evidence.** A new or changed test is run once without the change
+  it guards, and that failure goes in the report. Claim only what the code or a test shows,
+  and name the exception in the same place.
 
 ### Fixed
 
@@ -22,6 +58,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   through `python3` or are imported, so they ship without the executable bit; doctor
   asked for it anyway and a fresh install showed `Warnings: 6`. A shell hook that lost
   its executable bit is still reported.
+- **Rules in the exported Antigravity plugin carry the `trigger` Antigravity requires.**
+  Before, it dropped all seven. The agent index stays below the 24,000-byte limit. Export
+  and install the plugin again.
+- **The Antigravity generator tests no longer fail when the suite runs in parallel.** Three
+  tests regenerated files in a directory they shared; each now has its own.
+- **Usage statistics no longer count file paths as skills**, and a plugin's prefix is
+  dropped from the name. Wrong entries already recorded stay until `ai-toolkit stats --reset`.
+- **Rules no longer contradict each other** on test coverage (100% against 70%) and on
+  function length (50 lines everywhere).
+
+### Removed
+
+- `scripts/benchmark_prompt_routing.py`: the hook it measured no longer sorts prompts into
+  categories.
 
 ---
 

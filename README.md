@@ -8,18 +8,27 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2090%20passing-success)](tests/)
 
-## What's New in v6.9.1
+## What's New in v6.10.0
 
-- **No false TypeScript errors in a fresh clone.** Without `node_modules/.bin/tsc` the
-  quality gate and the pre-commit check skip the TypeScript check and say so; before,
-  npm's placeholder package `tsc` made both report compilation errors.
-- **Real type errors still block**, with a `tsc` in the project or in a parent
-  directory of a workspace. A globally installed `tsc` is no longer used in its place.
+- **`paid-ads`, a skill for Google Ads and Meta Ads on small accounts.** It audits an export
+  or a screenshot, plans campaigns and budgets, and checks ad texts against the character
+  limits. It shows a plan before any account change and waits for a yes to that plan.
+- **Fewer repeated test runs and shorter rules.** Claude runs the full test suite once, at the
+  end, instead of after every step; it is still never skipped before a release. It checks
+  other agents' objections before acting on them, and reports a bug outside your change
+  instead of mixing it in.
+- **The exported Antigravity plugin applies its rules.** Antigravity dropped all seven,
+  because they had no `trigger`. Export and install the plugin again.
+- **`json-mode-patterns` handles `schema_enforcement_failed`** on Opus 5.6 and Sonnet 5.6,
+  which no longer guarantee a response that matches the schema.
+- **`ai-toolkit doctor` no longer warns about six Python hook helpers** on a fresh install.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
 ### Earlier updates
 
+- **No false TypeScript errors in a fresh clone (v6.9.1).** Without the project's own `tsc`
+  the quality gate and the pre-commit check skip the TypeScript check and say so.
 - **Claude Opus 5.6 (v6.9.0).** The model references and the default model map know
   `claude-opus-5-6`; Opus 5.5 stays supported.
 - **Security audits ask first (v6.9.0).** Security skills give guidance by default. A
