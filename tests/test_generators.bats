@@ -332,7 +332,16 @@ teardown_file() {
     grep -qiE 'skill' "$AG_DIR/.agents/rules/ai-toolkit-agents-and-skills.md"
 }
 
+# The generator refuses to write when a file changes under it, so a test that
+# regenerates must not share AG_DIR with the tests running beside it.
+own_antigravity_dir() {
+    AG_DIR="$BATS_TEST_TMPDIR/antigravity"
+    mkdir -p "$AG_DIR"
+    python3 "$TOOLKIT_DIR/scripts/generate_antigravity.py" "$AG_DIR" >/dev/null 2>&1
+}
+
 @test "generate_antigravity.py preserves user files" {
+    own_antigravity_dir
     # Create user files
     echo "* My rule" > "$AG_DIR/.agents/rules/my-custom.md"
     echo "* My flow" > "$AG_DIR/.agents/workflows/deploy.md"
@@ -344,6 +353,7 @@ teardown_file() {
 }
 
 @test "generate_antigravity.py is idempotent" {
+    own_antigravity_dir
     # Run twice, count files — should be same
     count1=$(ls "$AG_DIR/.agents/rules"/ai-toolkit-*.md | wc -l | xargs)
     python3 "$TOOLKIT_DIR/scripts/generate_antigravity.py" "$AG_DIR" >/dev/null 2>&1
@@ -352,6 +362,7 @@ teardown_file() {
 }
 
 @test "generate_antigravity.py cleans stale toolkit files" {
+    own_antigravity_dir
     # Create a fake stale toolkit file
     echo "stale" > "$AG_DIR/.agents/rules/ai-toolkit-obsolete.md"
     python3 "$TOOLKIT_DIR/scripts/generate_antigravity.py" "$AG_DIR" >/dev/null 2>&1
