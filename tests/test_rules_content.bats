@@ -10,8 +10,8 @@
 TOOLKIT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 RULES_DIR="$TOOLKIT_DIR/app/rules"
 
-@test "common/coding-style.md has JSON Wire Format Conventions section" {
-    file="$RULES_DIR/common/coding-style.md"
+@test "the api-patterns skill has the JSON Wire Format Conventions section" {
+    file="$RULES_DIR/../skills/api-patterns/SKILL.md"
     [ -f "$file" ]
     grep -q '^## JSON Wire Format Conventions$' "$file"
 }

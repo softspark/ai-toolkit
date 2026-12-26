@@ -147,7 +147,7 @@ import tempfile
 toolkit = Path(sys.argv[1])
 hooks = json.load(open(sys.argv[2]))
 cases = (
-    ("UserPromptSubmit", "user-prompt-submit.sh", {"prompt": "hello"}),
+    ("UserPromptSubmit", "user-prompt-submit.sh", {"prompt": "how does the hook dedup logic work?"}),
     ("PostToolUse", "post-tool-use.sh", {"tool_name": "edit", "tool_input": {"file_path": "notes.md"}}),
     ("PreToolUse", "guard-destructive.sh", {"tool_name": "exec", "tool_input": {"command": "rm -rf /tmp/example"}}),
 )
@@ -156,7 +156,7 @@ with tempfile.TemporaryDirectory(prefix="devin-context-") as temporary:
     runtime = root / ".softspark/ai-toolkit"
     shutil.copytree(toolkit / "app/hooks", runtime / "hooks")
     env = dict(os.environ, HOME=str(root), AI_TOOLKIT_DIR=str(runtime),
-               TOOLKIT_HOOK_PROFILE="standard", AI_TOOLKIT_SEARCH_FIRST="off",
+               TOOLKIT_HOOK_PROFILE="standard", AI_TOOLKIT_SEARCH_FIRST="strict",
                AI_TOOLKIT_DISABLED_HOOKS="", AI_TOOLKIT_HOOK_FORMAT="",
                AI_TOOLKIT_HOOK_VERBOSE="0", AI_TOOLKIT_HOOK_QUIET="0")
     for event, script, fields in cases:
