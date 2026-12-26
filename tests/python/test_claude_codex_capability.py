@@ -17,7 +17,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from claude_codex_capability import (  # noqa: E402
     AVAILABLE_HINT,
     MAX_METADATA_BYTES,
-    NATIVE_HINT,
     PLUGIN_KEY,
     capability_hint,
 )
@@ -61,14 +60,14 @@ def test_installed_enabled_plugin_provides_hint_without_authorizing_runtime(inst
 def test_missing_configuration_preserves_native_models(installation, location):
     config, _, env, payload = installation
     (config / location).unlink()
-    assert capability_hint(payload, env) == NATIVE_HINT
+    assert capability_hint(payload, env) == ""
 
 
 @pytest.mark.parametrize("value", [False, "true", 1, None, [], {"enabled": True}])
 def test_only_boolean_enablement_is_accepted(installation, value):
     config, _, env, payload = installation
     write_json(config / "settings.json", {"enabledPlugins": {PLUGIN_KEY: value}})
-    assert capability_hint(payload, env) == NATIVE_HINT
+    assert capability_hint(payload, env) == ""
 
 
 @pytest.mark.parametrize("location", ["settings.json", "plugins/installed_plugins.json"])
@@ -76,14 +75,14 @@ def test_only_boolean_enablement_is_accepted(installation, value):
 def test_malformed_metadata_gracefully_preserves_native_models(installation, location, contents):
     config, _, env, payload = installation
     (config / location).write_bytes(contents.encode("utf-8", errors="surrogatepass"))
-    assert capability_hint(payload, env) == NATIVE_HINT
+    assert capability_hint(payload, env) == ""
 
 
 @pytest.mark.parametrize("setting", ["settings.json", "settings.local.json"])
 def test_project_override_disables_user_plugin(installation, setting):
     _, project, env, payload = installation
     write_json(project / ".claude" / setting, {"enabledPlugins": {PLUGIN_KEY: False}})
-    assert capability_hint(payload, env) == NATIVE_HINT
+    assert capability_hint(payload, env) == ""
 
 
 def test_local_override_can_enable_project_disabled_plugin(installation):
@@ -96,7 +95,7 @@ def test_local_override_can_enable_project_disabled_plugin(installation):
 def test_malformed_project_settings_do_not_fall_back_to_enabled_user_plugin(installation):
     _, project, env, payload = installation
     write_json(project / ".claude/settings.local.json", {"enabledPlugins": []})
-    assert capability_hint(payload, env) == NATIVE_HINT
+    assert capability_hint(payload, env) == ""
 
 
 def test_git_root_local_settings_override_legacy_subdirectory_local_settings(installation):
@@ -106,7 +105,7 @@ def test_git_root_local_settings_override_legacy_subdirectory_local_settings(ins
     child.mkdir()
     write_json(child / ".claude/settings.local.json", {"enabledPlugins": {PLUGIN_KEY: True}})
     write_json(project / ".claude/settings.local.json", {"enabledPlugins": {PLUGIN_KEY: False}})
-    assert capability_hint({**payload, "cwd": str(child)}, env) == NATIVE_HINT
+    assert capability_hint({**payload, "cwd": str(child)}, env) == ""
 
 
 def test_worktree_uses_main_checkout_local_settings(installation):
@@ -118,7 +117,7 @@ def test_worktree_uses_main_checkout_local_settings(installation):
     worktree.mkdir()
     (worktree / ".git").write_text(f"gitdir: {git_dir}\n", encoding="utf-8")
     write_json(project / ".claude/settings.local.json", {"enabledPlugins": {PLUGIN_KEY: False}})
-    assert capability_hint({**payload, "cwd": str(worktree)}, env) == NATIVE_HINT
+    assert capability_hint({**payload, "cwd": str(worktree)}, env) == ""
 
 
 def test_payload_cwd_overrides_startup_project_after_directory_change(installation):
@@ -126,7 +125,7 @@ def test_payload_cwd_overrides_startup_project_after_directory_change(installati
     new_project = project.parent / "new-project"
     new_project.mkdir()
     write_json(new_project / ".claude/settings.local.json", {"enabledPlugins": {PLUGIN_KEY: False}})
-    assert capability_hint({**payload, "cwd": str(new_project)}, env) == NATIVE_HINT
+    assert capability_hint({**payload, "cwd": str(new_project)}, env) == ""
 
 
 @pytest.mark.parametrize("scope", ["project", "local"])
@@ -142,13 +141,13 @@ def test_installation_scope_must_match_current_project(installation, scope, matc
         }
     )
     write_json(registry, data)
-    assert capability_hint(payload, env) == (AVAILABLE_HINT if matching else NATIVE_HINT)
+    assert capability_hint(payload, env) == (AVAILABLE_HINT if matching else "")
 
 
 def test_missing_agent_file_never_claims_availability(installation):
     config, _, env, payload = installation
     (config / "plugins/cache/openai-codex/codex/1.0.6/agents/codex-rescue.md").unlink()
-    assert capability_hint(payload, env) == NATIVE_HINT
+    assert capability_hint(payload, env) == ""
 
 
 def test_project_installation_has_precedence_over_stale_user_installation(installation):
@@ -163,7 +162,7 @@ def test_project_installation_has_precedence_over_stale_user_installation(instal
         }
     )
     write_json(registry, data)
-    assert capability_hint(payload, env) == NATIVE_HINT
+    assert capability_hint(payload, env) == ""
 
 
 def test_custom_config_directory_replaces_default_directory(installation):
@@ -175,7 +174,7 @@ def test_custom_config_directory_replaces_default_directory(installation):
     data["plugins"][PLUGIN_KEY][0]["installPath"] = str(custom / "plugins/cache/openai-codex/codex/1.0.6")
     write_json(registry, data)
     assert capability_hint(payload, {**env, "CLAUDE_CONFIG_DIR": str(custom)}) == AVAILABLE_HINT
-    assert capability_hint(payload, env) == NATIVE_HINT
+    assert capability_hint(payload, env) == ""
 
 
 @pytest.mark.parametrize(
@@ -202,7 +201,7 @@ def test_non_claude_session_payload_emits_no_hint(installation, payload):
 def test_oversized_metadata_is_ignored(installation):
     config, _, env, payload = installation
     (config / "settings.json").write_text(" " * (MAX_METADATA_BYTES + 1))
-    assert capability_hint(payload, env) == NATIVE_HINT
+    assert capability_hint(payload, env) == ""
 
 
 def test_hint_contains_no_private_paths_or_raw_metadata_and_detection_is_read_only(installation):

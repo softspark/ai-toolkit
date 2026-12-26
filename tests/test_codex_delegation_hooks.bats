@@ -58,13 +58,14 @@ run_subagent_start() {
     [[ "$output" == *"model-routing-patterns"* ]]
 }
 
-@test "Claude SessionStart preserves native selection when plugin disabled locally" {
+@test "Claude SessionStart says nothing about Codex when plugin disabled locally" {
     mkdir -p "$CLAUDE_PROJECT_DIR/.claude"
     printf '%s\n' '{"enabledPlugins":{"codex@openai-codex":false}}' > "$CLAUDE_PROJECT_DIR/.claude/settings.local.json"
     run_session_start
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Use available native agents and the current model selection"* ]]
-    [[ "$output" != *"local metadata indicates"* ]]
+    # The Antigravity hint is the first line, so the missing hint leaves no blank line.
+    [[ "$output" == "AI Toolkit: trusted local Antigravity"* ]]
+    [[ "$output" != *"Codex"* ]]
 }
 
 @test "deployed SessionStart uses adjacent helper with an older toolkit package" {
@@ -88,11 +89,11 @@ run_subagent_start() {
     mv "$HOME/.claude/plugins/installed_plugins.json" "$HOME/registry-backup.json"
     run_session_start
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Codex delegation is not confirmed"* ]]
+    [[ "$output" != *"Codex"* ]]
     printf '%s\n' '{invalid' > "$HOME/.claude/plugins/installed_plugins.json"
     run_session_start
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Codex delegation is not confirmed"* ]]
+    [[ "$output" != *"Codex"* ]]
 }
 
 @test "Claude SessionStart hint respects quiet and minimal profiles" {

@@ -20,11 +20,6 @@ from pathlib import Path
 
 PLUGIN_KEY = "codex@openai-codex"
 MAX_METADATA_BYTES = 1024 * 1024
-NATIVE_HINT = (
-    "AI Toolkit: Codex delegation is not confirmed for this Claude session. "
-    "Use available native agents and the current model selection; do not install, "
-    "enable or force Codex. Recheck availability if the session configuration changes."
-)
 AVAILABLE_HINT = (
     "AI Toolkit: local metadata indicates the installed Codex plugin is enabled. "
     "Apply the model-routing-patterns skill before choosing an executor, including "
@@ -129,7 +124,7 @@ def _has_installed_agent(registry: Path, project_paths: set[Path]) -> bool:
 
 
 def capability_hint(payload: Mapping[str, object], env: Mapping[str, str]) -> str:
-    """Return fixed, non-sensitive guidance for Claude only; never alter settings."""
+    """Return fixed guidance when Codex looks available to Claude, otherwise nothing."""
     if (
         not env.get("CLAUDE_PROJECT_DIR")
         or env.get("CODEX_THREAD_ID")
@@ -144,7 +139,7 @@ def capability_hint(payload: Mapping[str, object], env: Mapping[str, str]) -> st
         config_dir = _absolute_path(env.get("CLAUDE_CONFIG_DIR") or str(home / ".claude"))
         cwd = _absolute_path(payload.get("cwd") or env["CLAUDE_PROJECT_DIR"])
         if not cwd.is_dir():
-            return NATIVE_HINT
+            return ""
         root = _local_settings_root(cwd, home)
         settings = [
             config_dir / "settings.json",
@@ -158,7 +153,7 @@ def capability_hint(payload: Mapping[str, object], env: Mapping[str, str]) -> st
             return AVAILABLE_HINT
     except (OSError, ValueError, RuntimeError, RecursionError):
         pass
-    return NATIVE_HINT
+    return ""
 
 
 def main() -> int:
