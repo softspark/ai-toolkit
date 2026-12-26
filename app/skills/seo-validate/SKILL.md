@@ -231,6 +231,7 @@ See: reference/spa-ssg-patterns.md#react-spa-migration
 - To measure Core Web Vitals — use PageSpeed Insights, CrUX, or your RUM; this skill sees source patterns, not field metrics.
 - To verify tags a framework generates at build time — build the site and scan the output, or read the framework config instead.
 - For accessibility beyond the SEO overlap — use `/a11y-validate`; category 9 here is deliberately shallow.
+- For paid search and social ads: use `/paid-ads`; organic findings here say nothing about a campaign.
 - To rewrite content for topical authority — this skill is read-only and reports gaps; the writing is a separate job.
 
 ## Reference Documents

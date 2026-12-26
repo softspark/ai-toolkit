@@ -108,6 +108,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | **brainstorm** | `/brainstorm` | high | Pre-artifact conversation that prices "build nothing" as a real candidate and sends the conclusion to a separate challenger agent before routing. Six exit ramps, one of which is stop. |
 | **introspect** | `/introspect` | medium | Agent self-debugging: classify failure pattern, suggest smallest recovery action, emit structured introspection report |
 | **brand-voice** | `/brand-voice` | medium | Shared writing rules for English and Polish, rewrite mode (`/brand-voice rewrite`), `tells.py` checker ([writing-rules.md](writing-rules.md)); output modes (`concise` ≤60% tokens, `strict` ≤40%) governing conversational responses. |
+| **paid-ads** | `/paid-ads` | medium | Google Ads and Meta Ads for small accounts, in three modes (audit, campaign, change). Read-only until the user agrees to a plan with before and after values; `ads_math.py` reads exports and does the arithmetic; dated platform facts in `reference/platform-facts.md` |
 
 ### `/workflow` types
 

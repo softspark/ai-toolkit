@@ -192,7 +192,7 @@ installed. See `kb/howto/autonomous-development.md` for the public contract.
 | `hipaa-validate` | `/hipaa-validate` | Scan codebase for HIPAA compliance: PHI exposure, missing audit logging, unencrypted transmission/storage, access control gaps, temp file exposure, missing BAA references |
 | `mcp-builder` | `/mcp-builder` | Build production-grade MCP servers using 4-phase methodology (research, implement, test, evaluate) |
 
-### Hybrid Skills (33)
+### Hybrid Skills (34)
 | Skill | Slash Command | Purpose |
 |-------|---------------|---------|
 | `explore` | `/explore` | Codebase exploration and tech stack discovery |
@@ -227,6 +227,7 @@ installed. See `kb/howto/autonomous-development.md` for the public contract.
 | `persona` | `/persona` | Switch engineering persona at runtime (backend-lead, frontend-lead, devops-eng, junior-dev) |
 | `council` | `/council` | 4-perspective decision evaluation (Advocate, Critic, Pragmatist, User-Proxy) with synthesis |
 | `introspect` | `/introspect` | Agent self-debugging: classify failure pattern, suggest recovery action, emit introspection report |
+| `paid-ads` | `/paid-ads` | Google Ads and Meta Ads for small accounts: audit from exports, campaign plans and texts, approved changes only |
 
 ### Knowledge Skills - Development (16)
 | Skill | Purpose |

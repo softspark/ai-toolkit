@@ -177,6 +177,7 @@
 - **onboard**: Sets up ai-toolkit in a project: symlinks, CLAUDE.md, intent interview. Triggers: onboard, setup project, install ai-toolkit, migrate project.
 - **orchestrate**: Coordinates multiple specialized agents in parallel. Triggers: orchestrate, multi-agent, parallel agents, coordinate agents.
 - **output-mode**: Answer concisely: lead with the result, no preamble, tables over prose, no trailing restatement of a diff the reader can already see. Triggers: response style, verbosity, summary, explanation, report.
+- **paid-ads**: Google Ads and Meta Ads for small accounts: audit from exports or screenshots, campaign plans, ad texts within limits, EU consent. Load BEFORE changing, pausing or deleting anything in an ad account. Triggers: Google Ads, Meta Ads, Facebook Ads, PMax, RSA, ROAS, CPA, Pixel, campaign budget, budżet kampanii, usuń kampanię, kampania reklamowa, audyt konta reklamowego.
 - **panic**: Emergency kill switch — halts all agents via lockfile gate. Triggers: panic, stop everything, kill switch, halt agents, agents looping.
 - **performance-profiling**: Performance: golden signals, p50/p95/p99, flame graphs, load testing. Triggers: performance, slow, latency, p99, flame graph, bottleneck, memory leak.
 - **persona**: Switches engineering persona at runtime. Triggers: persona, switch role, backend-lead, frontend-lead, devops-eng, junior-dev.
@@ -13097,7 +13098,7 @@ provide background execution. See [the usage guide](../howto/autonomous-developm
 | Type | Field | Invocation | Count |
 |------|-------|-----------|-------|
 | Task | `disable-model-invocation: true` | User via `/skill` only | 32 |
-| Hybrid | (neither) | User via `/skill` + agent knowledge | 33 |
+| Hybrid | (neither) | User via `/skill` + agent knowledge | 34 |
 | Knowledge | `user-invocable: false` | Claude auto-loads | 52 |
 
 ## Multi-Agent Execution
@@ -19253,9 +19254,9 @@ selection before choosing a model. Account access varies by provider and client.
 ## Runtime selection and API examples are different surfaces
 
 All 44 native Claude agents declare a tier alias (18 Opus, 25 Sonnet, one Haiku).
-Thirteen set effort (12 `high`, one `xhigh`). Of 117 skills, only `orchestrate`,
+Thirteen set effort (12 `high`, one `xhigh`). Of 118 skills, only `orchestrate`,
 `swarm` and `workflow` set a model, each using Opus. Skill effort declarations
-comprise 13 `low`, 74 `medium`, 26 `high`, one `xhigh` and two omitted. Use the
+comprise 13 `low`, 76 `medium`, 26 `high`, one `xhigh` and two omitted. Use the
 configured role in delegation examples unless the user requests an override.
 
 | Surface | Selection contract | Toolkit behavior |
@@ -20505,6 +20506,7 @@ Hybrid skills combine slash-command invocation with domain knowledge that agents
 | **brainstorm** | `/brainstorm` | high | Pre-artifact conversation that prices "build nothing" as a real candidate and sends the conclusion to a separate challenger agent before routing. Six exit ramps, one of which is stop. |
 | **introspect** | `/introspect` | medium | Agent self-debugging: classify failure pattern, suggest smallest recovery action, emit structured introspection report |
 | **brand-voice** | `/brand-voice` | medium | Shared writing rules for English and Polish, rewrite mode (`/brand-voice rewrite`), `tells.py` checker ([writing-rules.md](writing-rules.md)); output modes (`concise` ≤60% tokens, `strict` ≤40%) governing conversational responses. |
+| **paid-ads** | `/paid-ads` | medium | Google Ads and Meta Ads for small accounts, in three modes (audit, campaign, change). Read-only until the user agrees to a plan with before and after values; `ads_math.py` reads exports and does the arithmetic; dated platform facts in `reference/platform-facts.md` |
 
 ### `/workflow` types
 

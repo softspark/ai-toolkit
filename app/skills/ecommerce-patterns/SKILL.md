@@ -233,4 +233,5 @@ Product → Indexer → Search Index (Elasticsearch/OpenSearch)
 - For generic API design — use `/api-patterns`
 - For database schema of orders/inventory — use `/database-patterns`
 - For promotions and segmentation at scale — use `/data-analyst` agent
+- For the ads that bring shoppers (Google Ads, Meta Ads, ROAS): use `/paid-ads`
 - For PCI compliance audit — this skill flags the traps but is not a substitute for a QSA audit

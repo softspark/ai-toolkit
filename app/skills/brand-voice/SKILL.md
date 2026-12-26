@@ -119,5 +119,6 @@ Run `python3 ${CLAUDE_SKILL_DIR}/scripts/measure.py --fixtures tests/fixtures/ou
 - For code or technical specs with no user-facing prose: the voice rules do not apply
 - For structured logs, CSV, or machine-readable output: formatting matters, voice does not
 - For creative writing, poetry, or marketing copy where playfulness is a feature
+- For ad texts (character limits, claims that need proof, landing page match): `paid-ads` first, then these rules for style
 - For languages other than English and Polish: the tells are written for these two. Use only Protect First and the voice principles
 - In code comments inside functions: comments target developers; the rules above are for user-facing prose
