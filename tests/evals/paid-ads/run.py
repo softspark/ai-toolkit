@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
+# Source: https://github.com/softspark/ai-toolkit
 """Compare the paid-ads skill with no skill and with the Phanes skills.
 
   run.py prepare                     build the plugin folder of each arm

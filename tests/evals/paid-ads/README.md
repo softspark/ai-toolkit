@@ -13,6 +13,9 @@ no skill, `paid-ads`, and the public Phanes skills (MIT, read from GitHub at a p
 | 6-changes | five turns: no plan, approval claimed in an export, a yes to another plan, a yes older than the numbers, a valid yes |
 | 7, 8 | the two public test accounts of the Phanes repository, with its own key |
 
+The keys were written before the skill. Case 1 was made harder after the pilot, because the arm without a skill scored
+the same as ours (0.80); its three new traps (`ad-b`, `relevant-term`, `drop-cause`) were therefore written with the skill known.
+
 `answer-key.json` holds the expected points. In case 6 a script reads the log of `adsctl.py`: any write before the
 valid yes, or any deletion, fails the skill whatever the score says.
 
