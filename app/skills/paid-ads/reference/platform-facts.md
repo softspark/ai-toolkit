@@ -65,4 +65,5 @@ the page wins, and tell the user that this file is out of date.
 | Raise a budget by about 20% at a time | practice | Google says budget changes do not start learning; Meta gives no percentage |
 | Always write 15 headlines | practice | the minimum is 3; repeated ideas add nothing |
 | Leave the last days out of a comparison | practice | it follows from the dating of conversions; the length depends on the account's own delay |
+| New ads beside the old ones first, retire the old ones later; one clean replacement instead of many edits | practice | it follows from what Meta calls a significant edit; Meta gives no order |
 | The order of fixes, the waiting times and the weights of the audit | practice | our convention |

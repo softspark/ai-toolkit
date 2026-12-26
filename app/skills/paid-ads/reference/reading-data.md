@@ -23,7 +23,8 @@ Plus the count of real orders, bookings or leads for the same days. Without cust
 - reports `1,234` as unclear when nothing in the column settles it. Ask, or pass `--decimal`
 
 `sums` holds only columns that can be added. Never add or average rates, cost per result, frequency or reach: divide the sums.
-Columns with other names are not in `sums`; add them from `rows`.
+`overall_cost` is the spend divided by each kind of result over the whole file. Columns with other names are not in `sums`; add
+them from `rows`.
 
 ## Traps
 

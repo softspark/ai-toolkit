@@ -1,6 +1,6 @@
 ---
 name: paid-ads
-description: "Google Ads and Meta Ads for small accounts: audit from exports or screenshots, campaign plans, ad texts within limits, EU consent. Load BEFORE changing, pausing or deleting anything in an ad account. Triggers: Google Ads, Meta Ads, Facebook Ads, PMax, RSA, ROAS, CPA, Pixel, campaign budget, budżet kampanii, usuń kampanię, kampania reklamowa, audyt konta reklamowego."
+description: "Google Ads and Meta Ads for small accounts: audit from exports or screenshots, campaign plans, daily budget for leads or sales, ad texts within limits, EU consent. Load BEFORE changing, pausing or deleting anything in an ad account. Triggers: Google Ads, Meta Ads, Facebook Ads, PMax, RSA, ROAS, CPA, Pixel, budżet na reklamy, leady z Facebooka, usuń kampanię, audyt konta reklamowego."
 effort: medium
 user-invocable: true
 allowed-tools: Read, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/ads_math.py *)
@@ -18,7 +18,7 @@ Read the mode file before you answer. A request can need two modes: audit first,
 | The user wants | Read |
 |---|---|
 | to know what is wrong, why costs rose, what to improve; or sends an export or a screenshot | [modes/audit.md](modes/audit.md) |
-| a new campaign, a budget, keywords, ad texts | [modes/campaign.md](modes/campaign.md) |
+| a new campaign, keywords, ad texts, or how much budget a number of leads or sales needs | [modes/campaign.md](modes/campaign.md) |
 | something changed in the account: budget, bids, status, negatives, audiences | [modes/change.md](modes/change.md) |
 | an answer to one question | the rules below, and the reference file that covers it |
 

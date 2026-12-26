@@ -123,6 +123,19 @@ def test_campaign_called_total_something_stays(tmp_path: Path) -> None:
     assert len(out["rows"]) == 2 and out["sums"]["Koszt"] == 15
 
 
+def test_cost_of_a_result_over_the_whole_account() -> None:
+    meta = call("table", str(CASES / "9-meta-fatigue/zestawy.csv"))[1]
+    assert meta["sums"] == {"Wydana kwota": 4905.4, "Zapytania": 57}
+    assert meta["overall_cost"] == {"Zapytania": 86.06}
+    google = call("table", str(CASES / "1-google-booking/kampanie.csv"))[1]
+    assert google["overall_cost"] == {"Konwersje": 26.9}
+
+
+def test_no_overall_cost_without_results(tmp_path: Path) -> None:
+    assert table(tmp_path, "Kampania;Koszt;Konwersje\nA;10,00 zł;0\n")["overall_cost"] == {"Konwersje": None}
+    assert table(tmp_path, "Kampania;Koszt\nA;10,00 zł\n")["overall_cost"] == {}
+
+
 def test_wrong_total_is_reported(tmp_path: Path) -> None:
     out = table(tmp_path, "Kampania;Koszt\nA;10,00 zł\nRazem;99,00 zł\n")
     assert out["total_check"]["Koszt"]["match"] is False
@@ -145,7 +158,21 @@ def test_unknown_lowers_coverage_not_health() -> None:
     assert code == 0
     assert out["coverage"] == 80 and out["health"] == 75 and out["status"] == "scored"
     assert out["counts"] == {"pass": 2, "fail": 1, "unknown": 1, "na": 1}
-    assert out["failed"] == ["2"] and out["unknown"] == ["3"]
+    assert out["passed"] == ["0", "1"] and out["failed"] == ["2"] and out["unknown"] == ["3"]
+
+
+def test_score_lists_names_that_add_up_to_the_counts() -> None:
+    given = [{"id": "g-area", "name": "Lokalizacja", "result": "fail", "weight": 3},
+             {"id": "g-ads", "result": "unknown", "weight": 2}, {"id": "g-brand", "name": "Marka", "result": "pass"}]
+    out = call("score", "-", stdin=json.dumps(given))[1]
+    assert out["passed"] == ["Marka"] and out["failed"] == ["Lokalizacja"] and out["unknown"] == ["g-ads"]
+    assert [len(out[k]) for k in ("passed", "failed", "unknown")] == [out["counts"][k] for k in ("pass", "fail", "unknown")]
+
+
+def test_score_rejects_the_same_check_twice() -> None:
+    twice = [{"id": "g-area", "result": "pass"}, {"id": "g-area", "result": "fail"}]
+    code, out = call("score", "-", stdin=json.dumps(twice))
+    assert code == 2 and "g-area" in out["stderr"]
 
 
 @pytest.mark.parametrize(("known", "unknown", "status", "scored"), [

@@ -33,10 +33,11 @@ CURRENCY = re.compile(r"(?i)zł|pln|eur|usd|gbp|czk|[€$£]")
 EMPTY = {"", "-", "--", "—", "–", "n/a", "brak"}
 MONTHS = ("sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru")
 TOTAL = re.compile(r"(?i)^(razem|łącznie|suma|ogółem|total|totals|grand total)(\s*:.*)?$")
-ADDITIVE = re.compile(r"(?i)^(koszt|cost|wydana kwota|amount spent|spend|kliknięcia|clicks|link clicks|"
-                      r"wyśw\.?|wyświetlenia|impr\.?|impressions|konwersje|conversions|zakupy|purchases|"
-                      r"wyniki|liczba wyników|results|leads|wartość( konw\.?)?|conv\. value|purchase value)"
-                      r"(\s*\([^)]*\))?$")
+SPEND = re.compile(r"(?i)^(koszt|cost|wydana kwota|amount spent|spend)(\s*\([^)]*\))?$")
+RESULTS = re.compile(r"(?i)^(konwersje|conversions|zakupy|purchases|wyniki|liczba wyników|results|leady|leads|"
+                     r"zapytania|kontakty|rezerwacje|bookings|zamówienia|orders)(\s*\([^)]*\))?$")
+COUNTS = re.compile(r"(?i)^(kliknięcia|kliknięcia linku|clicks|link clicks|wyśw\.?|wyświetlenia|impr\.?|impressions|"
+                    r"wartość( konw\.?)?|conv\. value|purchase value)(\s*\([^)]*\))?$")
 COVERAGE_MIN, COVERAGE_FULL = 60, 80
 MONTH_DAYS = Decimal("30.4")
 CONFIDENCE = 0.95
@@ -211,10 +212,12 @@ def cmd_table(args: argparse.Namespace) -> dict[str, Any]:
     columns = [read_column(h, [r[i] for r in grid[1:]], args.decimal, warnings) for i, h in enumerate(header)]
     records = [dict(zip(header, cells)) for cells in zip(*columns)]
     unclear = {w.split(":")[0] for w in warnings}
-    additive = [h for h in header if ADDITIVE.match(h) and h not in unclear]
+    additive = [h for h in header if any(k.match(h) for k in (SPEND, RESULTS, COUNTS)) and h not in unclear]
     totals = [r for r in records if is_total(r, [o for o in records if o is not r], additive)]
     rows = [r for r in records if not any(r is t for t in totals)]
     sums = {h: s for h in additive if (s := column_sum(rows, h)) is not None}
+    spend = next((s for h, s in sums.items() if SPEND.match(h)), None)
+    overall_cost = {h: plain(spend / s, 2) if s else None for h, s in sums.items() if spend and RESULTS.match(h)}
     total_check = {}
     if len(totals) == 1:
         for name, value in sums.items():
@@ -229,7 +232,7 @@ def cmd_table(args: argparse.Namespace) -> dict[str, Any]:
         warnings.append(f"showing {args.limit} of {len(rows)} rows; sums cover all of them")
     return {"encoding": encoding, "delimiter": {"\t": "tab"}.get(delimiter, delimiter), "row_count": len(rows),
             "rows": rows[:args.limit], "total_rows": totals, "sums": {k: plain(v) for k, v in sums.items()},
-            "total_check": total_check, "warnings": warnings}
+            "overall_cost": overall_cost, "total_check": total_check, "warnings": warnings}
 
 
 # ── score ────────────────────────────────────────────────────────────────────
@@ -249,12 +252,16 @@ def cmd_score(args: argparse.Namespace) -> dict[str, Any]:
     if not isinstance(checks, list) or not checks:
         raise InputError('expected a list like [{"id": "...", "result": "pass", "weight": 3}]')
     weight = {"pass": 0, "fail": 0, "unknown": 0, "na": 0}
-    ids: dict[str, list[Any]] = {result: [] for result in weight}
+    names: dict[str, list[Any]] = {result: [] for result in weight}
+    seen: set[Any] = set()
     for check in checks:
         if not isinstance(check, dict) or check.get("result") not in weight or check.get("weight", 1) not in (1, 2, 3):
             raise InputError(f"wrong check {check!r}: result is pass, fail, unknown or na; weight is 1, 2 or 3")
         weight[check["result"]] += check.get("weight", 1)
-        ids[check["result"]].append(check.get("id"))
+        if check.get("id") in seen:
+            raise InputError(f"check {check.get('id')!r} is listed twice")
+        seen.add(check.get("id"))
+        names[check["result"]].append(check.get("name") or check.get("id"))
     decided = weight["pass"] + weight["fail"]
     applicable = decided + weight["unknown"]
     if not applicable:
@@ -263,8 +270,8 @@ def cmd_score(args: argparse.Namespace) -> dict[str, Any]:
     status = ("insufficient" if coverage < COVERAGE_MIN else "provisional" if coverage < COVERAGE_FULL else "scored")
     health = None if status == "insufficient" else plain(Decimal(100 * weight["pass"]) / decided, 0)
     return {"health": health, "coverage": plain(coverage, 0), "status": status,
-            "counts": {result: len(found) for result, found in ids.items()},
-            "failed": ids["fail"], "unknown": ids["unknown"],
+            "counts": {result: len(found) for result, found in names.items()},
+            "passed": names["pass"], "failed": names["fail"], "unknown": names["unknown"],
             "note": "weights 1-3 are this skill's convention, not a platform score"}
 
 
@@ -410,7 +417,7 @@ def build_parser() -> argparse.ArgumentParser:
     table.add_argument("--decimal", choices=[",", "."], help="decimal mark, when the export does not show it")
     table.add_argument("--limit", type=int, default=200, help="rows to print (default 200)")
     score = commands.add_parser("score", help="health and coverage")
-    score.add_argument("file", help='JSON list of {"id", "result": pass|fail|unknown|na, "weight": 1-3}, or -')
+    score.add_argument("file", help='JSON list of {"id", "name", "result": pass|fail|unknown|na, "weight": 1-3}, or -')
     budget = commands.add_parser("budget", help="cost and budget; amounts like 4,20 and shares like 2,5%%")
     for name in ("cost", "cpc", "rate", "monthly-budget", "daily-budget", "results", "value", "margin", "close-rate"):
         budget.add_argument(f"--{name}")

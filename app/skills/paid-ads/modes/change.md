@@ -96,5 +96,9 @@ Describe these when the user asks how to connect an account. **Never connect, in
   can be set to read-only. Advise read-only first.
 - **Meta Ads MCP server** (Meta, open beta): reads and creates; new entities are paused and activation is a separate tool.
 
+**Say this before the user chooses.** The gate in this skill is an instruction that the assistant follows; nothing enforces it. A
+read-only connection is the only technical block against an unwanted change. Whether to connect with write access is the
+user's decision, not ours: name the risk, advise read-only, and do not decide for them.
+
 Links and the date of the check are in `platform-facts.md`. A connected tool that can write does not change any rule of
 this file. Advise against unofficial servers that ask for a password or a long-lived token.
