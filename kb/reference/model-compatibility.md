@@ -3,15 +3,15 @@ title: "Model compatibility for skills and agents"
 category: reference
 service: ai-toolkit
 tags: [models, skills, agents, codex, copilot, claude, effort]
-version: "1.8.0"
+version: "1.8.1"
 created: "2026-09-23"
-last_updated: "2026-12-21"
+last_updated: "2026-12-26"
 description: "Dated model snapshot and rules separating runtime selection, API parameters and prompt guidance."
 ---
 
 # Model compatibility for skills and agents
 
-Reviewed 2026-12-21 (Claude and Antigravity) and 2026-12-12 (the rest). Check the active client's picker, project policy and user
+Reviewed 2026-12-26 (Antigravity), 2026-12-21 (Claude) and 2026-12-12 (the rest). Check the active client's picker, project policy and user
 selection before choosing a model. Account access varies by provider and client.
 
 ## Runtime selection and API examples are different surfaces
@@ -54,7 +54,7 @@ from the 5.5 to the 5.6 models without a toolkit change. To stay on Opus 5.5, se
 | Codex | `gpt-6.2-sol` for everyday coding, `gpt-6.3-astra` for demanding work where the account's picker lists it, `gpt-6.1-terra` for visual and writing tasks, `gpt-6-luna` for focused work | `gpt-6.2-astra` and earlier Sol IDs remain in the model catalog. Preserve configured choices within the account's available models. |
 | Claude API | `claude-opus-5-6`, `claude-fable-5-2`, `claude-sonnet-5-6`, `claude-haiku-5-5` | Opus, Sonnet 5.6 and Haiku default to `medium`; Fable and Sonnet 5.5 default to `high`. All support `low`, `medium`, `high`, `xhigh` and `max`. `claude-opus-5-5`, `claude-sonnet-5-5` and Fable 5.1 remain selectable by ID. |
 | GitHub Copilot | Offers models from multiple providers, including current GPT-6 and Claude families | Plan, organization policy and client determine the actual list; utility models are not selectable session models |
-| Antigravity CLI 1.6.1 | `gemini-4-neon-low`, `medium`, `high`, `xhigh`, plus `gemini-pro-orchestrator-neon` when available | Availability depends on account/plan. `agy models` lists Opus 5.5 and Sonnet 5.5 but not the 5.6 models (2026-12-21); the toolkit bridge accepts only the Gemini slugs. The unmodified harness is a task executor, not a Gemini API or Claude model override. |
+| Antigravity CLI 1.6.2 | `gemini-4-neon-low`, `medium`, `high`, `xhigh`, plus `gemini-pro-orchestrator-neon` when available | Availability depends on account/plan. `agy models` lists Opus 5.5 and Sonnet 5.5 but not the 5.6 models (2026-12-26); the toolkit bridge accepts only the Gemini slugs. The unmodified harness is a task executor, not a Gemini API or Claude model override. |
 
 Sources: [OpenAI latest model guide](https://developers.openai.com/api/docs/guides/latest-model),
 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra),
