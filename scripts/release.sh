@@ -399,6 +399,13 @@ gate_smoke() {
         reported="$("$smoke_dir/prefix/bin/ai-toolkit" --version)"
         [ "$reported" = "$EXPECTED_VERSION" ] || { echo "installed CLI reports $reported"; exit 1; }
         "$smoke_dir/prefix/bin/ai-toolkit" help
+        "$smoke_dir/prefix/bin/ai-toolkit" install
+        "$smoke_dir/prefix/bin/ai-toolkit" doctor | tee "$smoke_dir/doctor.log"
+        grep -qx "Errors: 0 | Warnings: 0" "$smoke_dir/doctor.log" || {
+            echo "doctor is not clean after a fresh install:"
+            grep -E "^  (WARN|FAIL):|^Errors:" "$smoke_dir/doctor.log" || true
+            exit 1
+        }
     ' <"$TARBALL"
 }
 

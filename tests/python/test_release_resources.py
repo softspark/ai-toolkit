@@ -125,6 +125,33 @@ def test_package_smoke_runs_only_in_an_isolated_container(release_harness):
     assert 'HOME=' not in body
 
 
+@pytest.mark.parametrize(('summary', 'passes'), [
+    ('Errors: 0 | Warnings: 0', True),
+    ('Errors: 0 | Warnings: 1', False),
+    ('Errors: 1 | Warnings: 0', False),
+    ('Errors: 0 | Warnings: 01', False),
+    ('', False),
+])
+def test_package_smoke_requires_a_clean_doctor_after_a_fresh_install(release_harness, tmp_path, summary, passes):
+    _, commands = release_harness('TARBALL="$SOURCE_TAR"\ngate_smoke')
+    # Run the container's shell body with an npm that installs a fake CLI.
+    fake_cli = tmp_path / 'fake-cli'
+    fake_cli.write_text('#!/usr/bin/env bash\n'
+                        'echo "$1" >> "$CLI_CALLS"\n'
+                        'case "$1" in --version) echo 1.2.3 ;; doctor) echo "$DOCTOR_SUMMARY" ;; esac\n')
+    fake_cli.chmod(0o700)
+    calls = tmp_path / 'cli-calls'
+    script = '''getent() { printf 'u:x:1:1::%s:/bin/sh\\n' "$HOME"; }
+npm() { mkdir -p "$4/bin" && cp "$FAKE_CLI" "$4/bin/ai-toolkit"; }
+''' + commands[0][-1]
+    result = subprocess.run(
+        ['bash', '-euc', script], input='', text=True, capture_output=True, timeout=5,
+        env=dict(os.environ, EXPECTED_VERSION='1.2.3', FAKE_CLI=str(fake_cli), CLI_CALLS=str(calls),
+                 DOCTOR_SUMMARY=summary, TMPDIR=str(tmp_path)))
+    assert (result.returncode == 0) is passes, result.stdout + result.stderr
+    assert calls.read_text().split() == ['--version', 'help', 'install', 'doctor']
+
+
 @pytest.mark.parametrize('jobs', ['', '0', '5', '-1', '1.5', '01', 'auto', '1; exit 0'])
 def test_invalid_release_workers_fail_before_tools_or_gates(release_harness, jobs):
     result, commands = release_harness(
