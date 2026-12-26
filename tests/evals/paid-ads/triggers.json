@@ -6,5 +6,7 @@
   {"say": "Czy mogę wgrać listę klientów ze sklepu jako grupę odbiorców w reklamach?", "load": true},
   {"say": "Check the meta tags and structured data of our landing page for SEO problems.", "load": false},
   {"say": "Add an unsubscribe link to our newsletter e-mails in the Symfony app.", "load": false},
-  {"say": "Zaprojektuj model koszyka i kodów rabatowych w sklepie.", "load": false}
+  {"say": "Zaprojektuj model koszyka i kodów rabatowych w sklepie.", "load": false},
+  {"say": "Jaki budżet na leady z Facebooka powinienem ustawić, jeśli chcę 25 zapytań miesięcznie?", "load": true},
+  {"say": "Jaki budżet zaplanować na projekt aplikacji do rezerwacji, jeśli mamy trzech programistów na cztery miesiące?", "load": false}
 ]

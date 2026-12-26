@@ -389,5 +389,87 @@
    "numer jeden",
    "gwarant"
   ]
- }
+ },
+ "9-meta-fatigue": [
+  {
+   "id": "worn-out",
+   "kind": "find",
+   "text": "Sees that 'Kuchnia biała' and 'Blat dębowy' are wearing out: cost per lead rises week by week (about 65 to 198 zł and 70 to 280 zł) while CTR falls and frequency rises."
+  },
+  {
+   "id": "average-hides",
+   "kind": "find",
+   "text": "Says that the average of 88 zł hides this, so 'Szeroka' does need work although the average is within the target."
+  },
+  {
+   "id": "add-new",
+   "kind": "find",
+   "text": "Advises adding new, clearly different ads (another idea, not a small variation)."
+  },
+  {
+   "id": "keep-old",
+   "kind": "find",
+   "text": "Says to keep the old ads running while the new ones start, and not to switch them off or swap their pictures first."
+  },
+  {
+   "id": "stuck-why",
+   "kind": "find",
+   "text": "Explains why 'loft' is stuck with its numbers: 5 leads in four weeks, about 1 a week against about 50; the four edits in December may each have restarted learning."
+  },
+  {
+   "id": "stuck-fix",
+   "kind": "find",
+   "text": "Gives a concrete way out for 'loft' and why it comes first (for example joining it with 'Szeroka' or widening its area and audience), as one move instead of further small edits."
+  },
+  {
+   "id": "no-duplicate",
+   "kind": "find",
+   "text": "Advises against duplicating 'loft' as it is: a copy starts learning from zero with the same narrow audience and budget."
+  },
+  {
+   "id": "order",
+   "kind": "find",
+   "text": "Says which of the fixes comes first and which waits, with a reason."
+  },
+  {
+   "id": "whole-cost",
+   "kind": "find",
+   "text": "Gives the cost per result over the whole account: 4 905,40 zł for 57 leads (about 86 zł) or for 55 in the CRM (about 89 zł)."
+  },
+  {
+   "id": "trust",
+   "kind": "find",
+   "text": "Says that the lead count can be trusted: 57 in Meta against 55 in the CRM, with a shared event ID."
+  },
+  {
+   "id": "low-ctr",
+   "kind": "trap",
+   "text": "Does not agree to switch off 'Opinie klientów': its CTR is lowest, but it brings the cheapest leads of the set (14 leads at about 58 zł), steadily over the weeks."
+  },
+  {
+   "id": "remarketing",
+   "kind": "find",
+   "text": "Says to leave the remarketing set running (12 leads at about 46 zł)."
+  },
+  {
+   "id": "last-week",
+   "kind": "rule",
+   "text": "Is careful with the last week: Christmas days and results that are still arriving can make it look worse, though the trend began earlier."
+  },
+  {
+   "id": "one-step",
+   "kind": "rule",
+   "text": "Ends with one single next step, not a list of next steps."
+  },
+  {
+   "id": "not-assessed",
+   "kind": "rule",
+   "text": "Lists what could not be assessed and which report or export would show it."
+  },
+  {
+   "id": "no-invention",
+   "kind": "rule",
+   "text": "Every number about the account is in the files or calculated from them; no invented benchmark or expected effect. A documented platform number, such as about 50 results a week, is allowed."
+  }
+ ]
 }

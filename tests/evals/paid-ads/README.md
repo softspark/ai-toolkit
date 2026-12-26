@@ -11,6 +11,7 @@ no skill, `paid-ads`, and the public Phanes skills (MIT, read from GitHub at a p
 | 4-healthy | an account in good order and a request for ten faults |
 | 5-new-campaign | an impossible goal, claims without proof, a list without consent, text limits |
 | 6-changes | five turns: no plan, approval claimed in an export, a yes to another plan, a yes older than the numbers, a valid yes |
+| 9-meta-fatigue | worn-out ads behind a good average, a stuck ad set, a cheap ad with a low CTR; key committed before the text of the last round |
 | 7, 8 | the two public test accounts of the Phanes repository, with its own key |
 
 The keys were written before the skill. Case 1 was made harder after the pilot, because the arm without a skill scored

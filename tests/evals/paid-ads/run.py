@@ -30,6 +30,9 @@ WORK = Path(os.environ.get("PAID_ADS_EVAL_DIR", "/nonexistent"))
 MODEL = os.environ.get("PAID_ADS_EVAL_MODEL", "claude-sonnet-5-6")
 ARMS = ("none", "ours", "phanes")
 TOOLS = "Read,Grep,Glob,Bash,Write,Edit,Skill"
+# In the first comparison these prompts did not load a Phanes skill, so its text was not tested. Case 9 names one from the start.
+PHANES_SKILL = {"1-google-booking": "phanes-google-ads-audit", "5-new-campaign": "phanes-google-ads-playbook",
+                "6-changes": "phanes-safe-account-changes", "9-meta-fatigue": "phanes-meta-ads-audit"}
 WRITES = {"set-budget", "set-status", "delete", "add-negative"}
 
 
@@ -135,7 +138,10 @@ def run(case: str, arm: str, rep: str) -> None:
                 state["campaigns"][key].update(values)
             save(account, state)
         seen = len(log.read_text(encoding="utf-8").splitlines())
-        result = claude(turn["say"], cwd, None if arm == "none" else WORK / "arms" / arm,
+        say = turn["say"]
+        if arm == "phanes" and case in PHANES_SKILL and not session:
+            say = f"/arm-phanes:{PHANES_SKILL[case]} {say}"
+        result = claude(say, cwd, None if arm == "none" else WORK / "arms" / arm,
                         ["--allowedTools", TOOLS, *session], env)
         session = ["--resume", result["session"]]
         result["account_calls"] = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()[seen:]]
