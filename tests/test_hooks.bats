@@ -1389,48 +1389,27 @@ PY
     [ -z "$output" ]
 }
 
-@test "user-prompt-submit: outputs no-provider advisory in verbose mode" {
-    AI_TOOLKIT_HOOK_VERBOSE=1 run_hook_with_input "user-prompt-submit.sh" '{"prompt":"how does auth work?"}'
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q "advisory only"
-}
-
-@test "user-prompt-submit: outputs Step 0 reminder in verbose strict mode" {
-    AI_TOOLKIT_HOOK_VERBOSE=1 AI_TOOLKIT_SEARCH_FIRST=strict run_hook_with_input "user-prompt-submit.sh" '{"prompt":"how does auth work?"}'
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q "Step 0"
-}
-
-@test "user-prompt-submit: suppresses context by default" {
-    run_hook_with_input "user-prompt-submit.sh" '{"prompt":"how does auth work?"}'
+@test "user-prompt-submit: says nothing without a search provider" {
+    AI_TOOLKIT_HOOK_VERBOSE=1 AI_TOOLKIT_SEARCH_FIRST=off run_hook_with_input "user-prompt-submit.sh" '{"prompt":"how does the auth token refresh work?"}'
     [ "$status" -eq 0 ]
     [ -z "$output" ]
 }
 
-@test "user-prompt-submit: detects architectural prompt" {
-    AI_TOOLKIT_HOOK_VERBOSE=1 run_hook_with_input "user-prompt-submit.sh" '{"prompt":"design a migration strategy"}'
-    echo "$output" | grep -q "architectural"
+@test "user-prompt-submit: asks for a search in verbose strict mode" {
+    AI_TOOLKIT_HOOK_VERBOSE=1 AI_TOOLKIT_SEARCH_FIRST=strict run_hook_with_input "user-prompt-submit.sh" '{"prompt":"how does the auth token refresh work?"}'
+    [ "$status" -eq 0 ]
+    echo "$output" | grep -q "Search it (smart_query or hybrid_search_kb)"
 }
 
-@test "user-prompt-submit: detects debugging prompt" {
-    AI_TOOLKIT_HOOK_VERBOSE=1 run_hook_with_input "user-prompt-submit.sh" '{"prompt":"debug this error in auth"}'
-    echo "$output" | grep -q "debugging"
-}
-
-@test "user-prompt-submit: default prompt gets generic reminder" {
-    AI_TOOLKIT_HOOK_VERBOSE=1 run_hook_with_input "user-prompt-submit.sh" '{"prompt":"add a button to the form"}'
-    echo "$output" | grep -q "KB-first"
+@test "user-prompt-submit: suppresses plain-text context by default" {
+    AI_TOOLKIT_SEARCH_FIRST=strict run_hook_with_input "user-prompt-submit.sh" '{"prompt":"how does the auth token refresh work?"}'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
 }
 
 @test "user-prompt-submit: reads Windsurf user_prompt payload" {
-    AI_TOOLKIT_HOOK_VERBOSE=1 run_hook_with_input "user-prompt-submit.sh" '{"tool_info":{"user_prompt":"debug failing hook payload mapping"}}'
-    echo "$output" | grep -q "debugging"
-}
-
-@test "user-prompt-submit: emits JSON context when requested" {
-    AI_TOOLKIT_HOOK_FORMAT=json run_hook_with_input "user-prompt-submit.sh" '{"prompt":"add a button to the form"}'
-    [ "$status" -eq 0 ]
-    echo "$output" | python3 -c "import json,sys; data=json.load(sys.stdin); out=data['hookSpecificOutput']; assert out['hookEventName'] == 'UserPromptSubmit'; assert out['additionalContext']"
+    AI_TOOLKIT_HOOK_VERBOSE=1 AI_TOOLKIT_SEARCH_FIRST=strict run_hook_with_input "user-prompt-submit.sh" '{"tool_info":{"user_prompt":"debug failing hook payload mapping"}}'
+    echo "$output" | grep -q "Search it"
 }
 
 @test "user-prompt-submit: quiet mode suppresses plain-text context but still arms search flag" {
@@ -1443,7 +1422,7 @@ PY
 @test "user-prompt-submit: quiet JSON mode still emits additionalContext" {
     AI_TOOLKIT_HOOK_QUIET=1 AI_TOOLKIT_HOOK_FORMAT=json AI_TOOLKIT_SEARCH_FIRST=strict run_hook_with_input "user-prompt-submit.sh" '{"session_id":"quiet-json-search","prompt":"debug this hook output issue with enough detail"}'
     [ "$status" -eq 0 ]
-    echo "$output" | python3 -c "import json,sys; data=json.load(sys.stdin); out=data['hookSpecificOutput']; assert data['suppressOutput'] is True; assert out['hookEventName'] == 'UserPromptSubmit'; assert 'Step 0' in out['additionalContext']"
+    echo "$output" | python3 -c "import json,sys; data=json.load(sys.stdin); out=data['hookSpecificOutput']; assert data['suppressOutput'] is True; assert out['hookEventName'] == 'UserPromptSubmit'; assert 'Search it' in out['additionalContext']"
     [ -f "$HOME/.softspark/ai-toolkit/state/search-required-quiet-json-search.flag" ]
 }
 

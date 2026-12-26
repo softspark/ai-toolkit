@@ -1,16 +1,20 @@
 ---
 title: "Prompt routing baseline"
-category: reference
-section: reference
+category: planning
 service: ai-toolkit
 tags: [benchmark, hooks, routing, evaluation]
 version: "1.1.1"
+status: completed
 created: "2026-10-04"
-last_updated: "2026-10-05"
+last_updated: "2026-12-26"
 description: "Offline B1 diagnostic baseline, dataset contract and missing evidence for prompt routing evaluation."
 ---
 
 # Prompt routing baseline
+
+> **Closed 2026-12-26.** The hook no longer sorts prompts into categories: it asks
+> for a search or says nothing. The runner, its fixture and its tests were removed
+> with the categories; Git history before 6.10.0 holds them.
 
 **B1 status: preparation complete, evaluation Inconclusive.** The repository
 contains 20 synthetic diagnostic cases, not the required 100–200 independently
@@ -31,7 +35,7 @@ a model, telemetry, network request, `plan`/`review` output category or skill
 suggestion. `_prompt-intent.py` applies Unicode-aware PL/EN boundaries and ignores
 marked quotes/pastes. Architecture still precedes debug, and the original
 prompt still controls the independent search-required flag. The
-[hook catalog](hooks-catalog.md) defines the supported markers and limitations.
+[hook catalog](../../reference/hooks-catalog.md) defines the supported markers and limitations.
 
 The first 17 targeted regressions produced 12 failures against the released
 hook and passed after the fix. The final 23 regressions also cover punctuation,
@@ -69,7 +73,7 @@ prefixes and single tokens. It does **not** suppress the later category context.
 Skill calls; both suggestion accuracy and actual model selection accuracy are
 reported as unavailable, never as zero errors.
 
-Sources: [hook catalog](hooks-catalog.md),
+Sources: [hook catalog](../../reference/hooks-catalog.md),
 `app/hooks/user-prompt-submit.sh`, `app/hooks/track-usage.sh`.
 
 ## Reproduce offline
@@ -116,7 +120,7 @@ requires:
 | `expected_skill` | Skill name or JSON `null` for no matching skill |
 | `language` | `pl`, `en`, `mixed`, `neutral` |
 
-Use [the synthetic fixture](../../benchmarks/prompt-routing/diagnostic.json) as a
+Use the synthetic fixture (`benchmarks/prompt-routing/diagnostic.json`) as a
 schema example. Provenance fields are declarations, not independently verified
 evidence. The runner always reports Inconclusive because it measures a baseline,
 not candidate improvement. A human must check dataset independence, relevance,
@@ -133,7 +137,7 @@ natural-data report is committed here, and no live model inference was run.
 
 Quoted-text fixture 16 uses a Markdown fence and is covered by the current marker
 contract. Fixture 15 is an unmarked prose quotation and remains a diagnostic
-slice outside that guarantee. The [hook catalog](hooks-catalog.md) names the
+slice outside that guarantee. The [hook catalog](../../reference/hooks-catalog.md) names the
 recognized formats; client-specific paste metadata is not assumed.
 
 ## Diagnostic measurement, 2026-10-04

@@ -89,8 +89,8 @@ local enablement without launching Codex. `scripts/claude_antigravity_capability
 checks only the trusted `agy` executable and installed bridge locations; it
 never launches Antigravity or reads credentials. Either hint identifies only a
 candidate. The supervisor must still confirm the runtime agent/model inventory
-and task authorization. Missing or malformed metadata selects native-agent
-guidance. The hints do not change models, install plugins or authenticate.
+and task authorization. When Codex is missing, disabled or its metadata is
+malformed, the hook says nothing about it. The hints do not change models, install plugins or authenticate.
 Quiet/minimal profiles and recognized non-Claude hook contexts suppress it.
 The deployed hook prefers its adjacent runtime helper, so an older npm-global
 package does not hide the detector after a hook update. Positive hints point to
@@ -209,26 +209,21 @@ State that cannot be determined (git fails, a branch switch that may not have ru
 | Script | `~/.softspark/ai-toolkit/hooks/user-prompt-submit.sh` |
 | Fires | Before Claude starts working on a submitted prompt |
 
-**Action:** Maintains the per-session search-first flag used by Stop enforcement
-and can provide a lightweight governance reminder: plan mode for architectural
-work, evidence-first debugging, KB-first research, and validation expectations.
+**Action:** Decides whether the prompt asks something the knowledge base might
+answer. If it does, the hook arms the per-session search-first flag that the Stop
+hook checks and asks for a search in one sentence. For every other prompt it says
+nothing: no provider detected, `CLAUDE_SKIP_SEARCH_FIRST=1`, 30 characters or
+fewer, a single token such as a path, or text that needs no search.
 
-The adjacent `_prompt-intent.py` helper selects the existing `architecture`,
-`debug` or generic (`none`) reminder with Unicode-aware PL/EN word boundaries.
-Architecture keeps precedence over debugging. Marked Markdown fences (including
-an unclosed fence), blockquote lines, inline code, balanced inline quotations
-and explicit `pasted_text`/`quoted_text`/`untrusted_text` blocks are excluded from
-classification. Known system-notification blocks are recognized at line starts;
-unmarked pasted prose cannot reliably be separated from an instruction.
-The original prompt still controls the separate search-required flag.
+The adjacent `_prompt-intent.py` helper recognizes the last case: known
+notification blocks, Markdown fences (including an unclosed fence) and blockquote
+lines with nothing around them, and conversational handoffs. Unmarked pasted prose
+cannot reliably be separated from a question, so it counts as one.
 
 The helper runs as an isolated standard-library Python process (`-I -S`), with
-no model, network, telemetry or private-history access. Missing or failing helper
-execution retains the generic reminder. Global, plugin-core, Codex and
-Claude-app installations carry the helper next to the shell hook.
-
-The [offline prompt routing baseline](prompt-routing-baseline.md) documents the
-current category behavior, diagnostic fixtures and independent-data requirements.
+no model, network, telemetry or private-history access. If it is missing or fails,
+the hook asks for the search. Global, plugin-core, Codex and Claude-app
+installations carry the helper next to the shell hook.
 
 Skipped when `TOOLKIT_HOOK_PROFILE=minimal`. The bundled `app/hooks.json`
 registers this command with `AI_TOOLKIT_HOOK_QUIET=1 AI_TOOLKIT_HOOK_FORMAT=json`.
@@ -248,8 +243,7 @@ that consume hidden context:
 
 That context is the proactive half of search-first enforcement; the paired
 `stop-search-check.sh` remains the corrective half. In plain-text mode,
-informational reminders are silent by default and require
-`AI_TOOLKIT_HOOK_VERBOSE=1`.
+the request is silent by default and requires `AI_TOOLKIT_HOOK_VERBOSE=1`.
 
 Codex-generated hooks intentionally run this script without
 `AI_TOOLKIT_HOOK_FORMAT=json` by default because Codex renders
@@ -269,7 +263,7 @@ a recovery prompt from repeatedly restarting the turn.
 | Script | `~/.softspark/ai-toolkit/hooks/track-usage.sh` |
 | Fires | Before Claude starts working on a submitted prompt |
 
-**Action:** Records skill invocations (slash commands like `/commit`, `/review`) to `~/.softspark/ai-toolkit/stats.json` for local usage analytics. Non-slash prompts are ignored. Stats writes are best-effort and stay silent if the local state path is not writable.
+**Action:** Records skill invocations (slash commands like `/commit`, `/review`) to `~/.softspark/ai-toolkit/stats.json` for local usage analytics. A plugin prefix is dropped (`/my-plugin:review` counts as `review`). Prompts that start with a file path and all other prompts are ignored. Stats writes are best-effort and stay silent if the local state path is not writable.
 
 ### PostToolUse (edit feedback) — `post-tool-use.sh`
 

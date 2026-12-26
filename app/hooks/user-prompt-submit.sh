@@ -3,7 +3,10 @@
 # Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
 # Source: https://github.com/softspark/ai-toolkit
 #
-# user-prompt-submit.sh — Lightweight prompt governance reminder before execution.
+# user-prompt-submit.sh — Ask for a knowledge-base search when a prompt needs one.
+#
+# Stays silent for every other prompt. Emits exactly when it arms the flag that
+# stop-search-check.sh reads, so the request and the later check never disagree.
 #
 # Fires on: UserPromptSubmit
 # Matcher: all
@@ -47,7 +50,7 @@ esac
 if [ "$(printf '%s' "$PROMPT_TEXT" | wc -w | tr -d ' ')" -le 1 ]; then
     PROMPT_IS_QUESTION=0
 fi
-SEARCH_INTENT=$(printf '%s' "$PROMPT_TEXT" | python3 -I -S "$(dirname "$0")/_prompt-intent.py" --search-required 2>/dev/null) || SEARCH_INTENT=yes
+SEARCH_INTENT=$(printf '%s' "$PROMPT_TEXT" | python3 -I -S "$(dirname "$0")/_prompt-intent.py" 2>/dev/null) || SEARCH_INTENT=yes
 [ "$SEARCH_INTENT" = "no" ] && PROMPT_IS_QUESTION=0
 
 if [ "$PROMPT_LEN" -gt 30 ] && \
@@ -55,30 +58,9 @@ if [ "$PROMPT_LEN" -gt 30 ] && \
    [ "${CLAUDE_SKIP_SEARCH_FIRST:-0}" != "1" ] && \
    ai_toolkit_has_search_provider; then
     { printf '%s\n%s\n' "$(date -u +%s)" "$PROMPT_TEXT" > "$FLAG"; } 2>/dev/null
+    hook_emit_context "UserPromptSubmit" "This project has a knowledge base. Search it (smart_query or hybrid_search_kb) before you answer."
 else
     { rm -f "$FLAG"; } 2>/dev/null
 fi
-
-if ai_toolkit_has_search_provider; then
-    CONTEXT_MSG="STOP. Execute Step 0 before responding: check your CLAUDE.md for search-first rules. If search-first rules exist and a search tool is available, call the required search tool NOW — before any other tool or text output."
-else
-    CONTEXT_MSG="Search-first note: no ai-toolkit search provider was detected, so search-first enforcement is advisory only. Use available local evidence; do not call unavailable RAG/MCP tools."
-fi
-
-# Classify only explicit intent for the reminder. The original prompt above
-# remains the source of truth for the independent search-required flag.
-PROMPT_CATEGORY=$(printf '%s' "$PROMPT_TEXT" | python3 -I -S "$(dirname "$0")/_prompt-intent.py" 2>/dev/null) || PROMPT_CATEGORY=none
-if [ "$PROMPT_CATEGORY" = "architecture" ]; then
-    CONTEXT_MSG="$CONTEXT_MSG
-UserPromptSubmit: task looks architectural or multi-step. Use plan mode, define success criteria, and validate before marking done."
-elif [ "$PROMPT_CATEGORY" = "debug" ]; then
-    CONTEXT_MSG="$CONTEXT_MSG
-UserPromptSubmit: debugging request detected. Gather evidence first, then propose the smallest safe fix and targeted tests."
-else
-    CONTEXT_MSG="$CONTEXT_MSG
-UserPromptSubmit: apply KB-first research, keep changes minimal, and update tests/docs when behavior changes."
-fi
-
-hook_emit_context "UserPromptSubmit" "$CONTEXT_MSG"
 
 exit 0

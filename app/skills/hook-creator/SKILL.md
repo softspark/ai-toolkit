@@ -21,7 +21,7 @@ Create a new Claude Code hook following ai-toolkit conventions.
 |-------|-----------|---------|-------------|
 | `SessionStart` | Session begins, resumes, or clears | `startup\|resume\|clear` | Context injection, rules reminder |
 | `SessionEnd` | Session is closing | any | Flush logs, save transcripts |
-| `UserPromptSubmit` | User submits a prompt | any | Prompt governance, usage tracking |
+| `UserPromptSubmit` | User submits a prompt | any | Search request, usage tracking |
 | `Notification` | Claude sends a notification | any | OS alerts, Slack pings |
 | `MessageDisplay` | Assistant message text streams in completed-line batches | none | Return `displayContent` to replace the rendered batch without changing the transcript |
 

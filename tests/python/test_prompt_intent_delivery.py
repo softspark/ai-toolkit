@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
 # Source: https://github.com/softspark/ai-toolkit
-"""Exercise prompt classification from installed assets, with a temporary HOME."""
+"""Exercise the search decision from installed assets, with a temporary HOME."""
 from __future__ import annotations
 
 import json
@@ -45,7 +45,7 @@ elif kind == "claude-app":
     ("codex-global", ".codex/ai-toolkit-hooks"),
     ("claude-app", "plugin/hooks"),
 ])
-def test_delivered_hook_classifies_with_its_adjacent_helper(
+def test_delivered_hook_decides_with_its_adjacent_helper(
     tmp_path: Path, kind: str, relative_hooks: str,
 ) -> None:
     home = tmp_path / "home"
@@ -54,7 +54,7 @@ def test_delivered_hook_classifies_with_its_adjacent_helper(
         "HOME": str(home), "USERPROFILE": str(home), "PATH": os.environ["PATH"],
         "PYTHONDONTWRITEBYTECODE": "1", "TOOLKIT_HOOK_PROFILE": "standard",
         "AI_TOOLKIT_HOOK_FORMAT": "json", "AI_TOOLKIT_HOOK_QUIET": "1",
-        "AI_TOOLKIT_SEARCH_FIRST": "off",
+        "AI_TOOLKIT_SEARCH_FIRST": "strict",
     }
     installed = subprocess.run(
         [sys.executable, "-c", INSTALL, str(ROOT / "scripts"), str(home), kind],
@@ -64,9 +64,10 @@ def test_delivered_hook_classifies_with_its_adjacent_helper(
     hook_dir = home / relative_hooks
     assert (hook_dir / "_prompt-intent.py").is_file()
 
-    for prompt, expected in (
-        ("Napraw błąd logowania", "debugging request detected"),
-        ('Opisz obraz: "designer ladybug"', "apply KB-first research"),
+    for prompt, search_expected in (
+        ("Napraw błąd logowania w panelu klienta", True),
+        # Only the helper recognizes this one; without it the hook would ask.
+        ("tak masz zgode na merge z --admin", False),
     ):
         result = subprocess.run(
             ["bash", str(hook_dir / "user-prompt-submit.sh")],
@@ -74,5 +75,8 @@ def test_delivered_hook_classifies_with_its_adjacent_helper(
             env=env, cwd=home, text=True, capture_output=True, timeout=10,
         )
         assert result.returncode == 0, result.stderr
-        context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
-        assert expected in context
+        if search_expected:
+            context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+            assert "Search it" in context
+        else:
+            assert result.stdout == ""

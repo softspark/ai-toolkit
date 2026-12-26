@@ -342,3 +342,54 @@ for prompt in prompts:
 PY
     [ "$status" -eq 0 ]
 }
+
+# Both hooks together: what the prompt hook asks for is what the Stop hook checks.
+submit_prompt() {
+    AI_TOOLKIT_HOOK_FORMAT=json AI_TOOLKIT_SEARCH_FIRST=strict run bash -c \
+        'jq -cn --arg p "$1" "{session_id:\"flow\",prompt:\$p}" | bash "$2/user-prompt-submit.sh"' _ "$1" "$HOOKS"
+    [ "$status" -eq 0 ]
+}
+
+stop_turn() {
+    AI_TOOLKIT_SEARCH_FIRST=strict run bash -c "echo '{\"session_id\":\"flow\"}' | bash '$HOOKS/stop-search-check.sh'"
+    [ "$status" -eq 0 ]
+}
+
+@test "search-first: a question that needs a search is asked for, then checked at Stop" {
+    submit_prompt "how does the hooks dedup logic treat two identical entries?"
+    [[ "$output" == *"Search it (smart_query or hybrid_search_kb)"* ]]
+    stop_turn
+    [[ "$output" == *'"block"'* ]]
+    # Blocks once, then lets the turn end.
+    stop_turn
+    [ -z "$output" ]
+}
+
+@test "search-first: a prompt that needs no search passes both hooks silently" {
+    submit_prompt "tak masz zgode na merge z --admin"
+    [ -z "$output" ]
+    stop_turn
+    [ -z "$output" ]
+}
+
+@test "search-first: after a search, a follow-up without a question is not asked again" {
+    submit_prompt "how does the hooks dedup logic treat two identical entries?"
+    bash -c "echo '{\"session_id\":\"flow\"}' | bash '$HOOKS/search-tracker.sh'"
+    stop_turn
+    [ -z "$output" ]
+    submit_prompt "Once you finish, I have another thing for you to check."
+    [ -z "$output" ]
+    stop_turn
+    [ -z "$output" ]
+}
+
+@test "search-first: an earlier search does not cover a new question" {
+    submit_prompt "how does the hooks dedup logic treat two identical entries?"
+    bash -c "echo '{\"session_id\":\"flow\"}' | bash '$HOOKS/search-tracker.sh'"
+    stop_turn
+    [ -z "$output" ]
+    submit_prompt "and where does the hooks dedup logic handle a missing matcher?"
+    [[ "$output" == *"Search it"* ]]
+    stop_turn
+    [[ "$output" == *'"block"'* ]]
+}
