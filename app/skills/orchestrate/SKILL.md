@@ -70,6 +70,11 @@ Each agent prompt MUST include:
 
 ## Step 3 — Synthesize
 
+Integrate the agents' work, then run the project's full test suite once on the
+result. The agents ran only the checks for their own files, so this run is yours.
+Decide on conflicting reports yourself, from the evidence: an agent's objection is
+a claim to check, not an order.
+
 After all agents complete, generate the Orchestration Report combining their findings.
 
 ## Available Agents

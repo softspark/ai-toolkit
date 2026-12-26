@@ -188,8 +188,8 @@ Keep each teammate's configured model and effort unless the user selected an ove
   Look for async issues, locking, concurrency, shared state."
 - Teammate 3 (debugger): "Investigate if [bug] is caused by [hypothesis C: configuration drift].
   Compare env vars, config files, recent changes, dependency versions."
-Have them talk to each other to challenge each other's theories.
-Report consensus when done.
+Have each test its own theory and try to disprove the others.
+Report the cause the evidence supports and what speaks against it. Agreement is not evidence.
 ```
 
 ## Common Rationalizations

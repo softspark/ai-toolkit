@@ -13,9 +13,7 @@ allowed-tools: Read
 NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
 ```
 
-If you haven't run the verification command in this message, you cannot claim it passes.
-
-Claiming work is complete without verification is dishonesty, not efficiency.
+A claim needs a result from after the last change to the code it covers. A result from earlier in the session counts if nothing it covers has changed since; if you are not sure, run it again.
 
 ## The Gate Function
 
@@ -23,14 +21,12 @@ Claiming work is complete without verification is dishonesty, not efficiency.
 BEFORE claiming any status or expressing satisfaction:
 
 1. IDENTIFY: What command proves this claim?
-2. RUN: Execute the FULL command (fresh, complete)
-3. READ: Full output, check exit code, count failures
+2. RUN: Run the command that proves this claim; the full suite once, at the end
+3. READ: Read the output, check exit code, count failures
 4. VERIFY: Does output confirm the claim?
    - If NO: State actual status with evidence
    - If YES: State claim WITH evidence
 5. ONLY THEN: Make the claim
-
-Skip any step = lying, not verifying
 ```
 
 ## When To Apply
@@ -40,8 +36,6 @@ Skip any step = lying, not verifying
 - ANY expression of satisfaction ("Great!", "Perfect!", "Done!")
 - ANY positive statement about work state
 - Committing, PR creation, task completion
-- Moving to next task
-- Delegating to agents
 
 ## Don't Assume It Exists
 
@@ -66,7 +60,7 @@ The same holds for checks. A gate that could not run (the linter, audit tool or 
 
 | Claim | Requires | Not Sufficient |
 |-------|----------|----------------|
-| Tests pass | Test command output: 0 failures | Previous run, "should pass" |
+| Tests pass | Test command output: 0 failures, from after the last change | A run from before the last change, "should pass" |
 | Linter clean | Linter output: 0 errors | Partial check, extrapolation |
 | Build succeeds | Build command: exit 0 | Linter passing, logs look good |
 | Bug fixed | Test original symptom: passes | Code changed, assumed fixed |
@@ -86,21 +80,9 @@ The same holds for checks. A gate that could not run (the linter, audit tool or 
 - Using "should", "probably", "seems to"
 - Expressing satisfaction before verification
 - About to commit/push/PR without verification
-- Trusting agent success reports without independent check
+- Trusting an agent's success report, or its objection, without an independent check
 - Relying on partial verification
 - Thinking "just this once"
-
-## Rationalization Prevention
-
-| Excuse | Reality |
-|--------|---------|
-| "Should work now" | RUN the verification |
-| "I'm confident" | Confidence is not evidence |
-| "Just this once" | No exceptions |
-| "Linter passed" | Linter is not compiler |
-| "Agent said success" | Verify independently |
-| "Partial check is enough" | Partial proves nothing |
-| "Different words so rule doesn't apply" | Spirit over letter |
 
 ## Pre-Completion Self-Audit
 
@@ -108,7 +90,7 @@ Before you type "done", run these fast yes/no gates over your own draft. Each on
 
 | Self-check | If the honest answer is "no" / "yes, I did" |
 |------------|---------------------------------------------|
-| Did I actually run the verification command this message, or am I asserting success from memory? | Run it now. Memory is not a test result. |
+| Do I have the command's output from after the last change to this code, or am I asserting success from memory? | Run it now. Memory is not a test result. |
 | Does every factual claim trace to output or a source I actually saw? | Cite the evidence, or cut the claim. |
 | Did I invent any path, filename, symbol, table, flag, or version number? | Verify it exists, or remove it. |
 | Did I quote file contents or an API signature I never opened? | Open and confirm, or stop quoting. |
@@ -127,7 +109,7 @@ WRONG:    "Should pass now" / "Looks correct"
 
 **Regression tests (TDD Red-Green):**
 ```
-CORRECT:  Write → Run (pass) → Revert fix → Run (MUST FAIL) → Restore → Run (pass)
+CORRECT:  Write the test → see it fail without the fix → see it pass with the fix
 WRONG:    "I've written a regression test" (without red-green verification)
 ```
 
@@ -176,7 +158,7 @@ This skill enforces **Constitution Art. VI.4 (Verify Before Claiming Done)**. Th
 
 Run the command. Read the output. THEN claim the result.
 
-This is non-negotiable.
+The full suite before a release or a merge to main is never skipped. The agent that integrates the work runs it.
 
 ## Sources
 The Gate Function and the common-failures table adapt

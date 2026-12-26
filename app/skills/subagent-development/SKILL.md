@@ -150,7 +150,7 @@ The spec reviewer checks:
 
 If **APPROVED**: proceed to quality review.
 
-If **issues found**: fix the issues (re-dispatch implementer with specific fix instructions or fix inline if trivial), then re-run spec review. Do not proceed to quality review until spec review passes.
+If **issues found**: judge them first (see 2f), then fix the valid ones (re-dispatch implementer with specific fix instructions or fix inline if trivial) and re-run spec review. Do not proceed to quality review until spec review passes.
 
 ### 2e. Quality Review (Stage 2)
 
@@ -166,7 +166,18 @@ The quality reviewer categorizes findings:
 
 After fixing any Critical issues, re-run quality review to confirm.
 
-### 2f. Mark Task Complete
+### 2f. Judge Findings Before Fixing
+
+A finding is a claim, not an order. Before you dispatch a fix, check each one
+against the code and mark it:
+
+- **valid**: goes to the implementer, quoted verbatim
+- **wrong**: not fixed; record the code or source that contradicts it
+- **deferred**: real, but not needed for this task; goes to the final review
+
+If you cannot show that a finding is wrong, treat it as valid.
+
+### 2g. Mark Task Complete
 
 Record:
 
@@ -175,14 +186,12 @@ Record:
 - Commit SHA (if commits were made)
 - Any concerns or suggestions deferred for later
 
-### 2g. Fix Loop Limits
+### 2h. Fix Loop Limits
 
 One fix round is one fix dispatch plus one re-review limited to the fix diff.
-A task gets at most 5 rounds (Constitution Art. I §4). Rounds 1–3 go back to
-the same implementer with the open findings quoted verbatim; rounds 4–5 go to a
-fresh implementer with the previous report, on a stronger model only if that
-route is already approved. Three consecutive rounds that fix nothing halt the
-loop early.
+A task gets at most 2 rounds. The first goes back to the same implementer with
+the valid findings quoted verbatim; the second goes to a fresh implementer with
+the previous report, on a stronger model only if that route is already approved.
 
 When the loop ends with findings still open, stop dispatching and rule on each:
 reviewer wrong, real but deferrable, or real and blocking. Record every ruling
@@ -191,10 +200,12 @@ silently, and never tell a reviewer what not to flag.
 
 ## Step 2.5 -- Final Branch Review
 
-After the last task, dispatch one reviewer over `$(git merge-base main HEAD)..HEAD`
+After the last task, run the project's full test suite once: you integrate the work,
+so this run is yours and no implementer's. Then dispatch one reviewer over `$(git merge-base main HEAD)..HEAD`
 and hand it the deferred findings, so it can decide which must be fixed before
 merge. Send everything it finds to a single fix agent (one wave, not one agent
-per finding), then run one re-review limited to that fix. List each ruling you
+per finding), then run one re-review limited to that fix and the full suite again,
+because the code has changed. List each ruling you
 made, and what it costs if it is wrong, under "Decisions made" in the report.
 
 ## Step 3 -- Summary Report
@@ -252,7 +263,7 @@ Rationale: quality-reviewing code that does the wrong thing wastes everyone's ti
 
 If you observe any of these, stop and correct course:
 
-- **Skipping reviews**: Every task gets both reviews. No exceptions, regardless of task size
+- **Skipping reviews**: Every task is reviewed. A small mechanical task (rename, move, config value) may get one review that covers both spec and quality
 - **Proceeding with unfixed Critical issues**: Critical means critical. Fix before moving on
 - **Dispatching multiple implementers in parallel**: Tasks are sequential. The next implementer needs to see the previous task's completed state
 - **Implementer modifying files outside its scope**: Re-dispatch with explicit constraints
@@ -267,7 +278,7 @@ If you observe any of these, stop and correct course:
 [ ] Implementer status handled per protocol
 [ ] Spec review passed (all requirements met, nothing extra, nothing missing)
 [ ] Quality review passed (no Critical issues)
-[ ] Fix rounds within the limit of 5; open findings ruled on and recorded
+[ ] Findings judged before fixing; fix rounds within the limit of 2; rulings recorded
 [ ] Task marked complete with file list and notes; checkpoint appended
 ```
 

@@ -284,7 +284,7 @@ Agent(subagent_type="documenter",            prompt="Write architecture note + s
 ## Step 5 — Exit gate
 
 Workflow is NOT done until:
-- [ ] Tests pass
+- [ ] You ran the project's full test suite once on the integrated result, and it passes. The agents ran only the checks for their own files, so this run is yours
 - [ ] Documentation updated in `kb/`
 - [ ] Postmortem written (incident-response only)
 - [ ] Plan archived to `kb/history/completed/` with `status: completed` (`validate.py --strict` checks it)
@@ -294,4 +294,4 @@ Workflow is NOT done until:
 Before implementation:
 - What could go wrong?
 - Hidden costs / tech debt?
-- At least 3 alternatives considered?
+- If the decision has real trade-offs: which options could win, and why this one?
