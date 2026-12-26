@@ -84,9 +84,11 @@ diff <(grep -oE 'scripts/generate_[a-z_]+\.py' kb/reference/supported-tools-regi
 
 ---
 
-## Phase 0: Pre-Commit & Pre-Push (2 min)
+## Phase 0: Before `main`
 
-Run these commands **before every commit and push to main**. No GitHub
+Run these commands once, on the final state of the change, **before it reaches
+`main`**. Commits on a branch need only the tests for what they change
+(`sop-pre-commit.md`). No GitHub
 workflow tests pushes; the release script validates counts at tag time but does
 NOT regenerate for you — you must do it locally.
 

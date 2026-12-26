@@ -307,4 +307,4 @@ must hold against more than a mistake.
 ## Related
 
 - [Hooks Catalog](../reference/hooks-catalog.md)
-- [Pre-Commit Gate](sop-pre-commit.md)
+- [Gate Before Main](sop-pre-commit.md)

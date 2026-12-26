@@ -14,7 +14,7 @@ Shared AI development toolkit for Claude Code, Claude Chat/Cowork, and 11 editor
 ## CRITICAL: Documentation & Count Accuracy
 **Every change to skills, agents, hooks, or editors MUST be reflected in ALL docs:**
 README.md, AGENTS.md, ARCHITECTURE.md, package.json, plugin.json, skills-catalog.md, architecture-overview.md, llms.txt.
-Run `python3 scripts/validate.py --strict` + `python3 scripts/audit_skills.py --ci` before every commit.
+Run `python3 scripts/validate.py --strict` + `python3 scripts/audit_skills.py --ci` once on the final state, before it reaches `main`.
 When you touch any `app/hooks/*.sh`, ALSO run `shellcheck --severity=warning app/hooks/*.sh` — it is NOT part of `validate.py` or `npm test`. No GitHub workflow runs tests or lint: CI only publishes a tag, and every gate (ShellCheck included) runs locally in `npm run release -- X.Y.Z` (`scripts/release.sh`, see `kb/procedures/sop-release.md`).
 Stale counts = broken user trust. This is non-negotiable.
 

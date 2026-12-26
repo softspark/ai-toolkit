@@ -41,10 +41,10 @@ Plan and execute code refactoring.
 
 ## Safety Rules
 
-- Run tests before refactoring
+- Run the full suite before refactoring
 - Make atomic commits
 - Preserve behavior (no feature changes)
-- Run tests after each step
+- Run the tests for the changed code after each step, and the full suite once at the end
 - Don't mix refactoring with features
 
 ## Output Format

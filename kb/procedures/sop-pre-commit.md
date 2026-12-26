@@ -1,15 +1,15 @@
 ---
-title: "SOP: Pre-Commit Gate"
+title: "SOP: Gate Before Main"
 category: procedures
 service: ai-toolkit
-tags: [pre-commit, quality-gate, shellcheck, bats, validation, secrets]
-version: "1.2.0"
+tags: [pre-commit, pre-merge, quality-gate, shellcheck, bats, validation, secrets]
+version: "2.0.0"
 created: "2026-09-02"
-last_updated: "2026-10-05"
-description: "The local gate to run before every commit to ai-toolkit: staged-file and secret scan, ShellCheck, Python syntax, toolkit validation, and the Bats suite. No GitHub workflow tests pushes, so this gate is what keeps main green between releases."
+last_updated: "2026-12-26"
+description: "The local gate to run once on the final state of a change, before it reaches main: staged-file and secret scan, ShellCheck, Python syntax, toolkit validation, and the Bats suite. No GitHub workflow tests pushes, so this gate is what keeps main green between releases."
 ---
 
-# SOP: Pre-Commit Gate
+# SOP: Gate Before Main
 
 ## Why this exists
 
@@ -19,8 +19,21 @@ turns the next release into a debug session.
 
 This gate is not a substitute for `sop-release.md`. That SOP gates
 a *tag* (`npm run release -- X.Y.Z` runs every check below plus the Linux
-container run); this one gates a *commit*. To run the full release gate on a
+container run); this one gates what reaches `main`. To run the full release gate on a
 branch without tagging: `npm run release -- X.Y.Z --gates-only`.
+
+## When to run it
+
+- **While you work and for each commit on a branch:** the tests for what you
+  changed, and check 1 below for secrets and large files. The fallback Git hook
+  (`scripts/install_git_hooks.py`) scans every commit for conflict markers and
+  runs the linter and type check. It never runs the test suite.
+- **Before the change reaches `main`:** all five checks, once, on the final state.
+  A commit made directly on `main` is such a state. Repeat them only after a fix.
+
+This is the project's gate under the general rule in
+`app/rules/common/git-workflow.md`. A project that sets stricter gates in its own
+files wins over that rule.
 
 ## Prerequisites
 

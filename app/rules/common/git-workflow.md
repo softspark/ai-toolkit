@@ -1,7 +1,7 @@
 ---
 language: common
 category: git-workflow
-version: "2.0.0"
+version: "2.1.0"
 ---
 
 # Git Workflow Rules
@@ -19,13 +19,13 @@ Solo-safe core: everything here holds whether one person or twenty merge into
 ## Commit Practices
 - Commit small, atomic changes. One commit = one logical change.
 - Never commit: secrets, `.env` files, build artifacts, large binaries.
-- `main` is always deployable: run the project's gates before every commit that lands there.
+- `main` is always deployable: run the project's full gates once, on the final state, before it reaches `main`. A project that sets stricter gates in its own files wins.
 
 ## Tags and Releases
 - Use semantic versioning: MAJOR.MINOR.PATCH.
 - Tag releases: `git tag v1.2.3`. Automate changelog from commits.
 
 ## Recovery
-- Use `git stash` for WIP, not unfinished commits.
+- Keep unfinished work in a commit on your branch. All worktrees share one stash.
 - Prefer `git revert` over `git reset --hard` on shared branches.
 - Never force-push to `main` or shared branches.
