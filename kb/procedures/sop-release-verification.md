@@ -3,9 +3,9 @@ title: "SOP: Release Verification"
 category: procedures
 service: ai-toolkit
 tags: [sop, verification, release, smoke-test, install, update, qa, provenance, sarif]
-version: "1.9.1"
+version: "1.9.2"
 created: "2026-04-08"
-last_updated: "2026-10-08"
+last_updated: "2026-12-26"
 description: "End-to-end smoke test after installing or updating @softspark/ai-toolkit. Verifies CLI, native Codex and GitHub Copilot surfaces, Claude app export, doctor, validation, tests, eject, provenance, SARIF, and per-skill permissions."
 ---
 
@@ -185,6 +185,24 @@ ai-toolkit doctor
 
 If doctor detects problems: `ai-toolkit doctor --fix` auto-repairs
 (broken symlinks, non-executable hooks, missing scripts, missing llms-full.txt).
+
+### Driving a hook by hand
+
+Run the command from `~/.claude/settings.json`, not the script path. The installer
+registers some hooks with `AI_TOOLKIT_HOOK_FORMAT=json` (see `app/hooks.json`), and
+without it those hooks print nothing and exit 0, which looks like a defect.
+
+```bash
+CMD="$(jq -r '.hooks.PostToolUse[].hooks[].command | select(contains("/loop-guard.sh"))' \
+  "$HOME/.claude/settings.json")"
+for i in 1 2 3; do
+  printf '%s' '{"session_id":"smoke","tool_name":"Bash","tool_input":{"command":"git status"}}' | sh -c "$CMD"
+done
+```
+
+- [ ] `$CMD` starts with `AI_TOOLKIT_HOOK_FORMAT=json`
+- [ ] The third run prints JSON with `additionalContext` ("Loop guard: ..."); the
+      first two print nothing
 
 ---
 

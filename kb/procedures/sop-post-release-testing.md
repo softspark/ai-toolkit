@@ -3,9 +3,9 @@ title: "SOP: Post-Release Testing"
 category: procedures
 service: ai-toolkit
 tags: [sop, post-release, smoke-test, npm, sandbox, plugin-pack, provenance, isolation]
-version: "1.2.3"
+version: "1.2.4"
 created: "2026-07-26"
-last_updated: "2026-11-18"
+last_updated: "2026-12-26"
 description: "Smoke-test a published @softspark/ai-toolkit npm artifact in a disposable container or VM with its default HOME, no host settings or credential mounts, host-side configuration fingerprints, and retained evidence. Covers provenance, CLI, doctor, installed skill scripts, scanner wiring, and the plugin-pack lifecycle."
 ---
 
@@ -296,12 +296,22 @@ find "$HOME/.softspark/ai-toolkit" -path '*<pack>*'   # what actually landed
 - [ ] For a binary pack: the binary runs and reports the pinned upstream version
 - [ ] The hook is registered in `~/.claude/settings.json` with the pack's `_source`
 
-**Does it do its job?** Presence is not function. Drive the hook directly:
+**Does it do its job?** Presence is not function. Drive the hook with the command
+the installer registered, not with the bare script path:
 
 ```bash
-printf '%s' '{"tool_name":"Bash","tool_input":{"command":"git status"}}' \
-  | bash "$HOME/.softspark/ai-toolkit/hooks/plugin-<pack>-<hook>.sh"
+CMD="$(jq -r '.hooks[][].hooks[].command | select(contains("plugin-<pack>-<hook>.sh"))' \
+  "$HOME/.claude/settings.json" | head -1)"
+printf '%s' '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | sh -c "$CMD"
 ```
+
+**Silence from a bare script is not a defect.** Some core hooks are registered with
+`AI_TOOLKIT_HOOK_FORMAT=json` (see `app/hooks.json`: `user-prompt-submit.sh`,
+`loop-guard.sh`, `secret-column-check.sh`). Without that variable they print nothing
+and exit 0. Do not add it to a hook that is registered without it: `quality-gate.sh`
+and `test-cohesion.sh` then leave out their message to the user. The registered
+command is right in both cases. A worked example is in
+[Release Verification](sop-release-verification.md#driving-a-hook-by-hand).
 
 **Update path:**
 
