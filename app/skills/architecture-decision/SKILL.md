@@ -14,7 +14,7 @@ There are no "best solutions", only solutions with the right set of trade-offs f
 ## Decision Making Process (RFD / RFC)
 1. **Context**: What is the problem? Why now?
 2. **Constraints**: Budget, Time, Skillset, Legacy.
-3. **Options**: Propose at least 3 viable options.
+3. **Options**: Propose the options that could win, including "status quo / do nothing" when it could.
 4. **Trade-off Analysis**: Compare constraints vs options.
 5. **Recommendation**: Choose one and justify.
 
@@ -56,7 +56,7 @@ We will use PostgreSQL 16.
 
 ## Rules
 
-- **MUST** present at least 3 viable options, including "status quo / do nothing" when relevant
+- **MUST** present every option that could win, including "status quo / do nothing" when relevant; do not add one only to fill the table
 - **MUST** state constraints (budget, time, team skillset, legacy) **before** enumerating options — options without constraints are arbitrary
 - **NEVER** recommend an option without explicitly naming its failure mode and what would trigger revisiting the decision
 - **CRITICAL**: the output is a document (ADR / RFC / RFD), not code changes. Code work belongs in `/plan` or `/refactor-plan`.

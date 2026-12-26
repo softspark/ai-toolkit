@@ -90,8 +90,8 @@ Three modes govern conversational response length. Default applies always; `conc
 
 Mode rules live in this skill's `modes/` directory. Read the file matching the active mode:
 
-- `modes/concise.md`: bullet-first, no preamble, max 3-sentence prose blocks
-- `modes/strict.md`: telegraphic, no prose blocks, only lists/tables/code
+- `modes/concise.md`: answer first, no preamble, full sentences
+- `modes/strict.md`: shortest form, lists/tables/code, grammar intact
 
 ### Activation
 

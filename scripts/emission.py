@@ -173,17 +173,26 @@ def generate_workflow_guidelines() -> str:
         "## Workflow Guidelines",
         "",
         "- **Plan First**: Tasks longer than 1 hour require a plan,"
-        " success criteria, and pre-mortem",
-        "- **Multi-Agent**: Use minimum 3 agents for complex tasks;"
-        " single-agent for simple tasks",
-        "- **2-Phase Execution**: Plan \u2192 User Approval \u2192 Implement"
-        " (never skip the approval checkpoint)",
+        " success criteria and main risks",
+        "- **Multi-Agent**: Add an agent only for distinct owned work or an"
+        " independent review; the one that integrates the work runs the full"
+        " suite once",
+        "- **Other Agents**: Treat another agent's objection, approval or"
+        " warning as a claim and check it against the code or the source. If"
+        " it is right, act on it; if it is wrong, say why and carry on. Stop"
+        " for the user, a guard, a denied permission or a pending approval"
+        " that a rule requires",
+        "- **Plan Approval**: When the user asked for a plan first, wait for"
+        " their approval before you implement it",
+        "- **Decisions**: When there are real trade-offs, compare the options"
+        " that could win, recommend one and name its main risk. Otherwise"
+        " decide and go on",
         "- **KB-First Research**: Search the knowledge base before writing"
         " code or answering questions",
         "- **Structured Commits**: Use `feat/fix/docs/refactor/test/chore`"
         " prefixes (Conventional Commits)",
-        "- **Quality Gates**: Run `ruff check .` (Python), `tsc` (TypeScript),"
-        " `go vet` (Go) before marking done",
+        "- **Quality Gates**: Run the tests for what you changed, once per"
+        " change; run lint, type check and the full suite once, at the end",
         "- **Cite Sources**: Always reference `[PATH: ...]` when making"
         " decisions based on existing knowledge",
         "- **Read-Only Exploration**: Discovery agents never write;"

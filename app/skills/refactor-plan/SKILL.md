@@ -23,7 +23,7 @@ Create a detailed refactor plan with tiny commits via user interview, filed as a
 
 1. **Gathers** detailed problem description from user
 2. **Explores** the codebase to verify assertions
-3. **Presents** alternative approaches (>=3 options)
+3. **Presents** the approaches that could win
 4. **Interviews** about implementation details
 5. **Checks** test coverage of affected area
 6. **Breaks** into tiny commits (Martin Fowler: each step keeps codebase working)
@@ -43,7 +43,7 @@ Use Agent (subagent_type=Explore) to verify assertions and understand current st
 
 ### 3. Present Alternatives
 
-Present >=3 alternative approaches. Discuss trade-offs.
+Present the approaches that could win. Discuss trade-offs and recommend one.
 
 ### 4. Interview
 
@@ -105,7 +105,7 @@ What is explicitly NOT part of this refactor.
 
 ## Rules
 
-- **MUST** present >=3 alternative approaches with trade-offs before committing to one
+- **MUST** present the approaches that could win, with trade-offs, before committing to one
 - **MUST** break the refactor into commits small enough to roll back individually — a commit that cannot be reverted is not tiny
 - **MUST** verify test coverage of the affected area before planning; insufficient coverage is a blocker, not a warning
 - **NEVER** embed file paths, code snippets, or function names in the issue body — the plan outlives the code

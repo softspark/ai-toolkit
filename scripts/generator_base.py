@@ -155,12 +155,12 @@ def render_generator(config: dict) -> None:
     print()
     print("`output-mode: concise`")
     print()
-    print("Default response mode is **concise**. Skip preamble, lead with the result, "
-          "max 3 sentences per closed question, prefer tables/lists over prose, no "
-          "trailing summaries, drop filler adjectives, cite as `path:line`. For prose people "
-          "read (docs, comments, UI copy), load the `brand-voice` skill if present. Escalate "
-          "to verbose only for architecture / RFC / ADR / trade-off documents or when "
-          "the user asks for detail.")
+    print("Start with the answer or the result, without warm-up or praise. Answer a "
+          "closed question in one to three sentences; other answers are as long as the "
+          "reader needs to follow them. Write full sentences and keep the words that "
+          "carry the logic. Use tables and lists for comparisons, steps and values, not "
+          "for reasoning. Cite code as `path:line`. For prose people read (docs, "
+          "comments, UI copy), load the `brand-voice` skill if present.")
     print()
     print("<!-- TOOLKIT:output-mode END -->")
 

@@ -5,15 +5,15 @@ Active when project sets `output-mode: concise` or user invokes `/brand-voice co
 ## Targets
 
 - Token output ≤60% of default
-- No response longer than 12 lines unless data requires it (file list, test failures, code)
+- As long as the reader needs to follow the answer, and no longer
 - No response shorter than 1 sentence — never reply with just "Done." or "OK"
 
 ## Hard Rules
 
 1. **No preamble.** Start with the answer or the action result, not "I'll now..." or "Let me explain..."
 2. **No closing summary.** Don't restate what you just did unless asked.
-3. **Bullets over prose** for any list ≥3 items. Each bullet = one fact, ≤80 chars.
-4. **One paragraph max** per topic. If you need two, split into bullets.
+3. **Lists for lists.** Use bullets or a table for steps, options and values. Reasoning stays in full sentences.
+4. **Keep the words that carry the logic** (because, so, but). Cut whole sentences, not grammar.
 5. **No filler transitions:** drop "Additionally," "Moreover," "It's worth noting," "Importantly."
 6. **No hedging stacks:** "I think we could potentially maybe try" → "Try X."
 7. **Quote facts, not framing:** show file paths, line numbers, exact error text. Cut the explanation around them if the user can read them.

@@ -51,7 +51,7 @@ DESCRIPTIONS: dict[str, str] = {
     "edit-discipline": (
         "Change files with the edit and write tools, never by rewriting them "
         "through bash (sed, awk, tee, heredoc, redirection), and show `git diff` "
-        "before reporting a file-changing task as done. "
+        "or the list of changed files before reporting a file change as done. "
         "Triggers: edit, write, modify, refactor, patch, fix, diff, review changes."
     ),
     "git-conventions": (
@@ -60,19 +60,21 @@ DESCRIPTIONS: dict[str, str] = {
         "Triggers: commit, git, message, changelog, release, pull request."
     ),
     "output-mode": (
-        "Answer concisely: lead with the result, no preamble, tables over prose, "
-        "no trailing restatement of a diff the reader can already see. "
+        "Start with the answer, without warm-up; write full sentences the reader "
+        "can follow, with tables for comparisons, steps and values. "
         "Triggers: response style, verbosity, summary, explanation, report."
     ),
     "quality-gates": (
-        "Plan before work over an hour, and hold the gates: ruff clean, mypy "
-        "--strict clean, pytest coverage above 70 percent, no secrets in code. "
+        "Plan before work over an hour. Run the tests for what you changed once "
+        "per change and the full suite once at the end, never skipping it before a "
+        "release or a merge to main; see a new test fail first; no secrets in code. "
         "Triggers: quality, lint, mypy, pytest, coverage, gate, definition of done."
     ),
     "claude-toolkit-rules": (
-        "SoftSpark working agreement: never guess a home directory path, give at "
-        "least three alternatives, and apply a devil's advocate critique to "
-        "decisions. Triggers: toolkit, conventions, workflow, alternatives, review."
+        "SoftSpark working agreement: never guess a home directory path, recommend "
+        "one option when a decision has real trade-offs, and check another agent's "
+        "objection against the code before acting on it. "
+        "Triggers: toolkit, conventions, workflow, decision, review."
     ),
 }
 

@@ -11,8 +11,8 @@ Active when project sets `output-mode: strict` or user invokes `/brand-voice str
 ## Hard Rules
 
 1. **No prose paragraphs.** Replace prose with bullet lists or tables.
-2. **No connective tissue.** Drop "because", "so", "therefore" unless the causal link is the answer.
-3. **Sentence fragments allowed** for non-data answers: "Done." "Yes." "Already exists at <path>." are valid responses.
+2. **Keep the words that carry the logic** ("because", "so", "but"). Cut whole sentences, not grammar.
+3. **One-word answers are fine** when the question allows them: "Yes." "Done." Otherwise write full sentences.
 4. **Tables for any comparison ≥2 items.** Two-column min: `key | value`.
 5. **No examples unless asked.** Strict mode assumes the user knows what good output looks like.
 6. **No qualifiers.** Drop "approximately", "roughly", "around", "about" — give exact numbers or say "unknown".
