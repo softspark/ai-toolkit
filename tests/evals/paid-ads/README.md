@@ -28,3 +28,5 @@ python3 run.py report
 ```
 
 Each `run`, `grade` and `trigger` is a paid session. Nothing here runs in `npm test`.
+
+Results: [results-2026-12-26.md](results-2026-12-26.md).
