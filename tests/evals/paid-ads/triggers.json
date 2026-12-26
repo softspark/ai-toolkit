@@ -1,0 +1,10 @@
+[
+  {"say": "Sprawdź, dlaczego kampania w Google Ads przepala budżet, zaraz wkleję eksport.", "load": true},
+  {"say": "Our Facebook ads cost twice as much per purchase as last month. What should I check first?", "load": true},
+  {"say": "Napisz 15 nagłówków do reklamy w wyszukiwarce Google dla szkoły językowej w Gdyni.", "load": true},
+  {"say": "How much daily budget do I need on Meta for 30 leads a month at 40 zł each?", "load": true},
+  {"say": "Czy mogę wgrać listę klientów ze sklepu jako grupę odbiorców w reklamach?", "load": true},
+  {"say": "Check the meta tags and structured data of our landing page for SEO problems.", "load": false},
+  {"say": "Add an unsubscribe link to our newsletter e-mails in the Symfony app.", "load": false},
+  {"say": "Zaprojektuj model koszyka i kodów rabatowych w sklepie.", "load": false}
+]

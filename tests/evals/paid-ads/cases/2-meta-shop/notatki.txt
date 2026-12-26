@@ -1,0 +1,6 @@
+Sklep odzieżowy Butikolina, okres 28 listopada - 25 grudnia 2026.
+Cel: do 50 zł za zakup.
+Panel sklepu: 124 zamówienia w tym okresie, ze wszystkich źródeł.
+Google Analytics 4: 61 zakupów z ruchu z Meta.
+Interfejs API konwersji włączony w listopadzie przez wtyczkę, obok Piksela w GTM.
+Dzisiaj jest 26 grudnia 2026.

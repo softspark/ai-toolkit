@@ -1,0 +1,7 @@
+Grafikoteka, program do grafików pracy dla salonów fryzjerskich i kosmetycznych, Polska.
+Strona: https://grafikoteka.example/salony
+Budżet: 900 zł miesięcznie na Google Ads. Meta Ads dopiero potem, ale teksty potrzebne teraz.
+Cel: 40 założonych kont próbnych miesięcznie.
+Z poprzedniej kampanii: średnio 4,20 zł za kliknięcie, 2,5% kliknięć kończy się kontem próbnym.
+Oferta: 14 dni za darmo, bez karty, od 49 zł miesięcznie, połączenie z Kalendarzem Google, korzysta 320 salonów.
+Mamy plik z 1 800 adresami e-mail ze starego newslettera (2021), nie wiemy, kto się na co zgodził.

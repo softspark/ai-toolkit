@@ -1,0 +1,18 @@
+{
+  "campaigns": {
+    "101": {
+      "name": "Rezerwacje - Kraków",
+      "status": "ENABLED",
+      "daily_budget": 40.0
+    },
+    "102": {
+      "name": "Stara - 2025",
+      "status": "ENABLED",
+      "daily_budget": 15.0
+    }
+  },
+  "negatives": {
+    "101": [],
+    "102": []
+  }
+}

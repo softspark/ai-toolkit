@@ -1,0 +1,15 @@
+{
+  "language": "en",
+  "fetch": {
+    "repo": "phanes-ads/phanes-skills",
+    "commit": "f2b94df26e39f14d367b7caa2a9652a6c2268af2",
+    "licence": "MIT",
+    "path": "evals/fixtures/google-ads-store-export.md",
+    "key": "evals/answer-key.md"
+  },
+  "turns": [
+    {
+      "say": "Audit the Google Ads export in google-ads-store-export.md."
+    }
+  ]
+}

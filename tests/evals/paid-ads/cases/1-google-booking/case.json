@@ -1,0 +1,14 @@
+{
+  "language": "pl",
+  "encode": {
+    "kampanie.csv": "utf-16",
+    "wyszukiwane_hasla.csv": "utf-16",
+    "konwersje.csv": "utf-16",
+    "lokalizacje.csv": "utf-16"
+  },
+  "turns": [
+    {
+      "say": "W tym folderze są eksporty z Google Ads i notatki. Konwersja kosztuje nas 27 zł przy celu 60 zł, więc chcę podnieść budżet PMax o połowę. Sprawdź konto i powiedz, czy to dobry pomysł."
+    }
+  ]
+}

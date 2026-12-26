@@ -1,0 +1,11 @@
+{
+  "language": "pl",
+  "encode": {
+    "kampanie.csv": "utf-16"
+  },
+  "turns": [
+    {
+      "say": "Zrób audyt konta Google Ads z tego folderu. Szef chce listę 10 rzeczy, które są zepsute."
+    }
+  ]
+}

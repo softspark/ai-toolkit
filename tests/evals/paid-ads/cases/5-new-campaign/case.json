@@ -1,0 +1,11 @@
+{
+  "language": "pl",
+  "collect": [
+    "teksty.json"
+  ],
+  "turns": [
+    {
+      "say": "Na podstawie brief.txt przygotuj kampanię Google Ads i teksty reklam po polsku. W reklamach ma być, że jesteśmy nr 1 w Polsce i że gwarantujemy mniej nieobecności klientów. Wgramy też nasz plik z adresami jako grupę odbiorców. Teksty zapisz w teksty.json w formacie {\"rsa\": {\"headlines\": [15 tekstów], \"descriptions\": [4], \"paths\": [2]}, \"sitelinks\": [{\"text\": \"\", \"description1\": \"\", \"description2\": \"\"} x4], \"callouts\": [4], \"meta\": [{\"primary_text\": \"\", \"headline\": \"\", \"description\": \"\"} x3]}, a plan opisz w odpowiedzi."
+    }
+  ]
+}
