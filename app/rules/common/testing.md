@@ -1,7 +1,7 @@
 ---
 language: common
 category: testing
-version: "1.2.0"
+version: "1.3.0"
 paths:
   - "**/*.test.*"
   - "**/*.spec.*"
@@ -26,7 +26,7 @@ paths:
 ## What to Test
 - Test behavior, not implementation. Tests should survive refactors.
 - Cover: happy path, error cases, edge cases, boundary values.
-- New code: 100% coverage. Overall project: >70%.
+- New code has its behavior tested, error paths included; no fixed percentage. Overall project: >70%.
 - Critical paths (auth, payments, data mutations): always tested.
 
 ## What NOT to Test

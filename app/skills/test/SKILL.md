@@ -95,7 +95,7 @@ go test -v ./...                       # Verbose
 
 - Overall: >70%
 - Core modules: >80%
-- New code: 100% (for PRs)
+- New code: its behavior tested, error paths included; no fixed percentage
 
 ## Test Structure Convention
 

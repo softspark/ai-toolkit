@@ -47,7 +47,7 @@ tests/
 | Metric | Target |
 |--------|--------|
 | Coverage | >70% overall |
-| New code | 100% |
+| New code | Behavior tested, error paths included; no fixed percentage |
 | Core modules | >80% |
 | No flaky tests | 0 |
 
