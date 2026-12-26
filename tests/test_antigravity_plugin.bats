@@ -82,6 +82,50 @@ PY
     [ "$status" -eq 0 ]
 }
 
+@test "antigravity plugin: every bundled rule carries the trigger Antigravity requires" {
+    # agy drops a rule without a valid trigger, so the plugin's rules never applied.
+    archive="$AG_PLUGIN_TMP/plugin.zip"
+    python3 "$TOOLKIT_DIR/scripts/antigravity_plugin.py" export --output "$archive" >/dev/null
+    run python3 - "$TOOLKIT_DIR" "$archive" <<'PY'
+import sys, zipfile
+sys.path.insert(0, sys.argv[1] + "/scripts")
+from frontmatter import parse_frontmatter
+from generate_antigravity import VALID_TRIGGERS
+with zipfile.ZipFile(sys.argv[2]) as zf:
+    rules = {
+        name.rsplit("/", 1)[1]: parse_frontmatter(zf.read(name).decode()).get("trigger")
+        for name in zf.namelist() if name.startswith("ai-toolkit/rules/")
+    }
+assert rules
+missing = sorted(name for name, trigger in rules.items() if trigger not in VALID_TRIGGERS)
+assert not missing, missing
+assert rules["ai-toolkit-security.md"] == "always_on", rules
+assert rules["ai-toolkit-agents-and-skills.md"] == "model_decision", rules
+PY
+    echo "$output"
+    [ "$status" -eq 0 ]
+}
+
+@test "antigravity plugin: no bundled rule exceeds the size Antigravity truncates at" {
+    archive="$AG_PLUGIN_TMP/plugin.zip"
+    python3 "$TOOLKIT_DIR/scripts/antigravity_plugin.py" export --output "$archive" >/dev/null
+    run python3 - "$archive" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as zf:
+    rules = {name: zf.read(name) for name in zf.namelist() if name.startswith("ai-toolkit/rules/")}
+    skills = {name.split("/")[2] for name in zf.namelist() if name.startswith("ai-toolkit/skills/")}
+assert rules
+oversized = {name: len(content) for name, content in rules.items() if len(content) > 24000}
+assert not oversized, oversized
+# The plugin carries the skills themselves, not the workspace pointer skill.
+assert "ai-toolkit-skill-catalogue" not in skills
+index = rules["ai-toolkit/rules/ai-toolkit-agents-and-skills.md"].decode()
+assert "ai-toolkit-skill-catalogue" not in index
+PY
+    echo "$output"
+    [ "$status" -eq 0 ]
+}
+
 @test "antigravity plugin: verify rejects tampered hooks and path traversal" {
     archive="$AG_PLUGIN_TMP/plugin.zip"
     expanded="$AG_PLUGIN_TMP/expanded"

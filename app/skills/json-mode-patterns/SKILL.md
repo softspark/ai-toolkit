@@ -9,8 +9,9 @@ allowed-tools: Read
 # JSON Mode Patterns
 
 Use native JSON outputs through `output_config.format` for a structured response.
-Use `strict: true` on a tool when its arguments need constrained decoding.
-Forcing a tool call alone does not guarantee schema compliance.
+Use `strict: true` on a tool when its arguments must follow its schema.
+Forcing a tool call alone does not guarantee schema compliance. On Opus 5.6 and
+Sonnet 5.6 neither do JSON outputs or strict tools, so always validate locally.
 
 ## Native JSON response
 
@@ -82,6 +83,7 @@ do not silently disable thinking or change models to force a function call.
 ## Failure handling
 
 - Check `refusal` and `max_tokens` before parsing. Neither is a successful structured result.
+- On Opus 5.6 and Sonnet 5.6, a response that cannot match its schema stops with `schema_enforcement_failed` (a 400 error on Amazon Bedrock). Discard it and run none of its tool calls.
 - Retry only within the caller's approved attempt and token limits. Never increase a spending limit automatically.
 - Do not close truncated braces or extract the first regex-matched object and treat it as valid.
 - If a proxy lacks native structured outputs, parse the entire response and validate it locally; failure is an explicit error or review item.
@@ -100,8 +102,10 @@ is required. Check enum casing locally; avoid labels differing only by case.
 
 ## Sources and related skills
 
-Reviewed 2026-09-23:
+Reviewed 2026-09-23, the 5.6 behavior on 2026-12-26:
 - [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+- [Structured Outputs v2](https://claude.com/changelog/structured-outputs-v2)
+- [Stop reasons](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons)
 - [Strict tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use)
 
 Use `content-moderation-patterns` for decision routing and

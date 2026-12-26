@@ -192,14 +192,16 @@ LANG_COMMON_DESCRIPTION = (
 )
 
 
-def _agents_index() -> str:
+def _agents_index(
+    skills_note: str = f"Skills are listed by the `{POINTER_SKILL_NAME}` skill.",
+) -> str:
     """Agent personas only: skills are discovered natively from
     ``.agents/skills/``, and the guideline sections duplicate the always-on
     quality-standards and workflow rules, so neither is repeated here."""
     return (
         "# AI Toolkit Agents\n\n"
         "Specialized agent personas. Apply their expertise for relevant tasks. "
-        f"Skills are listed by the `{POINTER_SKILL_NAME}` skill.\n\n"
+        f"{skills_note}\n\n"
         f"{emit_agents_bullets()}\n"
     )
 
@@ -259,6 +261,15 @@ def build_rules(target_dir: Path, *,
     rules.update(build_language_rules(language_modules))
     rules.update(_registered_rules(target_dir, rules_dir, opt_in_rules))
     return {name: _activated(name, content_fn) for name, content_fn in rules.items()}
+
+
+def build_plugin_rules() -> dict[str, str]:
+    """Return the rules of the exported plugin, which bundles its own skills."""
+    rules = dict(STANDARD_RULES)
+    rules[AGENTS_INDEX_RULE] = partial(
+        _agents_index, "This plugin bundles the matching skills."
+    )
+    return {name: _activated(name, content_fn)() for name, content_fn in rules.items()}
 
 
 def _warn_oversized(rules: dict[str, callable]) -> None:

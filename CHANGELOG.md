@@ -9,17 +9,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-### Added
-
-- **New skill `paid-ads` for Google Ads and Meta Ads on small accounts.** It audits an
-  account from a CSV export or a screenshot, plans campaigns and writes ad texts, and
-  prepares account changes. "Not enough data to judge" is a normal answer, health and
-  evidence coverage are two separate numbers, and each platform fact carries its source
-  and the date of the check. A change needs a plan with before and after values and a yes
-  to that plan; new campaigns are created paused and nothing is deleted. `ads_math.py`
-  reads Polish and UTF-16 exports and does the arithmetic. The comparison with no skill
-  and with a public skill set is in `tests/evals/paid-ads/`.
-
 ### Changed
 
 - **Two common rules gain one line each.** `app/rules/common/testing.md` 1.2.0:

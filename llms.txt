@@ -30,6 +30,7 @@
 - [Ecosystem sync: 2026-12-06](kb/history/completed/ecosystem-sync-20261206.md)
 - [Ecosystem sync: 2026-12-18](kb/history/completed/ecosystem-sync-20261218.md)
 - [Ecosystem sync: 2026-12-21](kb/history/completed/ecosystem-sync-20261221.md)
+- [Ecosystem sync: 2026-12-26](kb/history/completed/ecosystem-sync-20261226.md)
 - [Editor support and delegation refresh](kb/history/completed/editor-and-delegation-refresh-20261001.md)
 - [Plan: Enterprise Config Inheritance — Multi-Repo Governance with `extends`](kb/history/completed/enterprise-config-inheritance-plan-20260412.md)
 - [Spike: F2 MCP Context Trim — Hook Feasibility & Path Decision](kb/history/completed/f2-mcp-trim-spike-20260504.md)
