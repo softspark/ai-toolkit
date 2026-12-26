@@ -1,6 +1,6 @@
 ---
 name: git-conventions
-description: "Conventional Commits only (feat, fix, docs, refactor, test, chore); no AI co-authorship trailer and no AI signature in a commit message. Triggers: commit, git, message, changelog, release, pull request."
+description: "Conventional Commits only (feat, fix, docs, refactor, test, chore); no AI co-authorship or signature. Triggers: commit message, changelog, release, pull request."
 effort: low
 user-invocable: false
 allowed-tools: Read

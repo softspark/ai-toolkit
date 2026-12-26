@@ -1,6 +1,6 @@
 ---
 name: quality-gates
-description: "Plan before work over an hour. Run the tests for what you changed once per change and the full suite once at the end, never skipping it before a release or a merge to main; see a new test fail first; no secrets in code. Triggers: quality, lint, mypy, pytest, coverage, gate, definition of done."
+description: "Plan work over an hour. Run the tests for a change once, and the full suite once at the end and before every release or merge to main; see a new test fail first; no secrets in code. Triggers: lint, mypy, pytest, coverage, definition of done."
 effort: low
 user-invocable: false
 allowed-tools: Read

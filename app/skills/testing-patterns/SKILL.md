@@ -1,6 +1,6 @@
 ---
 name: testing-patterns
-description: "Testing strategy: pyramid, AAA, mocks/fakes/stubs, flaky tests, coverage. Triggers: test, fixture, mock, stub, e2e, TDD, Playwright, Cypress, flaky, coverage, property-based."
+description: "Testing strategy: pyramid, AAA, mocks/fakes/stubs, flaky tests, coverage. Triggers: test, fixture, e2e, Playwright, Cypress, property-based."
 effort: medium
 user-invocable: false
 allowed-tools: Read

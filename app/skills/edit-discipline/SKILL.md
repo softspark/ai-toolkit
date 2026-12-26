@@ -1,6 +1,6 @@
 ---
 name: edit-discipline
-description: "Change files with the edit and write tools, never by rewriting them through bash (sed, awk, tee, heredoc, redirection), and show `git diff` or the list of changed files before reporting a file change as done. Triggers: edit, write, modify, refactor, patch, fix, diff, review changes."
+description: "Change files with the edit and write tools, never by rewriting them through bash (sed, awk, tee, heredoc, redirection), and show `git diff` or the changed files before reporting done. Triggers: edit, modify, patch, diff, review changes."
 effort: low
 user-invocable: false
 allowed-tools: Read

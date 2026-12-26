@@ -1,6 +1,6 @@
 ---
 name: autonomous-dev
-description: "Drives a brief, specification, issue or existing PR through implementation, review, tests and QA to a ready PR. Persists ownership, progress and commit-bound evidence for safe resumption. Use for autonomous software delivery or finishing an interrupted development run."
+description: "Drives a brief, specification, issue or PR through implementation, review, tests and QA to a ready PR, with saved progress. Use for autonomous software delivery or finishing an interrupted run."
 effort: high
 argument-hint: "[setup | run <task> | list | resume <run-id> | status <run-id>]"
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep

@@ -1,6 +1,6 @@
 ---
 name: brand-voice
-description: "Plain human voice for prose people read, in English and Polish: docs, README, release notes, UI copy, Jira and Confluence text. Rewrite, concise and strict modes. Triggers: documentation, README, content, comment, rewrite, humanize, sounds like AI, przepisz po ludzku, output-mode, voice, prose style."
+description: "Plain human voice for prose in English and Polish: docs, README, release notes, UI copy, Jira, Confluence. Rewrite, concise and strict modes. Triggers: content, comment, humanize, sounds like AI, przepisz po ludzku, output-mode, prose style."
 effort: medium
 user-invocable: true
 allowed-tools: Read, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/tells.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/measure.py *)

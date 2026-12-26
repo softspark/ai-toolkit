@@ -51,30 +51,30 @@ DESCRIPTIONS: dict[str, str] = {
     "edit-discipline": (
         "Change files with the edit and write tools, never by rewriting them "
         "through bash (sed, awk, tee, heredoc, redirection), and show `git diff` "
-        "or the list of changed files before reporting a file change as done. "
-        "Triggers: edit, write, modify, refactor, patch, fix, diff, review changes."
+        "or the changed files before reporting done. "
+        "Triggers: edit, modify, patch, diff, review changes."
     ),
     "git-conventions": (
         "Conventional Commits only (feat, fix, docs, refactor, test, chore); no "
-        "AI co-authorship trailer and no AI signature in a commit message. "
-        "Triggers: commit, git, message, changelog, release, pull request."
+        "AI co-authorship or signature. "
+        "Triggers: commit message, changelog, release, pull request."
     ),
     "output-mode": (
-        "Start with the answer, without warm-up; write full sentences the reader "
-        "can follow, with tables for comparisons, steps and values. "
+        "Start with the answer, no warm-up; write full sentences, with tables for "
+        "comparisons, steps and values. "
         "Triggers: response style, verbosity, summary, explanation, report."
     ),
     "quality-gates": (
-        "Plan before work over an hour. Run the tests for what you changed once "
-        "per change and the full suite once at the end, never skipping it before a "
-        "release or a merge to main; see a new test fail first; no secrets in code. "
-        "Triggers: quality, lint, mypy, pytest, coverage, gate, definition of done."
+        "Plan work over an hour. Run the tests for a change once, and the full "
+        "suite once at the end and before every release or merge to main; see a new "
+        "test fail first; no secrets in code. "
+        "Triggers: lint, mypy, pytest, coverage, definition of done."
     ),
     "claude-toolkit-rules": (
         "SoftSpark working agreement: never guess a home directory path, recommend "
-        "one option when a decision has real trade-offs, and check another agent's "
-        "objection against the code before acting on it. "
-        "Triggers: toolkit, conventions, workflow, decision, review."
+        "one option on real trade-offs, check another agent's objection against the "
+        "code. "
+        "Triggers: toolkit, conventions, decision."
     ),
 }
 

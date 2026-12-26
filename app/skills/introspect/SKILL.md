@@ -1,6 +1,6 @@
 ---
 name: introspect
-description: "Agent self-debugging and recovery. Use when stuck in loops, making repeated errors, or quality degrades. Triggers: introspect, self-debug, stuck, loop, why failing."
+description: "Agent self-debugging and recovery when stuck in a loop, repeating errors or losing quality. Triggers: introspect, self-debug, why failing."
 user-invocable: true
 effort: low
 argument-hint: "[symptom or 'stuck']"

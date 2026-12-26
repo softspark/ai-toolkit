@@ -1,6 +1,6 @@
 ---
 name: output-mode
-description: "Start with the answer, without warm-up; write full sentences the reader can follow, with tables for comparisons, steps and values. Triggers: response style, verbosity, summary, explanation, report."
+description: "Start with the answer, no warm-up; write full sentences, with tables for comparisons, steps and values. Triggers: response style, verbosity, summary, explanation, report."
 effort: low
 user-invocable: false
 allowed-tools: Read

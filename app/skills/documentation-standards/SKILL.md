@@ -1,6 +1,6 @@
 ---
 name: documentation-standards
-description: "KB conventions: YAML frontmatter, 10-category taxonomy (reference/howto/procedures/troubleshooting/best-practices/decisions/runbooks/planning/business/templates). Triggers: kb/, SOP, runbook, howto, frontmatter, knowledge base."
+description: "KB conventions: YAML frontmatter and the 10-category taxonomy (reference, procedures, decisions). Triggers: kb/, SOP, runbook, howto, frontmatter, knowledge base."
 effort: medium
 user-invocable: false
 allowed-tools: Read

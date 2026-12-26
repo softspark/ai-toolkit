@@ -1,6 +1,6 @@
 ---
 name: subagent-development
-description: "Executes plans via fresh subagents per task with two-stage review (spec → quality). Triggers: subagent execution, execute plan, fresh agent per task, spec compliance review."
+description: "Executes plans via a fresh agent per task with two-stage review (spec → quality). Triggers: subagent execution, execute plan, spec compliance review."
 user-invocable: true
 effort: high
 argument-hint: "[plan file or task description]"

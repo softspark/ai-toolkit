@@ -1,6 +1,6 @@
 ---
 name: claude-toolkit-rules
-description: "SoftSpark working agreement: never guess a home directory path, recommend one option when a decision has real trade-offs, and check another agent's objection against the code before acting on it. Triggers: toolkit, conventions, workflow, decision, review."
+description: "SoftSpark working agreement: never guess a home directory path, recommend one option on real trade-offs, check another agent's objection against the code. Triggers: toolkit, conventions, decision."
 effort: low
 user-invocable: false
 allowed-tools: Read

@@ -1,6 +1,6 @@
 ---
 name: kubernetes-patterns
-description: "Kubernetes manifests, Helm and Kustomize reviewed by failure mode: insecure pod defaults, privilege sprawl, resource starvation, fragile rollouts, network exposure, removed APIs. Triggers: Kubernetes, k8s, kubectl, manifest, Deployment, StatefulSet, Helm chart, Kustomize, RBAC, NetworkPolicy, Ingress, probe."
+description: "Kubernetes, Helm and Kustomize manifests by failure mode: insecure pods, privileges, resources, rollouts, network exposure, removed APIs. Triggers: k8s, kubectl, Deployment, StatefulSet, Helm chart, RBAC, NetworkPolicy, Ingress, probe."
 effort: medium
 user-invocable: false
 allowed-tools: Read

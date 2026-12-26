@@ -1,6 +1,6 @@
 ---
 name: deep-research
-description: "Multi-source web research methodology: retrieve-vs-answer gate, complexity-scaled search budget, query craft, primary-source preference, source-conflict skepticism, adversarial verification, attribution-without-reproduction. Triggers: deep research, multi-source, web research, synthesize sources, cross-reference, fact synthesis, source verification."
+description: "Multi-source web research methodology: primary sources, source conflicts, adversarial verification, attribution. Triggers: deep research, multi-source, web research, synthesize sources, cross-reference, fact synthesis, source verification."
 user-invocable: false
 allowed-tools: Read
 ---

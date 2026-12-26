@@ -1,6 +1,6 @@
 ---
 name: api-patterns
-description: "API design: naming, versioning, pagination, idempotency, OpenAPI, error contracts and safe retries. Triggers: API design, REST, GraphQL, OpenAPI, Swagger, error response, HTTP status, rate limit."
+description: "API design: naming, versioning, pagination, idempotency, error contracts, safe retries. Triggers: REST, GraphQL, OpenAPI, Swagger, error response, HTTP status, rate limit."
 effort: medium
 user-invocable: false
 allowed-tools: Read

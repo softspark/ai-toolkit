@@ -1,6 +1,6 @@
 ---
 name: ubiquitous-language
-description: "Extracts DDD ubiquitous language glossary, flags ambiguities, saves to UBIQUITOUS_LANGUAGE.md. Triggers: define domain terms, build glossary, harden terminology, DDD, domain model."
+description: "Extracts a DDD glossary into UBIQUITOUS_LANGUAGE.md, flags ambiguities. Triggers: define domain terms, build glossary, harden terminology, domain model."
 user-invocable: true
 effort: medium
 argument-hint: "[domain or context to extract terms from]"

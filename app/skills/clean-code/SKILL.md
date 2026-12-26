@@ -1,6 +1,6 @@
 ---
 name: clean-code
-description: "Code quality: meaningful names, SRP, DRY, small functions, guard clauses, refactoring. Triggers: clean code, naming, code smell, SRP, DRY, long function, god class, dead code."
+description: "Code quality: meaningful names, SRP, DRY, small functions, guard clauses. Triggers: clean code, code smell, long function, god class, dead code."
 effort: medium
 user-invocable: false
 allowed-tools: Read

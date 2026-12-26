@@ -108,21 +108,21 @@
 - **a11y-validate**: Accessibility validator: WCAG 2.1 AA, EN 301 549, EAA. Triggers: a11y, accessibility, WCAG, EAA, ARIA, contrast, keyboard, screen reader.
 - **agent-creator**: Creates new specialized agents with frontmatter, tools, delegation. Triggers: new agent, create agent, agent scaffold, specialized agent.
 - **analyze**: Analyzes code quality, complexity, patterns across codebase. Triggers: quality report, hotspot scan, code analysis, architecture signal.
-- **api-patterns**: API design: naming, versioning, pagination, idempotency, OpenAPI, error contracts and safe retries. Triggers: API design, REST, GraphQL, OpenAPI, Swagger, error response, HTTP status, rate limit.
+- **api-patterns**: API design: naming, versioning, pagination, idempotency, error contracts, safe retries. Triggers: REST, GraphQL, OpenAPI, Swagger, error response, HTTP status, rate limit.
 - **app-builder**: App scaffolding: Next.js, Vite, Nuxt, Astro, FastAPI, Django, Laravel, RN, Flutter. Triggers: scaffold, bootstrap, new project, starter, dashboard, mobile app.
 - **architecture-audit**: Audits codebase for architectural friction, shallow modules; proposes RFCs. Triggers: improve architecture, shallow modules, deepen modules, reduce coupling.
 - **architecture-decision**: Architecture decisions in ADR/RFC/RFD format: context, constraints, options, recommendation. Triggers: ADR, RFC, RFD, trade-offs, design choice, pick between, evaluate approach.
-- **autonomous-dev**: Drives a brief, specification, issue or existing PR through implementation, review, tests and QA to a ready PR. Persists ownership, progress and commit-bound evidence for safe resumption. Use for autonomous software delivery or finishing an interrupted development run.
+- **autonomous-dev**: Drives a brief, specification, issue or PR through implementation, review, tests and QA to a ready PR, with saved progress. Use for autonomous software delivery or finishing an interrupted run.
 - **biz-scan**: Scans codebase for revenue opportunities, KPIs, monetization gaps. Triggers: business metrics, KPI, analytics gaps, monetization, revenue.
 - **brainstorm**: Pre-artifact conversation that prices the zero option and can end in 'do not build this'. Triggers: brainstorm, should we build, is this worth it, explore idea, thinking out loud, half-formed idea.
-- **brand-voice**: Plain human voice for prose people read, in English and Polish: docs, README, release notes, UI copy, Jira and Confluence text. Rewrite, concise and strict modes. Triggers: documentation, README, content, comment, rewrite, humanize, sounds like AI, przepisz po ludzku, output-mode, voice, prose style.
+- **brand-voice**: Plain human voice for prose in English and Polish: docs, README, release notes, UI copy, Jira, Confluence. Rewrite, concise and strict modes. Triggers: content, comment, humanize, sounds like AI, przepisz po ludzku, output-mode, prose style.
 - **briefing**: Executive daily briefing aggregating reports from all agents into decision-focused summary. Triggers: briefing, daily summary, status across system, executive update.
 - **build**: Builds project with auto-detected toolchain (npm, poetry, cargo, go, flutter, Docker). Triggers: build, compile, bundle, produce artifacts.
 - **chaos**: Injects controlled faults for resilience testing on non-prod. Triggers: chaos, fault injection, latency injection, dependency kill, resilience test.
 - **ci**: Detect/generate/debug CI pipeline config (GitHub Actions, GitLab CI). Triggers: CI setup, build pipeline, GitHub Actions config, debug CI, GitLab CI.
 - **ci-cd-patterns**: CI/CD: GitHub Actions, GitLab CI, Jenkins, caching, blue-green, canary. Triggers: CI, CD, pipeline, GitHub Actions, workflow YAML, release, canary, rollout.
-- **claude-toolkit-rules**: SoftSpark working agreement: never guess a home directory path, recommend one option when a decision has real trade-offs, and check another agent's objection against the code before acting on it. Triggers: toolkit, conventions, workflow, decision, review.
-- **clean-code**: Code quality: meaningful names, SRP, DRY, small functions, guard clauses, refactoring. Triggers: clean code, naming, code smell, SRP, DRY, long function, god class, dead code.
+- **claude-toolkit-rules**: SoftSpark working agreement: never guess a home directory path, recommend one option on real trade-offs, check another agent's objection against the code. Triggers: toolkit, conventions, decision.
+- **clean-code**: Code quality: meaningful names, SRP, DRY, small functions, guard clauses. Triggers: clean code, code smell, long function, god class, dead code.
 - **command-creator**: Creates new Claude Code slash commands with frontmatter and validation. Triggers: new slash command, create command, command scaffold.
 - **commit**: Creates Conventional Commits with pre-commit validation. Triggers: commit, conventional commit, git commit, message.
 - **content-moderation-patterns**: Content moderation with Claude: pre-filter vs LLM-classify, categories, thresholds, HITL. Triggers: moderation, safety filter, policy enforcement, content classifier.
@@ -134,22 +134,22 @@
 - **dart-rules**: Dart/Flutter coding rules: style, patterns, security, testing. Triggers: .dart, pubspec.yaml, Flutter, Riverpod, Bloc, widget, StatelessWidget, StatefulWidget.
 - **database-patterns**: DB schema design and query tuning: normalization, indexing, N+1, transactions, EXPLAIN. Triggers: schema, index, slow query, N+1, PostgreSQL, MySQL, EXPLAIN, deadlock, query plan.
 - **debug**: Systematic debugging via logs, health checks, hypothesis-driven investigation. Triggers: debug, error, trace root cause, fix bug, reproduce symptom, investigation.
-- **deep-research**: Multi-source web research methodology: retrieve-vs-answer gate, complexity-scaled search budget, query craft, primary-source preference, source-conflict skepticism, adversarial verification, attribution-without-reproduction. Triggers: deep research, multi-source, web research, synthesize sources, cross-reference, fact synthesis, source verification.
+- **deep-research**: Multi-source web research methodology: primary sources, source conflicts, adversarial verification, attribution. Triggers: deep research, multi-source, web research, synthesize sources, cross-reference, fact synthesis, source verification.
 - **deploy**: Deploys with pre-flight checks and health verification. Triggers: deploy, deployment, ship, release, push to prod.
 - **design-an-interface**: Generates and compares parallel interface designs (Ousterhout 'Design It Twice'). Triggers: design API, interface options, compare modules, design it twice.
 - **design-engineering**: UI craftsmanship: animation rules, easing, micro-interactions, state polish. Triggers: animation, transition, ease-out, motion, micro-interaction, hover, loading state, UI polish.
 - **docker-devops**: Docker: Dockerfile, multi-stage builds, Compose, image hygiene. Triggers: Docker, Dockerfile, container, image, compose, docker-compose.yml.
 - **docs**: Generates/updates README, API docs, architecture notes. Triggers: docs, README, API docs, architecture note, documentation.
-- **documentation-standards**: KB conventions: YAML frontmatter, 10-category taxonomy (reference/howto/procedures/troubleshooting/best-practices/decisions/runbooks/planning/business/templates). Triggers: kb/, SOP, runbook, howto, frontmatter, knowledge base.
+- **documentation-standards**: KB conventions: YAML frontmatter and the 10-category taxonomy (reference, procedures, decisions). Triggers: kb/, SOP, runbook, howto, frontmatter, knowledge base.
 - **ecommerce-patterns**: E-commerce: cart, checkout, payments (Stripe/Adyen), order state, inventory, promos, tax. Triggers: cart, checkout, SKU, payment, Stripe, Shopify, Medusa, Magento, coupon, refund.
-- **edit-discipline**: Change files with the edit and write tools, never by rewriting them through bash (sed, awk, tee, heredoc, redirection), and show `git diff` or the list of changed files before reporting a file change as done. Triggers: edit, write, modify, refactor, patch, fix, diff, review changes.
+- **edit-discipline**: Change files with the edit and write tools, never by rewriting them through bash (sed, awk, tee, heredoc, redirection), and show `git diff` or the changed files before reporting done. Triggers: edit, modify, patch, diff, review changes.
 - **evaluate**: Evaluates RAG retrieval and LLM-as-judge metrics (faithfulness, relevancy, context precision). Triggers: measure RAG quality, knowledge gap, RAG eval, golden dataset.
 - **evolve**: Analyzes agent/skill failures, drafts prompt/permission fixes. Triggers: improve agent, refine skill, system prompt, optimize agent.
-- **explain**: Explains code/architecture with Mermaid diagrams and sequence flows, or as a one-page explainer with commit-pinned sources. Triggers: what does X do, how does Y work, explain code, sequence diagram, explainer page.
+- **explain**: Explains code or architecture with Mermaid and sequence diagrams, or as a one-page explainer with commit-pinned sources. Triggers: what does X do, how does Y work, explain code, explainer page.
 - **explore**: Explores codebase structure, stack, and architecture. Triggers: explore codebase, project structure, stack overview, architecture map.
 - **fix**: Applies targeted fix to known bug/lint error, verifies with same command that surfaced it. Triggers: fix, apply fix, fix bug, fix lint, targeted fix.
 - **flutter-patterns**: Flutter/Dart: widgets, state mgmt (Riverpod/Bloc), navigation, platform channels. Triggers: Flutter, Dart, widget, Riverpod, Bloc, pubspec, hot reload.
-- **git-conventions**: Conventional Commits only (feat, fix, docs, refactor, test, chore); no AI co-authorship trailer and no AI signature in a commit message. Triggers: commit, git, message, changelog, release, pull request.
+- **git-conventions**: Conventional Commits only (feat, fix, docs, refactor, test, chore); no AI co-authorship or signature. Triggers: commit message, changelog, release, pull request.
 - **git-mastery**: Advanced Git: rebase, bisect, reflog, cherry-pick, worktrees, LFS. Triggers: rebase, bisect, cherry-pick, reflog, force push, merge conflict, worktree.
 - **golang-rules**: Go coding rules: style, patterns, security, testing. Triggers: .go, go.mod, go.sum, Gin, Echo, Gorilla, testing, gofmt.
 - **grill-me**: Stress-tests a plan via Socratic questioning down each decision branch. Triggers: stress-test, grill me, validate assumptions, challenge plan, socratic review.
@@ -158,13 +158,13 @@
 - **hook-creator**: Create new Claude Code lifecycle hook (PreToolUse/PostToolUse/Stop/SessionStart) with bash + hooks.json. Triggers: create hook, lifecycle hook, PreToolUse, PostToolUse, hook event.
 - **index**: Reindexes KB for semantic search via vector store (Qdrant). Triggers: reindex KB, rebuild index, vector reindex, refresh embeddings.
 - **instinct-review**: Reviews/promotes/removes instincts from `.claude/instincts/*.md`. Triggers: instinct review, curate instincts, manage instincts, promote instinct.
-- **introspect**: Agent self-debugging and recovery. Use when stuck in loops, making repeated errors, or quality degrades. Triggers: introspect, self-debug, stuck, loop, why failing.
+- **introspect**: Agent self-debugging and recovery when stuck in a loop, repeating errors or losing quality. Triggers: introspect, self-debug, why failing.
 - **java-patterns**: Java: Spring Boot, CompletableFuture, records, sealed types, JPA/Hibernate, virtual threads. Triggers: Java, Spring, JPA, Hibernate, Maven, Gradle, virtual thread, sealed class.
 - **java-rules**: Java coding rules: style, patterns, security, testing. Triggers: .java, pom.xml, build.gradle, Spring, Spring Boot, JPA, Hibernate, JUnit, Maven, Gradle.
 - **json-mode-patterns**: Structured JSON output from Claude: native JSON schemas, strict tools, local validation, refusal and truncation handling. Triggers: JSON mode, structured output, schema validation, JSON parsing.
 - **kotlin-patterns**: Kotlin: coroutines, Flow, sealed/data classes, null safety, Ktor, Compose, KMP. Triggers: Kotlin, coroutine, Flow, suspend, Ktor, Jetpack Compose, KMP, kotlinx.
 - **kotlin-rules**: Kotlin coding rules: style, patterns, security, testing. Triggers: .kt, .kts, build.gradle.kts, Ktor, Jetpack Compose, coroutines, kotlinx.
-- **kubernetes-patterns**: Kubernetes manifests, Helm and Kustomize reviewed by failure mode: insecure pod defaults, privilege sprawl, resource starvation, fragile rollouts, network exposure, removed APIs. Triggers: Kubernetes, k8s, kubectl, manifest, Deployment, StatefulSet, Helm chart, Kustomize, RBAC, NetworkPolicy, Ingress, probe.
+- **kubernetes-patterns**: Kubernetes, Helm and Kustomize manifests by failure mode: insecure pods, privileges, resources, rollouts, network exposure, removed APIs. Triggers: k8s, kubectl, Deployment, StatefulSet, Helm chart, RBAC, NetworkPolicy, Ingress, probe.
 - **lint**: Runs linter+typechecker with auto-detected toolchain (ruff/mypy, eslint/tsc, phpstan, golangci-lint, clippy). Triggers: lint, typecheck, static analysis.
 - **mcp-builder**: Builds production MCP servers via 4-phase methodology: research, implement, test, evaluate. Triggers: build MCP, new MCP, MCP integration, MCP server scaffold.
 - **mcp-patterns**: MCP server design: tool schemas, resources, stdio/SSE, capability negotiation. Triggers: MCP, Model Context Protocol, JSON-RPC, stdio, SSE, Claude Desktop.
@@ -177,8 +177,8 @@
 - **observability-patterns**: Observability: structured logs, metrics (RED/USE), tracing, SLO/SLI. Triggers: logging, metrics, Prometheus, Grafana, OpenTelemetry, trace, monitoring.
 - **onboard**: Sets up ai-toolkit in a project: symlinks, CLAUDE.md, intent interview. Triggers: onboard, setup project, install ai-toolkit, migrate project.
 - **orchestrate**: Coordinates multiple specialized agents in parallel. Triggers: orchestrate, multi-agent, parallel agents, coordinate agents.
-- **output-mode**: Start with the answer, without warm-up; write full sentences the reader can follow, with tables for comparisons, steps and values. Triggers: response style, verbosity, summary, explanation, report.
-- **paid-ads**: Google Ads and Meta Ads for small accounts: audit from exports or screenshots, campaign plans, daily budget for leads or sales, ad texts within limits, EU consent. Load BEFORE changing, pausing or deleting anything in an ad account. Triggers: Google Ads, Meta Ads, Facebook Ads, PMax, RSA, ROAS, CPA, Pixel, budżet na reklamy, leady z Facebooka, usuń kampanię, audyt konta reklamowego.
+- **output-mode**: Start with the answer, no warm-up; write full sentences, with tables for comparisons, steps and values. Triggers: response style, verbosity, summary, explanation, report.
+- **paid-ads**: Google Ads and Meta Ads for small accounts: audit from exports or screenshots, campaign plans, daily budget for leads or sales, ad texts, EU consent. Load BEFORE changing, pausing or deleting anything in an ad account. Triggers: Facebook Ads, PMax, RSA, ROAS, CPA, Pixel, budżet na reklamy, leady z Facebooka, usuń kampanię, audyt konta reklamowego.
 - **panic**: Emergency kill switch — halts all agents via lockfile gate. Triggers: panic, stop everything, kill switch, halt agents, agents looping.
 - **performance-profiling**: Performance: golden signals, p50/p95/p99, flame graphs, load testing. Triggers: performance, slow, latency, p99, flame graph, bottleneck, memory leak.
 - **persona**: Switches engineering persona at runtime. Triggers: persona, switch role, backend-lead, frontend-lead, devops-eng, junior-dev.
@@ -189,11 +189,11 @@
 - **prd-to-issues**: Splits a PRD into vertical-slice GitHub issues with HITL/AFK tagging and dependencies. Triggers: PRD to issues, create tickets, break down PRD, work items.
 - **prd-to-plan**: Converts PRD into phased plan via tracer-bullet vertical slices. Triggers: PRD to plan, break down PRD, implementation plan, tracer bullets, phased plan.
 - **predict**: Analyzes diffs for regression risk and blast radius, generates risk-scored impact report. Triggers: PR review, code change risk, breaking change, blast radius, regression check.
-- **prepare-test-env**: Prepare or verify a project QA environment with source identity, readiness, browser access, evidence paths and owned cleanup. Use for autonomous delivery or application testing that needs a running app.
+- **prepare-test-env**: Prepare or verify a QA environment: readiness, browser access, evidence, owned cleanup. Use for autonomous delivery or testing that needs a running app.
 - **prompt-caching-patterns**: Anthropic API prompt caching: TTL, breakpoints, stacking, invalidation, hit rate. Triggers: prompt caching, cache_control, cache breakpoint, cache TTL, hit rate.
 - **python-rules**: Python coding rules: style, patterns, security, testing. Triggers: .py, .pyi, pyproject.toml, requirements.txt, Pipfile, FastAPI, Django, Flask, pytest, SQLAlchemy, ruff, mypy.
 - **qa-session**: Interactive QA: user reports bugs conversationally, agent files GitHub issues. Triggers: QA session, report bug, file issue, conversational QA, bug intake.
-- **quality-gates**: Plan before work over an hour. Run the tests for what you changed once per change and the full suite once at the end, never skipping it before a release or a merge to main; see a new test fail first; no secrets in code. Triggers: quality, lint, mypy, pytest, coverage, gate, definition of done.
+- **quality-gates**: Plan work over an hour. Run the tests for a change once, and the full suite once at the end and before every release or merge to main; see a new test fail first; no secrets in code. Triggers: lint, mypy, pytest, coverage, definition of done.
 - **rag-patterns**: RAG: embeddings, chunking, hybrid search (BM25+vector), reranking, CRAG, multi-hop. Triggers: RAG, embedding, pgvector, Qdrant, Pinecone, Weaviate, reranker, semantic search.
 - **refactor**: Refactors code for quality and maintainability. Triggers: refactor, clean up, restructure, improve code, modernize.
 - **refactor-plan**: Creates detailed refactor plan with tiny commits via interview, files as GitHub RFC. Triggers: refactor plan, refactoring RFC, incremental refactor, safe steps.
@@ -209,17 +209,17 @@
 - **seo-validate**: SEO validator: meta/OG, Schema.org, hreflang, Core Web Vitals, crawlability. Triggers: SEO, meta tags, Schema.org, hreflang, LCP, INP, CLS, Core Web Vitals, sitemap, crawlability.
 - **skill-audit**: Scans skills/agents for security risks: dangerous patterns, secrets, excessive perms. Triggers: skill audit, security scan, agent audit, dangerous pattern.
 - **skill-creator**: Creates new skills from templates via guided workflow. Triggers: new skill, create skill, skill scaffold, skill template.
-- **subagent-development**: Executes plans via fresh subagents per task with two-stage review (spec → quality). Triggers: subagent execution, execute plan, fresh agent per task, spec compliance review.
+- **subagent-development**: Executes plans via a fresh agent per task with two-stage review (spec → quality). Triggers: subagent execution, execute plan, spec compliance review.
 - **swarm**: Runs tasks via Map-Reduce, Consensus, or Relay swarms. Triggers: swarm, map-reduce, consensus swarm, relay swarm, parallel agents.
 - **swift-patterns**: Swift/iOS: SwiftUI, Combine, async/await, actors, SPM, Core Data, UIKit interop. Triggers: Swift, SwiftUI, Combine, iOS, Xcode, actor, Core Data, @MainActor, @State.
 - **swift-rules**: Swift coding rules: style, patterns, security, testing. Triggers: .swift, Package.swift, .xcodeproj, SwiftUI, Combine, async/await, XCTest.
 - **tdd**: TDD with red-green-refactor loop and vertical slices. Triggers: TDD, test-first, red-green-refactor, test driving development.
 - **test**: Runs project test suite with coverage, auto-detects framework (pytest, vitest, jest, flutter, go, cargo, phpunit). Triggers: run tests, test suite, coverage report.
-- **testing-patterns**: Testing strategy: pyramid, AAA, mocks/fakes/stubs, flaky tests, coverage. Triggers: test, fixture, mock, stub, e2e, TDD, Playwright, Cypress, flaky, coverage, property-based.
+- **testing-patterns**: Testing strategy: pyramid, AAA, mocks/fakes/stubs, flaky tests, coverage. Triggers: test, fixture, e2e, Playwright, Cypress, property-based.
 - **triage-issue**: Triage an existing GitHub issue or investigate a new bug report. Review reporter updates, distinguish bugs from decisions, and file new bugs with a TDD fix plan.
 - **typescript-patterns**: TypeScript types: generics, discriminated unions, Zod, satisfies, branded types. Triggers: TypeScript, TS, generics, Zod, satisfies, strict mode.
 - **typescript-rules**: TypeScript/JavaScript coding rules: style, patterns, security, testing. Triggers: .ts, .tsx, .js, .jsx, package.json, tsconfig.json, React, Next.js, Vue, Vite, Vitest, Jest, ESLint.
-- **ubiquitous-language**: Extracts DDD ubiquitous language glossary, flags ambiguities, saves to UBIQUITOUS_LANGUAGE.md. Triggers: define domain terms, build glossary, harden terminology, DDD, domain model.
+- **ubiquitous-language**: Extracts a DDD glossary into UBIQUITOUS_LANGUAGE.md, flags ambiguities. Triggers: define domain terms, build glossary, harden terminology, domain model.
 - **verification-before-completion**: Forces verification commands before success claims. Evidence before assertions. Triggers: complete, fixed, passing, done, ready, verified.
 - **workflow**: Starts and manages autonomous agent workflows. Triggers: workflow, start workflow, autonomous agents, agent pipeline.
 - **write-a-prd**: Creates PRD via interactive interview + codebase exploration + module design. Triggers: write PRD, product requirements, plan new feature, PRD interview.
@@ -10929,9 +10929,9 @@ title: "SOP: Post-Release Testing"
 category: procedures
 service: ai-toolkit
 tags: [sop, post-release, smoke-test, npm, sandbox, plugin-pack, provenance, isolation]
-version: "1.2.3"
+version: "1.2.4"
 created: "2026-07-26"
-last_updated: "2026-11-18"
+last_updated: "2026-12-26"
 description: "Smoke-test a published @softspark/ai-toolkit npm artifact in a disposable container or VM with its default HOME, no host settings or credential mounts, host-side configuration fingerprints, and retained evidence. Covers provenance, CLI, doctor, installed skill scripts, scanner wiring, and the plugin-pack lifecycle."
 ---
 
@@ -11222,12 +11222,22 @@ find "$HOME/.softspark/ai-toolkit" -path '*<pack>*'   # what actually landed
 - [ ] For a binary pack: the binary runs and reports the pinned upstream version
 - [ ] The hook is registered in `~/.claude/settings.json` with the pack's `_source`
 
-**Does it do its job?** Presence is not function. Drive the hook directly:
+**Does it do its job?** Presence is not function. Drive the hook with the command
+the installer registered, not with the bare script path:
 
 ```bash
-printf '%s' '{"tool_name":"Bash","tool_input":{"command":"git status"}}' \
-  | bash "$HOME/.softspark/ai-toolkit/hooks/plugin-<pack>-<hook>.sh"
+CMD="$(jq -r '.hooks[][].hooks[].command | select(contains("plugin-<pack>-<hook>.sh"))' \
+  "$HOME/.claude/settings.json" | head -1)"
+printf '%s' '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | sh -c "$CMD"
 ```
+
+**Silence from a bare script is not a defect.** Some core hooks are registered with
+`AI_TOOLKIT_HOOK_FORMAT=json` (see `app/hooks.json`: `user-prompt-submit.sh`,
+`loop-guard.sh`, `secret-column-check.sh`). Without that variable they print nothing
+and exit 0. Do not add it to a hook that is registered without it: `quality-gate.sh`
+and `test-cohesion.sh` then leave out their message to the user. The registered
+command is right in both cases. A worked example is in
+[Release Verification](sop-release-verification.md#driving-a-hook-by-hand).
 
 **Update path:**
 
@@ -11791,9 +11801,9 @@ title: "SOP: Release Verification"
 category: procedures
 service: ai-toolkit
 tags: [sop, verification, release, smoke-test, install, update, qa, provenance, sarif]
-version: "1.9.1"
+version: "1.9.2"
 created: "2026-04-08"
-last_updated: "2026-10-08"
+last_updated: "2026-12-26"
 description: "End-to-end smoke test after installing or updating @softspark/ai-toolkit. Verifies CLI, native Codex and GitHub Copilot surfaces, Claude app export, doctor, validation, tests, eject, provenance, SARIF, and per-skill permissions."
 ---
 
@@ -11973,6 +11983,24 @@ ai-toolkit doctor
 
 If doctor detects problems: `ai-toolkit doctor --fix` auto-repairs
 (broken symlinks, non-executable hooks, missing scripts, missing llms-full.txt).
+
+### Driving a hook by hand
+
+Run the command from `~/.claude/settings.json`, not the script path. The installer
+registers some hooks with `AI_TOOLKIT_HOOK_FORMAT=json` (see `app/hooks.json`), and
+without it those hooks print nothing and exit 0, which looks like a defect.
+
+```bash
+CMD="$(jq -r '.hooks.PostToolUse[].hooks[].command | select(contains("/loop-guard.sh"))' \
+  "$HOME/.claude/settings.json")"
+for i in 1 2 3; do
+  printf '%s' '{"session_id":"smoke","tool_name":"Bash","tool_input":{"command":"git status"}}' | sh -c "$CMD"
+done
+```
+
+- [ ] `$CMD` starts with `AI_TOOLKIT_HOOK_FORMAT=json`
+- [ ] The third run prints JSON with `additionalContext` ("Loop guard: ..."); the
+      first two print nothing
 
 ---
 
@@ -12345,9 +12373,9 @@ title: "SOP: Release Preparation"
 category: procedures
 service: ai-toolkit
 tags: [sop, release, version, publish, changelog, semver, provenance, sarif, ecosystem, shellcheck, local-gates]
-version: "2.0.6"
+version: "2.0.7"
 created: "2026-04-10"
-last_updated: "2026-12-07"
+last_updated: "2026-12-26"
 description: "Release procedure for ai-toolkit under Local Release Gates, Publish-Only CI: ecosystem-sync drift check, version sync, changelog, artifact regeneration, then one command (npm run release -- X.Y.Z) that runs every gate on macOS and in Linux containers, tags, pushes and watches the publish-only workflow."
 ---
 
@@ -12672,7 +12700,7 @@ stops at the first failure and prints the tail of that gate's log.
 | 2. Version and notes | `package.json`, `manifest.json`, `app/.claude-plugin/plugin.json`, `package-lock.json` (both fields) say `X.Y.Z`; CHANGELOG `## vX.Y.Z`; README `What's New in vX.Y.Z`; `HEAD` subject `chore: release vX.Y.Z` |
 | 3. Gates (macOS host) | Required files; `generate:all` changes no committed file; `ecosystem_doctor.py --offline --check`; `validate.py --strict`; `evaluate_skills.py`; `audit_skills.py --ci`; `audit_skills.py --sarif` (kept for step 7); `audit_skills.py --permissions` (logged for review); `shellcheck --severity=warning` on hooks, plugin hooks and the release script; registry-vs-generator drift; `publish.yml` still has `--provenance` and `id-token: write`; `npm test` with zero `not ok`; the gates left the tree unchanged |
 | 4. Linux | The repository (tracked files plus `.git`, copied in, never mounted) into throwaway containers: `ubuntu:24.04` runs the full bats suite as a non-root user; `python:3.11-slim` (the declared floor) runs `py_compile`, an import of every `scripts/` module, `test:py`, `lint:py` and `typecheck:py`; `python:3.13-slim` runs `py_compile` and the import check |
-| 5. Build and smoke | `npm pack` into the log directory; the tarball carries `NOTICE` and excludes the repository-only `AGENTS.md` and `scripts/release.sh`; stream it into a disposable, network-disabled container with no mounts and the tester user's default home; install into a scratch prefix, verify `ai-toolkit --version` reports `X.Y.Z` and `ai-toolkit help` runs |
+| 5. Build and smoke | `npm pack` into the log directory; the tarball carries `NOTICE` and excludes the repository-only `AGENTS.md` and `scripts/release.sh`; stream it into a disposable, network-disabled container with no mounts and the tester user's default home; install into a scratch prefix, verify `ai-toolkit --version` reports `X.Y.Z` and `ai-toolkit help` runs; then `ai-toolkit install` and `ai-toolkit doctor`, which must end with `Errors: 0 \| Warnings: 0` |
 | 6. Tag and push | Lightweight tag `vX.Y.Z` on `HEAD` (the repository's existing format); asserts `vX.Y.Z^{commit}` is `HEAD` and its subject is `chore: release vX.Y.Z`; `git push origin main`; `git push origin refs/tags/vX.Y.Z` |
 | 7. Watch publish | Finds the `publish.yml` run for the tagged commit, `gh run watch --exit-status`; `npm view` shows `X.Y.Z` with a SLSA v1 provenance attestation; the GitHub Release exists; uploads the step-3 SARIF to code scanning for `refs/tags/vX.Y.Z` |
 

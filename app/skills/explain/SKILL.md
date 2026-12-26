@@ -1,6 +1,6 @@
 ---
 name: explain
-description: "Explains code/architecture with Mermaid diagrams and sequence flows, or as a one-page explainer with commit-pinned sources. Triggers: what does X do, how does Y work, explain code, sequence diagram, explainer page."
+description: "Explains code or architecture with Mermaid and sequence diagrams, or as a one-page explainer with commit-pinned sources. Triggers: what does X do, how does Y work, explain code, explainer page."
 user-invocable: true
 effort: medium
 argument-hint: "[file or module path]"

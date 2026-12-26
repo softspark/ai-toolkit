@@ -1,6 +1,6 @@
 ---
 name: paid-ads
-description: "Google Ads and Meta Ads for small accounts: audit from exports or screenshots, campaign plans, daily budget for leads or sales, ad texts within limits, EU consent. Load BEFORE changing, pausing or deleting anything in an ad account. Triggers: Google Ads, Meta Ads, Facebook Ads, PMax, RSA, ROAS, CPA, Pixel, budżet na reklamy, leady z Facebooka, usuń kampanię, audyt konta reklamowego."
+description: "Google Ads and Meta Ads for small accounts: audit from exports or screenshots, campaign plans, daily budget for leads or sales, ad texts, EU consent. Load BEFORE changing, pausing or deleting anything in an ad account. Triggers: Facebook Ads, PMax, RSA, ROAS, CPA, Pixel, budżet na reklamy, leady z Facebooka, usuń kampanię, audyt konta reklamowego."
 effort: medium
 user-invocable: true
 allowed-tools: Read, Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/ads_math.py *)

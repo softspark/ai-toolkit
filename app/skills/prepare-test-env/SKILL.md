@@ -1,6 +1,6 @@
 ---
 name: prepare-test-env
-description: "Prepare or verify a project QA environment with source identity, readiness, browser access, evidence paths and owned cleanup. Use for autonomous delivery or application testing that needs a running app."
+description: "Prepare or verify a QA environment: readiness, browser access, evidence, owned cleanup. Use for autonomous delivery or testing that needs a running app."
 effort: high
 argument-hint: "[project path] [run directory]"
 allowed-tools: Read, Write, Edit, Bash, Glob, Grep
