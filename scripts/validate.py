@@ -1897,6 +1897,46 @@ def validate_constitution_drift(tk_dir: Path, vr: ValidationResult) -> None:
     print()
 
 
+SCOPE_RULE_SOURCE = "app/rules/common/coding-style.md"
+SCOPE_RULE_COPIES = ("app/output-styles/golden-rules.md", "scripts/dir_rules_shared.py")
+# Article VI wording replaced in 6.10.0. A copy that still quotes it contradicts the constitution.
+RETIRED_REPAIR_WORDING = (
+    "discovered during a task",
+    "merely exposed it",
+    "directly adjacent to",
+    "directly-adjacent",
+)
+
+
+def validate_repair_rule_copies(tk_dir: Path, vr: ValidationResult) -> None:
+    """Article VI and the scope rule built on it must say the same thing everywhere."""
+    source = tk_dir / SCOPE_RULE_SOURCE
+    constitution = tk_dir / "app" / "constitution.md"
+    if not source.is_file() or not constitution.is_file():
+        return
+    print("## Repair Rule Copies")
+    _, _, section = source.read_text(encoding="utf-8").partition("## Scope of a Change\n")
+    shared = [line[2:] for line in section.splitlines() if line.startswith("- ")][:3]
+    before = vr.errors
+    if len(shared) < 3:
+        vr.error(f"{SCOPE_RULE_SOURCE} has no '## Scope of a Change' section with the three shared rules")
+    for name in SCOPE_RULE_COPIES:
+        copy = tk_dir / name
+        lines = copy.read_text(encoding="utf-8").splitlines() if copy.is_file() else []
+        present = {line[2:] for line in lines if line.startswith(("- ", "* "))}
+        for rule in shared:
+            if rule not in present:
+                vr.error(f"{name} differs from {SCOPE_RULE_SOURCE}: missing '{rule[:60]}...'")
+    for path in sorted((tk_dir / "app").rglob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        for phrase in RETIRED_REPAIR_WORDING:
+            if phrase in text:
+                vr.error(f"{path.relative_to(tk_dir)} quotes retired Article VI wording: '{phrase}'")
+    if vr.errors == before:
+        print("  OK: scope rule copies and Article VI wording agree")
+    print()
+
+
 def validate_content_quality(tk_dir: Path, vr: ValidationResult) -> None:
     """Check content quality: name matches directory, non-empty body."""
     print()
@@ -1945,6 +1985,7 @@ def _run_all_checks(tk_dir: Path, vr: ValidationResult) -> tuple[int, int, str]:
     validate_core_files(tk_dir, vr)
     actual_tests = validate_metadata_contracts(tk_dir, agent_count, skill_count, vr)
     validate_constitution_drift(tk_dir, vr)
+    validate_repair_rule_copies(tk_dir, vr)
     validate_content_quality(tk_dir, vr)
     return agent_count, skill_count, actual_tests
 

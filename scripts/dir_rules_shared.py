@@ -43,12 +43,15 @@ def rule_code_style() -> str:
 
 * Follow language-specific conventions: PEP 8 (Python), StandardJS/Prettier (TypeScript), gofmt (Go), rustfmt (Rust)
 * Use descriptive names: functions as verbs (`calculateTotal`), booleans as questions (`isValid`), constants as UPPER_SNAKE
-* Keep functions short — single responsibility, max ~30 lines
+* Keep functions short — single responsibility, max 50 lines
 * Prefer immutability: use `const`/`final`/`let` over mutable variables where possible
 * No magic numbers — extract to named constants
 * Avoid deep nesting (max 3 levels) — use early returns and guard clauses
 * DRY: extract shared logic only when used 3+ times; premature abstraction is worse than duplication
 * YAGNI: do not build features or abstractions for hypothetical future requirements
+* Every changed line traces to the request. Match the existing style; do not improve unrelated code, comments or formatting.
+* Fix in the same change what it breaks or makes unused, and any bug, missing test or stale doc in the code being changed (Constitution Art. VI).
+* Any other bug you find is neither dropped nor mixed into the change. Give it its own task or commit when you can; otherwise report it as an open defect with file, line and effect.
 """
 
 
@@ -61,9 +64,13 @@ def rule_testing() -> str:
 * Test behavior, not implementation — tests should survive refactoring
 * Use descriptive test names: `test_<what>_<when>_<expected>`
 * Prefer real dependencies over mocks at integration boundaries
-* Target >70% code coverage for new code
+* Target >70% code coverage
 * Never skip or disable tests without a linked issue explaining why
-* Run the full test suite before marking work as done
+* Run the tests for what you changed, once per change, and the full suite once, at the end. Never skip the full suite before a release or a merge to main
+* Run a passing check again only when the code it covers has changed since. Do not benchmark or compare old and new versions unless asked
+* See a new or changed test fail once without the change it guards. The limits above never cancel this run
+* A migration, a risky change or a bug that is hard to reproduce gets as much checking as it needs
+* Say "passes", "fixed" or "done" only with the command and the result that show it
 """
 
 
@@ -86,12 +93,12 @@ def rule_workflow() -> str:
     return """\
 # Workflow
 
-* Plan before implementing: tasks >1 hour need a plan, success criteria, and pre-mortem
+* Plan before implementing: tasks >1 hour need a plan, success criteria and main risks
 * Research before acting: check existing code and documentation before proposing changes
 * Use structured commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:` (Conventional Commits)
 * Prefer editing existing files over creating new ones to avoid file bloat
 * Read-only exploration first, then targeted changes — never explore and write simultaneously
-* Quality gates must pass before done: lint, type-check, tests green
+* Quality gates must pass before done: lint, type-check, tests green. Run them once, on the final state
 * Cite sources when making decisions based on existing knowledge or documentation
 * No destructive commands (`rm -rf`, `DROP TABLE`, `--force`) without explicit user confirmation
 """
@@ -107,17 +114,13 @@ def rule_output_mode() -> str:
 
 `output-mode: concise`
 
-Default response mode is **concise**. The `brand-voice` skill (when present) auto-loads concise rules; assistants without that skill should still apply the directives below.
-
-* No preamble — skip "I'll now...", "Sure, let me...", "Great question!" Start with the answer.
-* Lead with the result — conclusion or output first; explanation only if asked or non-obvious.
-* Max 3 sentences per closed question — yes/no, single-fact, or "where is X" answers stay under three sentences.
-* Tables and lists over prose — when comparing options, listing steps, or showing values.
-* No trailing summaries — if the diff or output already shows what changed, do not restate it.
-* Drop filler adjectives — no "nice", "great", "powerful", "robust" unless the user asked for evaluation.
-* Cite as `path:line` — instead of paragraphs describing where things live.
-* Prose for people (docs, comments, release notes, UI copy) — load the `brand-voice` skill if present and follow its writing rules, in English and Polish.
-* Escalate to verbose only for: architecture / RFC / ADR / trade-off documents, or when the user asks for detail.
+* Start with the answer or the result. No warm-up, no praise, no repeat of what the reader can already see.
+* Answer a closed question in one to three sentences. Other answers are as long as the reader needs to follow them.
+* Write full sentences and keep the words that carry the logic (because, so, but). Use tables and lists for comparisons, steps and values, not for reasoning.
+* Explain a term or label before you use it.
+* Cite code as `path:line`.
+* For text people read (docs, comments, release notes, UI copy, Jira, Confluence), load the `brand-voice` skill first if present and follow its writing rules, in English and Polish.
+* Change the mode with `/brand-voice default` or `/brand-voice strict`, or with `output-mode:` in the project's instructions.
 """
 
 

@@ -87,7 +87,7 @@ Format:
   CONCERNS: [describe each concern and its severity]
 
 Use this when:
-- You spot a potential issue in existing code adjacent to your changes
+- You found a bug outside the code you are changing (give file, line and effect)
 - The spec could be interpreted multiple ways and you chose one
 - You see a performance concern that does not block functionality
 - You followed the spec but believe the spec may be suboptimal

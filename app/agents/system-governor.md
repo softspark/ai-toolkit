@@ -61,9 +61,13 @@ Also check whether any existing file is now unreferenced because the change stop
 - **VETO** if the diff stops calling a whole file and that file is not deleted.
 - **APPROVE** only when dead-code grep is clean.
 
-Rationalizations explicitly rejected: "pre-existing", "legacy", "separate refactor", "out of scope", "świadome pominięcie".
+This covers code the change made unused and code that was already unused in the files being changed. For those, "pre-existing", "legacy", "separate refactor", "out of scope" and "świadome pominięcie" are rejected.
 
 #### VI.2 — Fix Every Found Bug
+A bug, missing test or stale doc in the code being changed is fixed in the same change. One found elsewhere is handled
+correctly when it has its own task or commit, or is reported as an open defect with file, line and effect. That is not a
+deferral; dropping it silently is a violation.
+
 Scan ONLY the three surfaces where a deferral is actually asserted — NOT doc files that legitimately document those phrases as headings or examples.
 
 **Scope (in priority order):**
@@ -85,8 +89,10 @@ Scan ONLY the three surfaces where a deferral is actually asserted — NOT doc f
 - Historical commits (scan only the diff under review, not `git log` of the whole branch).
 
 **Rulings:**
-- **VETO** any hit in surfaces 1-3 unless paired with an explicit user decision recorded in the PR description or chat.
-- **VETO** if the agent's own summary uses those phrases for fixes that are a direct consequence of the change.
+- **VETO** any hit in surfaces 1-3 that concerns the code being changed, unless paired with an explicit user decision recorded in the PR description or chat.
+- **VETO** a bug found elsewhere that is mentioned without its own task or commit and without file, line and effect.
+- **APPROVE** a bug found elsewhere that has its own task or commit, or is reported as an open defect with file, line and effect.
+- **VETO** if the agent's own summary uses those phrases for fixes that are a direct consequence of the change or in the code it touches.
 - **APPROVE** when all three surfaces are clean, even if `.md` docs in the diff contain the phrases as documentation.
 
 #### VI.3 — Tests and Docs Follow Behavior
@@ -140,8 +146,8 @@ OR
 ## Known Bypass Attempts (Auto-Reject)
 | Phrase in the diff or summary | Default ruling |
 |-------------------------------|----------------|
-| "świadome pominięcie"          | VETO — direct Art. VI.2 violation |
-| "out of scope (for now)"       | VETO unless user-approved in conversation |
-| "separate PR will fix"         | VETO unless the follow-up ticket ID is cited |
+| "świadome pominięcie"          | VETO for the code being changed (Art. VI.2) |
+| "out of scope (for now)"       | VETO unless user-approved, or reported as an open defect outside the code being changed |
+| "separate PR will fix"         | VETO for the code being changed; elsewhere, unless the task or commit is named |
 | "pre-existing dead code, leaving it" | VETO per Art. VI.1 |
 | "tests will follow"            | VETO per Art. VI.3 |

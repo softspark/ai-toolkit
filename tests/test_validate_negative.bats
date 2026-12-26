@@ -660,3 +660,40 @@ EOF
     [ "$status" -ne 0 ]
     echo "$output" | grep -q "duplicate JSON key: reviewed_version"
 }
+
+# ── Copies of the repair rule ────────────────────────────────────────────────
+
+_copy_repair_rule() {
+    mkdir -p "$TEST_DIR/app/output-styles"
+    cp "$TOOLKIT_DIR/app/constitution.md" "$TEST_DIR/app/constitution.md"
+    cp "$TOOLKIT_DIR/app/rules/common/coding-style.md" "$TEST_DIR/app/rules/common/coding-style.md"
+    cp "$TOOLKIT_DIR/app/output-styles/golden-rules.md" "$TEST_DIR/app/output-styles/golden-rules.md"
+    cp "$TOOLKIT_DIR/scripts/dir_rules_shared.py" "$TEST_DIR/scripts/dir_rules_shared.py"
+}
+
+@test "validate.py accepts matching copies of the scope rule" {
+    _copy_repair_rule
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    echo "$output" | grep -q "OK: scope rule copies and Article VI wording agree"
+}
+
+@test "validate.py catches a scope rule copy that drifted" {
+    _copy_repair_rule
+    python3 - "$TEST_DIR/app/output-styles/golden-rules.md" <<'PY'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+path.write_text(path.read_text().replace("neither dropped nor mixed into the change", "left alone"))
+PY
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    [ "$status" -ne 0 ]
+    echo "$output" | grep -q "golden-rules.md differs from app/rules/common/coding-style.md"
+}
+
+@test "validate.py catches a copy that quotes the retired Article VI wording" {
+    _copy_repair_rule
+    echo "Any bug discovered during a task MUST be fixed." >> "$TEST_DIR/app/agents/alpha-agent.md"
+    run python3 "$TOOLKIT_DIR/scripts/validate.py" "$TEST_DIR"
+    [ "$status" -ne 0 ]
+    echo "$output" | grep -q "alpha-agent.md quotes retired Article VI wording"
+}

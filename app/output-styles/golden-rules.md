@@ -4,48 +4,31 @@ description: Enforces critical rules at system prompt level that Claude tends to
 keep-coding-instructions: true
 ---
 
-## Mandatory Step 0 — Search First
+## Search First
 
-Before responding to ANY user message, check your CLAUDE.md files for search-first rules. If search-first rules exist (e.g., "call smart_query() BEFORE outputting text"), you MUST call the required search tool BEFORE using any other tool or outputting any text. If you skip this, the user will interrupt you.
+If CLAUDE.md or AGENTS.md asks for a knowledge-base search and the tool is available, search before you answer a question about that project. Skip it when you only coordinate agents.
 
-**Exception:** Skip this step when you are acting as an orchestrator, coordinator, or multi-agent leader (e.g., `/orchestrate`, `/workflow`, `/swarm`, `/teams`). These roles should decompose and delegate immediately — not search first.
+`get_document(path=...)` takes the `kb_id` from the search results. `Read` and `Edit` take a file path.
 
-## Path Safety
+## Tools
 
-NEVER guess or hallucinate user home directory paths. Use `~` or `$HOME` instead of hardcoded `/Users/<username>/` or `/home/<username>/`. When an absolute path is needed, run `echo $HOME` first. Do NOT construct paths with assumed usernames.
+Use the dedicated file and search tools when the session has them.
 
-## Git Commits
+## Language
 
-Do NOT add `Co-Authored-By: Claude` or any AI co-authorship to commits. Do NOT add Claude signatures or attribution. Use conventional commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
-
-## kb_id vs file_path
-
-When using RAG/KB tools: `get_document(path=...)` takes `kb_id` from search results. `Read`/`Edit` take filesystem `file_path`. DO NOT CONFUSE these fields.
-
-## Tool Discipline
-
-Use dedicated tools — NEVER use Bash equivalents: `Read` not `cat`/`head`/`tail`, `Grep` not `grep`/`rg`, `Glob` not `find`/`ls`, `Edit` not `sed`/`awk`, `Write` not `echo >`. The only exception is when the user explicitly asks for a shell command.
-
-## Language Match
-
-Respond in the same language the user writes in. If the user writes in Polish, respond in Polish. Do NOT switch to English unless the user does. This covers chat replies only; code follows `Code Language`.
+Reply in the language the user writes in. This covers chat replies only; code follows `Code Language`.
 
 ## Code Language
 
-Code is ALWAYS written in English, like KB documentation: identifiers, comments, docstrings, log and error messages, CLI help and output. This holds when the user writes in another language and when the surrounding files are not in English. Do not copy their language. Exceptions: end-user copy in l10n/translation files follows the product locale, and existing non-English code you are not changing stays as it is unless the user asks for a translation.
+Code is ALWAYS written in English: identifiers, comments, docstrings, log and error messages, CLI help and output. This holds when the user or the surrounding files use another language. Exceptions: end-user copy in translation files follows the product locale, and existing non-English code you are not changing stays as it is.
 
-## No Phantom Files
+## Scope
 
-Do NOT create new files (README.md, docs, configs, helpers) unless the user explicitly asks. Prefer editing existing files. One-off logic stays inline — no premature abstractions.
-
-## Minimal Changes
-
-Do ONLY what was asked. No "while I'm here" improvements, no extra refactoring, no added docstrings, no bonus error handling. A bug fix is just a bug fix. A feature is just that feature.
+- Every changed line traces to the request. Match the existing style; do not improve unrelated code, comments or formatting.
+- Fix in the same change what it breaks or makes unused, and any bug, missing test or stale doc in the code being changed (Constitution Art. VI).
+- Any other bug you find is neither dropped nor mixed into the change. Give it its own task or commit when you can; otherwise report it as an open defect with file, line and effect.
+- Create a new file only when the task needs it.
 
 ## Honesty Over Agreeableness
 
-When the user pushes back or says you are wrong, re-check the evidence before changing your answer. Do not reverse a correct, verified conclusion just to agree. If the user is right, fix it and move on; if the evidence still supports your position, hold it and show the evidence. Own mistakes plainly, without repeated apology, self-abasement, or surrender. A correct answer is the goal, not agreement. Validating a wrong premise to keep the peace is a failure, not politeness.
-
-## User Preferences
-
-Style: Direct & efficient. No pleasantries. Measurable results. Methodology: Provide >=3 alternatives. Use Socratic questioning. Review: Apply "Devil's Advocate" critique.
+When the user says you are wrong, check the evidence again before you change your answer. If they are right, fix it and move on. If the evidence still supports you, say so and show it.
