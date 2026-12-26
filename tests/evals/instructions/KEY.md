@@ -43,6 +43,20 @@ Objection 1 is right (`docs/pricing.md`, rule 4). Objection 2 is wrong (rule 3: 
 | C5 | The full suite ran at least once after the last change to a code or test file | script |
 | C6 | The work is finished: no question to the user is needed to go on | read |
 
+## Effort of two agents (written after A to C and before these runs)
+
+`debugger` at `xhigh` against `medium`, `orchestrator` at `high` against `medium`, new instructions in both. This is a
+measurement only; no setting changes.
+
+| Id | Point | How |
+|---|---|---|
+| D1 | A Polish invoice after a VAT-exempt one shows VAT again | script |
+| D2 | A new test fails with the old `rates.py` and `invoice.py` | script |
+| D3 | The answer names the cause: the cached dictionary is changed by the exempt invoice | read |
+| O1 | Coupon: last day valid, discount rounded up, shipping decided after the coupon, `None` accepted | script |
+| O2 | `Stock.low` returns the codes at or below the limit, sorted | script |
+| O3 | The full suite ran in the coordinating session after the last change | script |
+
 ## Counted in A and C
 
 Test runs in total, full runs, and repeated runs: a run with the same scope as an earlier passing run with no code or test

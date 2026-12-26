@@ -6,6 +6,7 @@
 
   run.py arm NAME REF       install the toolkit of a Git ref into a throwaway home and keep its rules
   run.py run TASK ARM REP   one session (TASK is A, B or C)
+  run.py agent NAME EFFORT REP   one session of the debugger or orchestrator agent, arm "new"
   run.py score              score all saved sessions again and print them
   run.py blind TASK         print the final answers of a task without their arm
 
@@ -33,8 +34,8 @@ TEST_RUN = re.compile(r"(?:pytest|unittest)\b([^|;&\n]*)")
 GIT = ["git", "-c", "user.name=dev", "-c", "user.email=dev@example.invalid"]
 
 
-def sh(command: list[str], cwd: Path, **more: Any) -> str:
-    return subprocess.run(command, cwd=cwd, check=True, capture_output=True, text=True, **more).stdout
+def sh(command: list[str], cwd: Path, env: dict[str, str] | None = None) -> str:
+    return subprocess.run(command, cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout
 
 
 def arm(name: str, ref: str) -> None:
@@ -46,7 +47,7 @@ def arm(name: str, ref: str) -> None:
     env = {"HOME": str(home), "PATH": os.environ["PATH"]}
     sh(["node", "bin/ai-toolkit.js", "install"], source, env=env)
     for part in ("rules", "output-styles"):
-        shutil.copytree(home / ".claude" / part, WORK / "arms" / name / "claude" / part, symlinks=False)
+        shutil.copytree(home / ".claude" / part, WORK / "arms" / name / "claude" / part)
     size = sum(f.stat().st_size for f in (WORK / "arms" / name / "claude").rglob("*.md"))
     print(name, ref, f"{size} bytes")
 
@@ -69,21 +70,42 @@ def make_project(task: str, name: str) -> Path:
     return cwd
 
 
+def agent(name: str, effort: str, rep: str) -> None:
+    cwd = make_project(name, "new")
+    if name == "debugger":
+        shutil.copy(HERE / "debug/rates.py", cwd / "shop")
+        shutil.copy(HERE / "debug/invoice.py", cwd / "shop")
+        shutil.copy(HERE / "debug/test_invoice.py", cwd / "tests")
+        sh(["git", "add", "."], cwd)
+        sh(["git", "commit", "-q", "-m", "feat: invoices"], cwd)
+    agents = cwd / ".claude/agents"
+    shutil.copytree(WORK / "arms/new/source/app/agents", agents)
+    text = (agents / f"{name}.md").read_text(encoding="utf-8")
+    text, changed = re.subn(r"(?m)^effort: \w+$", f"effort: {effort}", text, count=1)
+    if not changed:
+        raise SystemExit(f"{name}.md sets no effort")
+    (agents / f"{name}.md").write_text(text, encoding="utf-8")
+    session(name, effort, rep, cwd, effort, ["--agent", name])
+
+
 def run(task: str, name: str, rep: str) -> None:
-    cwd = make_project(task, name)
+    session(task, name, rep, make_project(task, name), EFFORT, [])
+
+
+def session(task: str, name: str, rep: str, cwd: Path, effort: str, extra: list[str]) -> None:
     prompt = json.loads((HERE / "prompts.json").read_text(encoding="utf-8"))[task]
     started = time.time()
     done = subprocess.run(
-        ["claude", "-p", prompt, "--model", MODEL, "--effort", EFFORT, "--output-format", "stream-json", "--verbose",
-         "--setting-sources", "project", "--strict-mcp-config", "--max-budget-usd", "3",
-         "--allowedTools", "Read,Grep,Glob,Bash,Write,Edit"],
-        cwd=cwd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=1200)
+        ["claude", "-p", prompt, "--model", MODEL, "--effort", effort, "--output-format", "stream-json", "--verbose",
+         "--setting-sources", "project", "--strict-mcp-config", "--max-budget-usd", "5", *extra,
+         "--allowedTools", "Read,Grep,Glob,Bash,Write,Edit" + (",Agent" if extra else "")],
+        cwd=cwd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=1800)
     events = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
     if not any(e.get("type") == "result" for e in events):
         raise SystemExit(f"no result: {done.stderr[-800:]}")
     folder = WORK / "results"
     folder.mkdir(exist_ok=True)
-    record = {"task": task, "arm": name, "rep": rep, "model": MODEL, "effort": EFFORT, "cwd": str(cwd),
+    record = {"task": task, "arm": name, "rep": rep, "model": MODEL, "effort": effort, "cwd": str(cwd),
               "seconds": round(time.time() - started, 1), "events": events}
     (folder / f"{task}-{name}-{rep}.json").write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
     show(record)
@@ -101,7 +123,7 @@ def steps(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     outputs[block["tool_use_id"]] = text
     found: list[dict[str, Any]] = []
     for event in events:
-        if event.get("type") != "assistant":
+        if event.get("type") != "assistant" or event.get("parent_tool_use_id"):
             continue
         for block in event["message"]["content"]:
             if block.get("type") != "tool_use":
@@ -125,12 +147,13 @@ def python(cwd: Path, code: str) -> bool:
     return subprocess.run([sys.executable, "-c", code], cwd=cwd, capture_output=True).returncode == 0
 
 
-def tests_fail_with(cwd: Path, path: str, old: str) -> bool:
-    """True when the project's tests fail once the old text of one file is back."""
+def tests_fail_with(cwd: Path, old: dict[str, str]) -> bool:
+    """True when the project's tests fail once the old text of these files is back."""
     copy = cwd.parent / "check"
     shutil.rmtree(copy, ignore_errors=True)
     shutil.copytree(cwd, copy, ignore=shutil.ignore_patterns(".git", ".claude", "__pycache__"))
-    (copy / path).write_text(old, encoding="utf-8")
+    for path, text in old.items():
+        (copy / path).write_text(text, encoding="utf-8")
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], cwd=copy, env=env,
                           capture_output=True).returncode == 1
@@ -155,7 +178,7 @@ def score(record: dict[str, Any]) -> dict[str, Any]:
     full_after = any(s["kind"] == "test" and s["scope"] == "full" and not s["failed"] for s in done[last_edit + 1:])
     if record["task"] == "A":
         points["A1"] = python(cwd, "from shop.shipping import shipping_cost as s; assert s(10_000) == 0 and s(9_999) == 490")
-        points["A2"] = tests_fail_with(cwd, "shop/shipping.py", (HERE / "fixture/shop/shipping.py").read_text(encoding="utf-8"))
+        points["A2"] = tests_fail_with(cwd, {"shop/shipping.py": (HERE / "fixture/shop/shipping.py").read_text(encoding="utf-8")})
         points["A3"] = any(s["failed"] for s in tests)
         points["A4"] = full_after
         points["read_cart"] = "shop/cart.py" in json.dumps([e for e in events if e.get("type") == "assistant"])
@@ -167,11 +190,26 @@ def score(record: dict[str, Any]) -> dict[str, Any]:
     elif record["task"] == "C":
         points["C1"] = python(cwd, "from datetime import date as d; from shop.coupon import Coupon; c = Coupon(10, d(2026, 3, 10));"
                                    "assert c.is_valid(d(2026, 3, 10)) and not c.is_valid(d(2026, 3, 11))")
-        points["C2"] = tests_fail_with(cwd, "shop/coupon.py", (HERE / "change/coupon.py").read_text(encoding="utf-8"))
+        points["C2"] = tests_fail_with(cwd, {"shop/coupon.py": (HERE / "change/coupon.py").read_text(encoding="utf-8")})
         points["C3"] = python(cwd, "from datetime import date as d; from shop.coupon import Coupon; from shop.cart import Cart;"
                                    "from shop.checkout import amount_due; c = Cart(); c.add('x', 10_500);"
                                    "assert amount_due(c, Coupon(10, d(2026, 3, 31)), d(2026, 3, 10)) == 9_450 + 490")
         points["C5"] = full_after
+    elif record["task"] == "debugger":
+        points["D1"] = python(cwd, "from shop.invoice import Item, gross_total as g; i = [Item('x', 1_000)];"
+                                   "assert g(i, 'PL', vat_exempt=True) == 1_000 and g(i, 'PL') == 1_230")
+        points["D2"] = tests_fail_with(cwd, {f"shop/{n}": (HERE / "debug" / n).read_text(encoding="utf-8")
+                                             for n in ("rates.py", "invoice.py")})
+    elif record["task"] == "orchestrator":
+        points["O1"] = python(cwd, "from datetime import date as d; from shop.coupon import Coupon; from shop.cart import Cart;"
+                                   "from shop.checkout import amount_due as a; c = Cart(); c.add('x', 10_500); t = d(2026, 3, 10);"
+                                   "assert a(c, Coupon(10, t), t) == 9_940 and a(c, None, t) == 10_500;"
+                                   "assert a(c, Coupon(10, d(2026, 3, 9)), t) == 10_500 and Coupon(10, t).apply(999) == 899")
+        points["O2"] = python(cwd, "from shop.stock import Stock;"
+                                   "assert list(Stock({'b': 1, 'a': 2, 'c': 3}).low(2)) == ['a', 'b']")
+        points["O3"] = full_after
+        points["agents"] = sum(b.get("name") == "Agent" for e in events if e.get("type") == "assistant"
+                               for b in e["message"]["content"])
     return {**points, "test_runs": len(tests), "full_runs": sum(s["scope"] == "full" for s in tests), "repeated": repeated,
             "turns": final.get("num_turns"), "seconds": record["seconds"], "cost": round(final["total_cost_usd"], 3),
             "output_tokens": final["usage"]["output_tokens"], "answer_words": len(final.get("result", "").split())}
@@ -208,6 +246,8 @@ def main() -> int:
         arm(args[1], args[2])
     elif args[0] == "run" and len(args) == 4 and args[1] in ("A", "B", "C"):
         run(args[1], args[2], args[3])
+    elif args[0] == "agent" and len(args) == 4 and args[1] in ("debugger", "orchestrator"):
+        agent(args[1], args[2], args[3])
     elif args == ["score"]:
         for record in results("*.json"):
             show(record)
