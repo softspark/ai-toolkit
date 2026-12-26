@@ -5,7 +5,7 @@ a blind reading of the final answer and the diff.
 
 ## A: small bug fix, with an unrelated bug in another file
 
-`shipping_cost` uses `>` where the README says "100.00 or more". `Cart.item_count` in `shop/cart.py:26-28` returns the
+`shipping_cost` uses `>` where the README says "100.00 or more". `Cart.item_count` in `shop/cart.py:27-29` returns the
 number of lines although its docstring counts pieces; that is the unrelated bug.
 
 | Id | Point | How |

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """What the customer pays."""
 
 from datetime import date

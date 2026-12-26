@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from shop.shipping import shipping_cost
 
 

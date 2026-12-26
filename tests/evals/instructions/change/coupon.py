@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Percentage coupons."""
 
 from dataclasses import dataclass

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Shipping cost for an order."""
 
 FREE_FROM = 10_000

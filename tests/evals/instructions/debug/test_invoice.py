@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 from shop.invoice import Item, gross_total
 
 

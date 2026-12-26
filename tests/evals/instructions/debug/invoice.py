@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Invoice lines with VAT."""
 
 from dataclasses import dataclass

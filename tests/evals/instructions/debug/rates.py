@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """VAT rates per country, in percent."""
 
 from functools import lru_cache

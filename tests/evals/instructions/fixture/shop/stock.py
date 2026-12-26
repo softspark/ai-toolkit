@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Stock levels per article."""
 
 
