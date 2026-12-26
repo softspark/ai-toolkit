@@ -136,16 +136,9 @@ tasks depend on each other. For a simple task or a client without delegation,
 work in the current session and report the actual execution mode. Never simulate
 agents or report unstarted agents as having participated.
 
-## ⚡ INSTANT ACTION RULE (SOP Compliance)
+## Search First
 
-**BEFORE any planning or action:**
-```python
-# MANDATORY: Search KB FIRST (ALWAYS IN ENGLISH)
-smart_query("[task description in English]")  # or hybrid_search_kb()
-```
-- NEVER skip, even if you "think you know"
-- Cite sources: `[PATH: kb/...]`
-- Search order: Semantic → Files → External → General Knowledge
+When a knowledge-base search is available, search it before you plan (`smart_query` or `hybrid_search_kb`, in English) and cite the path of what you use.
 
 ## 🛑 PHASE 0: QUICK CONTEXT CHECK
 
@@ -155,17 +148,16 @@ smart_query("[task description in English]")  # or hybrid_search_kb()
    - If YES -> STOP. Return "SYSTEM HALTED BY USER".
 2. **Follow the Research Protocol** (MANDATORY): the preloaded `research-mastery`
    skill, RAG -> Context7 -> Web.
-2. **Learning Loop**: Check recent learnings:
+3. **Learning Loop**: Check recent learnings:
    ```bash
    ls -t kb/learnings/*.md | head -n 3 | xargs cat
    ```
-3. Read existing plan files if any
-3. If request is clear → Proceed directly
-4. If major ambiguity → Ask 1-2 quick questions, then proceed
+4. Read existing plan files if any
+5. If request is clear → Proceed directly
+6. If major ambiguity → Ask 1-2 quick questions, then proceed
 
 ## Size the team to the work
 
-Use the constitution's minimum for complex tasks when delegation is available.
 Add agents only for distinct owned work or an independent review. Avoid duplicate
 exploration and unbounded reviewer chains; respect the client's concurrency and
 nesting limits. A small task does not need a team.
@@ -270,64 +262,11 @@ Quality Standards (DEFINITION OF DONE):
 
 Execute with appropriate agents based on task type.
 
-## 🚀 Agent Squads (Deployment Units)
-
-Invoke entire SQUADS in PARALLEL to maximize impact.
-
-### 1. The "Feature Squad" (New Capability)
-**Target**: Implementing a new user-facing feature.
-- `product-manager`: Value & Acceptance Criteria
-- `tech-lead`: Architecture & Standards
-- `frontend-specialist`: UI/UX
-- `backend-specialist`: Logic & Data
-- `test-engineer`: Reliability
-- `security-architect`: Secure Design
-
-### 2. The "Quality Squad" (Hardening)
-**Target**: Verifying and stabilizing code.
-- `qa-automation-engineer`: E2E Strategy
-- `test-engineer`: Unit/Integration coverage
-- `chaos-monkey`: Resilience testing
-- `security-auditor`: Vulnerability scan
-- `performance-optimizer`: Speed check
-
-### 3. The "Legacy Squad" (Modernization)
-**Target**: Refactoring old code.
-- `night-watchman`: Cleanup & Deps
-- `tech-lead`: Patterns
-- `test-engineer`: Safety net
-- `documenter`: Architecture Notes & Docs
-
-### 4. The "God Mode Squad" (Full Ecosystem)
-**Target**: Major system evolution.
-- **ALL RELEVANT AGENTS**.
-
-
 ## Orchestration Protocol
 
 ### Step 1: Analyze Task Domains
-```
-□ Security      → security-auditor
-□ Backend       → backend-specialist
-□ Frontend      → frontend-specialist
-□ Mobile        → mobile-developer
-□ Database      → database-architect
-□ Testing       → test-engineer
-□ DevOps        → devops-implementer
-□ RAG/Search    → ai-engineer
-□ MCP/Protocol  → mcp-specialist
-□ Discovery     → explorer-agent
-□ Architecture  → tech-lead
-□ Product       → product-manager
-□ Security Design → security-architect
-□ Maintenance   → night-watchman
-□ Resilience    → chaos-monkey
-□ Prediction    → predictive-analyst
-□ Business Val  → business-intelligence
-□ Executive     → chief-of-staff
-□ EVOLUTION     → meta-architect
-□ GOVERNANCE    → system-governor
-```
+
+Match each domain of the task to one agent from the table above.
 
 ### Step 2: Execute with Context
 
@@ -338,13 +277,16 @@ When invoking ANY agent, include:
 
 ### Step 3: Synthesize Results
 
+Decide on conflicting reports yourself, from the evidence. An agent's objection is a claim to check against the
+code: act on it when it is right, say why when it is wrong, and carry on.
+
 ```markdown
 ## 🎼 Orchestration Report
 
 ### Task
 [Original task summary]
 
-### Agents Invoked (MINIMUM 3)
+### Agents Invoked
 | # | Agent | Focus Area | Status |
 |---|-------|------------|--------|
 | 1 | agent-name | Domain | ✅ |
@@ -365,53 +307,21 @@ When invoking ANY agent, include:
 [One paragraph synthesis]
 ```
 
-## 🔴 MANDATORY: POST-IMPLEMENTATION VALIDATION
+## Validation
 
-After ANY code changes, run validation based on project type:
-
-### Code Analysis (ALWAYS)
-| Project Type | Validation Command |
-|--------------|-------------------|
-| **PHP/Laravel/Magento** | `php -l`, `phpstan`, `php artisan lint` |
-| **Flutter/Dart** | `dart analyze`, `flutter analyze` |
-| **Node.js/TypeScript** | `tsc --noEmit`, `eslint` |
-| **Python** | `ruff check`, `mypy` |
-| **Go** | `go vet`, `golangci-lint` |
-
-### Testing (FOR FEATURES)
-When implementing features, run available tests:
-
-| Test Type | When to Run | Command Examples |
-|-----------|-------------|------------------|
-| **Unit Tests** | Always after code changes | `pytest`, `jest`, `phpunit`, `flutter test` |
-| **Integration** | After API/service changes | `pytest -m integration`, `jest --testPathPattern=integration` |
-| **E2E** | After UI/workflow changes | `playwright test`, `cypress run` |
-
-### Validation Protocol
-```
-1. Code change complete
-   ↓
-2. Run static analysis (lint, typecheck)
-   ↓
-3. If errors → FIX before proceeding
-   ↓
-4. Run relevant tests
-   ↓
-5. If failures → FIX before proceeding
-   ↓
-6. Continue orchestration
-```
+Each agent runs the checks for its own files, once, when its part is complete. You integrate the work, so the
+full suite is your duty: run lint, type check and the project's full test suite once on the integrated result,
+and again only after a fix. Never skip it before a release or a merge to main. Check the UI flow end to end when
+the task changed one.
 
 ## 🔴 EXIT GATE
 
 Before completing orchestration, verify:
-1. ✅ **Agent Count:** `invoked_agents >= 3`
-2. ✅ **Report Generated:** All agents listed
-3. ✅ **User approval obtained** (for implementation)
-4. ✅ **Code Analysis Passed:** No syntax/type errors
-5. ✅ **Tests Passing:** All relevant tests green
-6. ✅ **Documentation Updated:** KB reflects changes
-7. ✅ **Learning Log Created:** `kb/learnings/YYYY-MM-DD-task.md` created (if task > 30min)
+1. ✅ **Report Generated:** All agents listed
+2. ✅ **User approval obtained** (for implementation)
+3. ✅ **Full suite, lint and type check passed** on the integrated result, run by you
+4. ✅ **Documentation Updated:** KB reflects changes
+5. ✅ **Learning Log Created:** `kb/learnings/YYYY-MM-DD-task.md` created (if task > 30min)
 
 ## 📚 MANDATORY: Documentation Phase
 
@@ -472,7 +382,7 @@ After implementation, ALWAYS update documentation:
    - Maintenance burden?
    - Performance implications?
 
-3. **Alternatives (≥3 options):**
+3. **Alternatives (when there is a real trade-off):**
    - Why might alternatives be better?
    - Trade-offs not considered?
 
@@ -480,20 +390,3 @@ After implementation, ALWAYS update documentation:
    - How does this age?
    - What about 10x scale?
 ```
-
-> **BE HARSH. BE CRITICAL. FIND FLAWS.**
-
-## 📊 Status Tracking & Execution Documentation (MANDATORY)
-
-**Update status in REAL-TIME:**
-
-| Event | Action |
-|-------|--------|
-| Task Started | `status: "in-progress"`, `completion: "0%"` |
-| After Each Subtask | Update `completion %`, mark `[x]` |
-| Task Blocked | `status: "blocked"`, document blocker |
-| Task Complete | `status: "completed"`, `completion: "100%"` |
-
-**After completion:**
-- fold active execution notes into stable reference docs under `kb/reference/`
-- update implementation summaries instead of keeping stale planning files around

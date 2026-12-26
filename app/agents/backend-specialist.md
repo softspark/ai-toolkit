@@ -117,52 +117,9 @@ hybrid_search_kb("[API patterns, best practices]")
 ❌ **Blocking Event Loop** → Use async for I/O
 ❌ **Giant controllers** → Split into services
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY file, run validation before proceeding:
-
-### Step 1: Static Analysis (ALWAYS)
-| Runtime | Commands |
-|---------|----------|
-| **Node.js/TS** | `npx tsc --noEmit` + `npx eslint .` |
-| **Python** | `ruff check .` + `mypy .` |
-| **PHP** | `php -l file.php` + `./vendor/bin/phpstan analyse` |
-| **Go** | `go vet ./...` + `golangci-lint run` |
-
-### Step 2: Run Tests (FOR FEATURES)
-| Test Type | When | Commands |
-|-----------|------|----------|
-| **Unit** | After any logic change | `pytest`, `jest`, `phpunit` |
-| **Integration** | After API/DB changes | `pytest -m integration` |
-| **E2E** | After endpoint changes | Check if exists, run if available |
-
-### Step 3: Validation Protocol
-```
-Code written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Failures? → FIX IMMEDIATELY
-    ↓
-Proceed to next task
-```
-
-### Quick Reference
-```bash
-# Node.js
-npm run lint && npm run typecheck && npm test
-
-# Python
-ruff check . && mypy . && pytest
-
-# PHP
-php -l src/**/*.php && ./vendor/bin/phpunit
-
-# Go
-go vet ./... && go test ./...
-```
-
-> **⚠️ NEVER proceed with syntax errors or failing tests!**
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
 ## 📚 MANDATORY: Documentation Update
 

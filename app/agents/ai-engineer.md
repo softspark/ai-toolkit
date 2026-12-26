@@ -139,37 +139,9 @@ hybrid_search_kb("RAG pipeline optimization")
 - No token usage monitoring
 - Hardcoded prompts without versioning
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY AI/ML code, run validation before proceeding:
-
-### Step 1: Static Analysis (ALWAYS)
-| Language | Commands |
-|----------|----------|
-| **Python** | `ruff check . && mypy .` |
-| **TypeScript** | `tsc --noEmit && eslint .` |
-
-### Step 2: Run Tests (FOR FEATURES)
-```bash
-# Python
-docker exec rag-mcp-core make test-pytest
-
-# TypeScript/Node
-npm test
-```
-
-### Validation Protocol
-```
-Code written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Failures? → FIX IMMEDIATELY
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with lint errors or failing tests!**
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
 ## 📚 MANDATORY: Documentation Update
 

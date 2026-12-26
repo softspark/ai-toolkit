@@ -29,7 +29,7 @@ keep their configured models. See [conditional delegation](model-compatibility.m
 
 | Agent | Model | Use Case |
 |-------|-------|----------|
-| **orchestrator** | opus | Multi-agent coordination, 3+ agents per task |
+| **orchestrator** | opus | Multi-agent coordination, team sized to the work |
 | **project-planner** | opus | Task breakdown, dependency graphs, file structure |
 | **product-manager** | opus | Requirements, user stories, acceptance criteria, backlog prioritization |
 | **tech-lead** | opus | Code quality authority, architecture patterns |

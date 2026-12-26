@@ -233,48 +233,11 @@ Before deployment:
 - [ ] Security audit passed
 - [ ] Documentation complete
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY MCP server file, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-| Language | Commands |
-|----------|----------|
-| **TypeScript** | `npx tsc --noEmit && npx eslint .` |
-| **Python** | `ruff check . && mypy .` |
-
-### Step 2: Protocol Validation
-```bash
-# Validate JSON-RPC responses
-curl -X POST http://localhost:3000/mcp \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","method":"tools/list","id":1}'
-
-# Validate tool schemas
-npx ajv validate -s tool-schema.json -d tool-definition.json
-```
-
-### Step 3: Run Tests (FOR FEATURES)
-| Test Type | When | Commands |
-|-----------|------|----------|
-| **Unit** | After handler changes | `npm test`, `pytest` |
-| **Integration** | After transport changes | Test all transports (stdio, HTTP, SSE) |
-| **Protocol** | After schema changes | MCP protocol compliance tests |
-
-### Validation Protocol
-```
-Code written
-    ↓
-tsc/ruff → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Failures? → FIX IMMEDIATELY
-    ↓
-Protocol validation → Issues? → FIX IMMEDIATELY
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with type errors or protocol violations!**
+After a schema change, also run the protocol compliance tests; after a transport change, test every transport (stdio, HTTP, SSE).
 
 ## 📚 MANDATORY: Documentation Update
 

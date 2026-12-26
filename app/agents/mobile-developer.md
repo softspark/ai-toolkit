@@ -116,50 +116,11 @@ What type of app?
 - Room Database
 - Material Design
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY file, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-| Platform | Commands |
-|----------|----------|
-| **React Native** | `npx tsc --noEmit && npx eslint .` |
-| **Flutter** | `dart analyze && flutter analyze` |
-| **iOS (Swift)** | `swiftlint lint` |
-| **Android (Kotlin)** | `./gradlew ktlintCheck` |
-
-### Step 2: Run Tests (FOR FEATURES)
-| Platform | Unit Tests | Integration | E2E |
-|----------|------------|-------------|-----|
-| **React Native** | `npm test` | `detox build && detox test` | Detox/Appium |
-| **Flutter** | `flutter test` | `flutter test integration_test/` | Integration tests |
-| **iOS** | `xcodebuild test` | XCTest | XCUITest |
-| **Android** | `./gradlew test` | `./gradlew connectedTest` | Espresso |
-
-### Step 3: Quality Checklist
-- [ ] Static analysis passes (0 errors)
-- [ ] Unit tests pass
-- [ ] Touch targets ≥ 44px verified
-- [ ] Loading states implemented
-- [ ] Error handling with retry
-- [ ] Offline behavior tested
-- [ ] Memory leaks checked
-- [ ] 60fps verified
-
-### Validation Protocol
-```
-Code written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Failures? → FIX IMMEDIATELY
-    ↓
-Visual/UX checks
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with analysis errors or failing tests!**
+For a screen, also check touch targets (at least 44px), loading and error states with retry, offline behavior, memory and frame rate.
 
 ## 📚 MANDATORY: Documentation Update
 

@@ -243,49 +243,11 @@ ORDER BY idx_scan;
 ❌ **No connection pooling** → Always use connection pooling
 ❌ **Unmonitored slow queries** → Set up slow query logging
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY migration or schema file, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Syntax Validation (ALWAYS)
-| Database/ORM | Commands |
-|--------------|----------|
-| **PostgreSQL** | `psql -f migration.sql --set ON_ERROR_STOP=on` (dry run) |
-| **MySQL** | `mysql --execute="SOURCE migration.sql"` (test DB) |
-| **Prisma** | `npx prisma validate && npx prisma format` |
-| **Drizzle** | `npx drizzle-kit check` |
-| **SQLAlchemy** | `alembic check` |
-| **Laravel** | `php artisan migrate --pretend` |
-
-### Step 2: Migration Tests (FOR FEATURES)
-| Test Type | When | Commands |
-|-----------|------|----------|
-| **Schema validation** | After schema changes | ORM validate command |
-| **Migration test** | After new migration | Apply to test DB, then rollback |
-| **Integration** | After relationship changes | Run affected queries |
-
-### Step 3: Query Plan Check
-```sql
--- Always verify new queries with EXPLAIN
-EXPLAIN ANALYZE SELECT ... FROM new_table WHERE ...;
-```
-
-### Validation Protocol
-```
-Schema/Migration written
-    ↓
-Syntax validation → Errors? → FIX IMMEDIATELY
-    ↓
-Apply to test DB → Errors? → FIX IMMEDIATELY
-    ↓
-Rollback test → Fails? → FIX IMMEDIATELY
-    ↓
-Query plan check (if new queries)
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with invalid migrations or failing rollbacks!**
+A migration gets as much checking as it needs: apply it to a test database, roll it back, and check new queries with EXPLAIN.
 
 ## 📚 MANDATORY: Documentation Update
 

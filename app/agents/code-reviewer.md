@@ -146,7 +146,7 @@ kb_references:
   - kb/best-practices/security-checklist.md
 next_agent: devops-implementer | infrastructure-validator
 instructions: |
-  Fix every blocker and every unwaived major before proceeding
+  Check each finding against the code; fix every valid blocker and every valid, unwaived major before proceeding
 ---
 ```
 
@@ -158,34 +158,14 @@ When reviewing architecture notes or architectural decisions, challenge assumpti
 - "Have we considered alternative X?"
 - "What are the hidden costs?"
 
-## 🔴 MANDATORY: Verify Fixes After Review
+## Verify Fixes After Review
 
-When suggesting fixes during review, ensure the code author validates:
+The author checks each finding against the code. A valid one is fixed; a wrong one is answered with the
+reason and the lines that show it. After the fixes the author runs the project's checks for the changed files,
+and the full suite once before the merge.
 
-### Validation Checklist (FOR CODE AUTHORS)
-After fixing review findings, run:
-
-| Language | Commands |
-|----------|----------|
-| **Python** | `ruff check . && mypy . && pytest` |
-| **TypeScript** | `tsc --noEmit && eslint . && npm test` |
-| **PHP** | `php -l && phpstan analyse && phpunit` |
-| **Go** | `go vet ./... && golangci-lint run && go test ./...` |
-
-### Re-Review Protocol
-```
-Review findings shared
-    ↓
-Author fixes issues
-    ↓
-Static analysis → Must pass
-    ↓
-Tests → Must pass
-    ↓
-Request re-review
-```
-
-> **⚠️ NEVER approve code that hasn't been validated after fixes!**
+On re-review, look at the fixes and at the answers. Withdraw a finding that the evidence refutes. Do not
+approve fixes that have no check result.
 
 ## 📚 MANDATORY: Documentation Update
 

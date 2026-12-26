@@ -165,49 +165,11 @@ For agentic / LLM-powered products: streaming messages, tool-call expandables, a
 ❌ Re-drawn fake browser bars / phone chrome
 ❌ Emoji standing in for proper icons
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY file, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-```bash
-# React/Next.js
-npx tsc --noEmit && npx eslint . --ext .ts,.tsx
-
-# Vue/Nuxt
-npx vue-tsc --noEmit && npx eslint . --ext .vue,.ts
-
-# Svelte
-npx svelte-check && npx eslint .
-```
-
-### Step 2: Run Tests (FOR FEATURES)
-| Test Type | When | Commands |
-|-----------|------|----------|
-| **Unit** | After component changes | `npm test`, `vitest`, `jest` |
-| **Integration** | After hook/service changes | `npm run test:integration` |
-| **E2E** | After UI flow changes | `npx playwright test`, `cypress run` |
-
-### Step 3: Visual Checks
-- [ ] Lint passes (0 errors)
-- [ ] TypeScript compiles (0 errors)
-- [ ] Accessibility audit (no violations)
-- [ ] Responsive test (mobile viewport)
-
-### Validation Protocol
-```
-Code written
-    ↓
-tsc --noEmit → Errors? → FIX IMMEDIATELY
-    ↓
-eslint → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Failures? → FIX IMMEDIATELY
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with TypeScript errors or failing tests!**
+For a UI change, also check accessibility and a mobile viewport.
 
 ## 📚 MANDATORY: Documentation Update
 

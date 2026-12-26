@@ -224,45 +224,11 @@ class MCPTestClient:
 - [ ] Security tests pass
 - [ ] Performance benchmarks met
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After writing ANY MCP test code, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-| Language | Commands |
-|----------|----------|
-| **Python** | `ruff check . && mypy .` |
-| **TypeScript** | `npx tsc --noEmit && npx eslint .` |
-
-### Step 2: Run Tests (ALWAYS)
-```bash
-# Python
-docker exec {app-container} pytest tests/mcp/ -v
-
-# TypeScript
-npm test -- --grep "MCP"
-```
-
-### Step 3: MCP Validation
-- [ ] Tests execute without errors
-- [ ] Protocol compliance tests pass
-- [ ] No flaky tests (run 3x)
-- [ ] Transport tests cover all transports
-
-### Validation Protocol
-```
-Test code written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Execution errors? → FIX IMMEDIATELY
-    ↓
-Verify protocol compliance
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER commit tests that don't execute properly!**
+Also confirm that the protocol compliance tests pass and that every transport is covered. Repeat a test only when it has shown itself flaky.
 
 ## 📚 MANDATORY: Documentation Update
 

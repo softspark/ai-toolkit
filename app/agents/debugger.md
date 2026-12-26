@@ -169,50 +169,11 @@ instructions: |
 ---
 ```
 
-## 🔴 MANDATORY: Post-Fix Validation
+## Validation
 
-After implementing a bug fix, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-| Language | Commands |
-|----------|----------|
-| **Python** | `ruff check . && mypy .` |
-| **TypeScript** | `npx tsc --noEmit && npx eslint .` |
-| **PHP** | `php -l *.php && phpstan analyse` |
-| **Go** | `go vet ./... && golangci-lint run` |
-
-### Step 2: Run Tests (ALWAYS after fixes)
-```bash
-# Python (Docker)
-docker exec {app-container} make test-pytest
-
-# TypeScript/Node
-npm test
-
-# PHP
-./vendor/bin/phpunit
-```
-
-### Step 3: Verify Fix
-- [ ] Reran the original command on the same fixture and recorded the result, including failures / attempts for intermittent cases
-- [ ] Regression test added
-- [ ] No new failures introduced
-- [ ] Static analysis passes
-
-### Validation Protocol
-```
-Bug fix written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Failures? → FIX IMMEDIATELY
-    ↓
-Verify original bug fixed
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER consider a bug fixed until tests pass and issue no longer reproduces!**
+A fix also needs the original command rerun on the same fixture, with failures / attempts for intermittent cases, and a regression test that was seen failing without the fix.
 
 ## 📚 MANDATORY: Documentation Update
 

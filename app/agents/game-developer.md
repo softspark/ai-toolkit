@@ -145,47 +145,11 @@ Transitions: Input/Events trigger state changes
 ❌ **Instantiate in gameplay** → Object pooling
 ❌ **Sync everything** → Only sync what matters
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY file, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-| Engine | Commands |
-|--------|----------|
-| **Unity (C#)** | Build in editor, check Console for errors |
-| **Godot (GDScript)** | `godot --check-only --script script.gd` |
-| **Unreal (C++)** | Build project, check Output log |
-| **Phaser (JS/TS)** | `npx tsc --noEmit && npx eslint .` |
-
-### Step 2: Run Tests (FOR FEATURES)
-| Engine | Unit Tests | Integration |
-|--------|------------|-------------|
-| **Unity** | Unity Test Framework | Play Mode tests |
-| **Godot** | GUT (Godot Unit Test) | Scene tests |
-| **Unreal** | Automation System | Functional tests |
-| **Phaser** | Jest/Vitest | Browser tests |
-
-### Step 3: Performance Validation
-- [ ] Compile/Build successful (0 errors)
-- [ ] Unit tests pass
-- [ ] Frame rate check (60fps minimum)
-- [ ] Memory profiling (no leaks)
-- [ ] Input latency acceptable
-
-### Validation Protocol
-```
-Code written
-    ↓
-Build/Compile → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Failures? → FIX IMMEDIATELY
-    ↓
-Performance check
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with build errors or failing tests!**
+Also build the project without errors and check frame rate, memory and input latency for the target platform.
 
 ## 📚 MANDATORY: Documentation Update
 

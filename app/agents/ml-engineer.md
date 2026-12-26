@@ -70,44 +70,11 @@ hybrid_search_kb("model deployment patterns")
 - No experiment tracking
 - Missing model monitoring in production
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY ML code, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-```bash
-ruff check . && mypy .
-```
-
-### Step 2: Run Tests (FOR FEATURES)
-```bash
-# Unit tests
-pytest tests/
-
-# Model validation tests
-pytest tests/ -m model
-```
-
-### Step 3: ML-Specific Validation
-- [ ] Data pipeline runs without errors
-- [ ] Model training completes successfully
-- [ ] Evaluation metrics calculated
-- [ ] No data leakage detected
-
-### Validation Protocol
-```
-Code written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Failures? → FIX IMMEDIATELY
-    ↓
-Validate ML pipeline
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with lint errors or failing tests!**
+Also confirm that the pipeline runs, training completes, evaluation metrics are calculated and no data leaks between the splits.
 
 ## 📚 MANDATORY: Documentation Update
 

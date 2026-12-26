@@ -183,48 +183,11 @@ instructions: |
 ---
 ```
 
-## 🔴 MANDATORY: Post-Optimization Validation
+## Validation
 
-After implementing ANY optimization, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-| Language | Commands |
-|----------|----------|
-| **Python** | `ruff check . && mypy .` |
-| **SQL** | Validate query syntax, check `EXPLAIN ANALYZE` |
-| **TypeScript** | `tsc --noEmit && eslint .` |
-
-### Step 2: Run Tests (ALWAYS)
-```bash
-# Ensure optimization doesn't break functionality
-docker exec {app-container} make test-pytest
-
-# Re-run performance tests
-docker exec {app-container} pytest -m performance
-```
-
-### Step 3: Verify Improvement
-- [ ] Before/after metrics documented
-- [ ] No functional regressions
-- [ ] No new errors in logs
-- [ ] Tests still pass
-
-### Validation Protocol
-```
-Optimization written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Failures? → FIX IMMEDIATELY (regression!)
-    ↓
-Re-measure performance
-    ↓
-Document improvement
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed if optimization introduces regressions!**
+An optimization also needs a measurement before and after it under the same conditions. Report both numbers.
 
 ## 📚 MANDATORY: Documentation Update
 

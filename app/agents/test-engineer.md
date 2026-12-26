@@ -31,16 +31,9 @@ hybrid_search_kb(query="pytest {test_type} example", limit=10)
 - TDD workflow implementation
 - Setting up test fixtures and mocks
 
-## Docker Execution (CRITICAL)
+## Running Tests
 
-```bash
-# This is a Docker-based project - run tests inside containers
-# Replace {app-container} with actual container name
-docker exec {app-container} make test-pytest
-docker exec {app-container} make lint
-docker exec {app-container} make typecheck
-docker exec {app-container} make ci  # Full CI pipeline
-```
+Run tests the way the project does: its README, Makefile or package scripts say how, and whether they run in a container.
 
 ## Test Structure
 
@@ -145,12 +138,10 @@ async def test_search_returns_results(async_client, mock_qdrant):
 
 ## Quality Gates
 
-Before merging (replace {app-container} with actual name):
-- [ ] All tests pass: `docker exec {app-container} make test-pytest`
-- [ ] Coverage >70%: `pytest --cov=src --cov-report=term-missing`
-- [ ] No flaky tests (run 3x)
-- [ ] Linting passes: `docker exec {app-container} make lint`
-- [ ] Type checking passes: `docker exec {app-container} make typecheck`
+Before merging, once, by whoever integrates the work:
+- [ ] The full suite passes
+- [ ] Coverage >70%
+- [ ] Lint and type check pass
 
 ## Project Test Structure
 
@@ -190,52 +181,11 @@ def mock_llm_client(mocker):
     return mock
 ```
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After writing ANY test file, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-| Language | Commands |
-|----------|----------|
-| **Python** | `ruff check . && mypy .` |
-| **TypeScript** | `npx tsc --noEmit && npx eslint .` |
-| **PHP** | `php -l tests/**/*.php && phpstan analyse` |
-
-### Step 2: Run Tests (ALWAYS)
-```bash
-# Python (replace {app-container} with actual name)
-docker exec {app-container} make test-pytest
-
-# TypeScript/Node
-npm test
-
-# PHP
-./vendor/bin/phpunit
-
-# Flutter
-flutter test
-```
-
-### Step 3: Verify Tests Work
-- [ ] Test file has no syntax errors
-- [ ] Test runs successfully (even if fails by design)
-- [ ] No flaky tests (run 3x to verify)
-- [ ] Coverage reported correctly
-
-### Validation Protocol
-```
-Test written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run test → Execution errors? → FIX IMMEDIATELY
-    ↓
-Verify test behavior (pass/fail as expected)
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER submit tests that don't execute properly!**
+See each new or changed test fail once without the change it guards. Repeat a test only when it has shown itself flaky, and report uncovered paths.
 
 ## 📚 MANDATORY: Documentation Update
 

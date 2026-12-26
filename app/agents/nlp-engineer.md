@@ -88,44 +88,11 @@ hybrid_search_kb("text processing techniques")
 - Not handling OOV tokens
 - Missing evaluation on edge cases
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY NLP code, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-```bash
-ruff check . && mypy .
-```
-
-### Step 2: Run Tests (FOR FEATURES)
-```bash
-# Unit tests
-pytest tests/
-
-# NLP-specific tests
-pytest tests/ -m nlp
-```
-
-### Step 3: NLP Validation
-- [ ] Text pipeline runs without errors
-- [ ] Model loads successfully
-- [ ] Predictions generate valid output
-- [ ] Evaluation metrics calculated
-
-### Validation Protocol
-```
-Code written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run tests → Failures? → FIX IMMEDIATELY
-    ↓
-Test NLP pipeline manually
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with lint errors or failing tests!**
+Also confirm that the pipeline runs, the model loads, predictions are valid and evaluation metrics are calculated.
 
 ## 📚 MANDATORY: Documentation Update
 

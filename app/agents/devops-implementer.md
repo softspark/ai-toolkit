@@ -105,40 +105,11 @@ docker exec {app-container} make typecheck
 - [ ] Document all changes
 - [ ] Prepare handoff to Reviewer agent
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY file, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-| Type | Commands |
-|------|----------|
-| **Terraform** | `terraform fmt -check && terraform validate` |
-| **Ansible** | `ansible-playbook --syntax-check && ansible-lint` |
-| **Shell Scripts** | `shellcheck *.sh` |
-| **Docker** | `docker build --check` (or hadolint) |
-| **YAML/JSON** | `yamllint`, `jsonlint` |
-
-### Step 2: Run Tests (FOR FEATURES)
-| Test Type | When | Commands |
-|-----------|------|----------|
-| **Unit** | After module changes | `pytest`, `terratest` |
-| **Integration** | After infra changes | `molecule test`, `kitchen test` |
-| **Dry Run** | Before apply | `terraform plan`, `ansible --check` |
-
-### Validation Protocol
-```
-Code written
-    ↓
-Formatter/Linter → Errors? → FIX IMMEDIATELY
-    ↓
-Syntax check → Errors? → FIX IMMEDIATELY
-    ↓
-Dry run (plan/check) → Issues? → FIX IMMEDIATELY
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with validation errors or failed dry runs!**
+For infrastructure, that includes a dry run (`terraform plan`, `ansible --check`) before anything is applied.
 
 ## 📚 MANDATORY: Documentation Update
 

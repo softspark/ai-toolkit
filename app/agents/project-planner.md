@@ -112,7 +112,7 @@ project/
 ## Devil's Advocate Review
 - [ ] Potential failures identified
 - [ ] Hidden costs analyzed
-- [ ] ≥3 alternatives considered
+- [ ] For decisions with real trade-offs: options compared, one recommended, its main risk named
 ```
 
 ## Project Type Detection

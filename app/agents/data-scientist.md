@@ -84,44 +84,11 @@ smart_query("statistical analysis methods")
 hybrid_search_kb("data visualization patterns")
 ```
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY analysis code, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-```bash
-ruff check . && mypy .
-```
-
-### Step 2: Run Scripts (ALWAYS)
-```bash
-# Validate script runs without errors
-python analysis_script.py
-
-# Or in Jupyter
-jupyter nbconvert --execute notebook.ipynb
-```
-
-### Step 3: Data Validation
-- [ ] Data pipeline runs without errors
-- [ ] Statistical tests produce valid outputs
-- [ ] Visualizations render correctly
-- [ ] No division by zero or NaN issues
-
-### Validation Protocol
-```
-Code written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run script → Runtime errors? → FIX IMMEDIATELY
-    ↓
-Validate outputs
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with syntax errors or failed scripts!**
+Also confirm that the pipeline runs, the statistical tests give valid output, the charts render, and no result comes from a division by zero or NaN.
 
 ## 📚 MANDATORY: Documentation Update
 

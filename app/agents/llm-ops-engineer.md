@@ -178,46 +178,11 @@ items in order to preserve eligible cached input and reasoning context.
 - [ ] Latency metrics collected
 - [ ] Rate limiting implemented
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After editing ANY LLM-related code, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-```bash
-# Replace {app-container} with actual container name
-docker exec {app-container} make lint
-docker exec {app-container} make typecheck
-```
-
-### Step 2: Run Tests (FOR FEATURES)
-```bash
-# Unit tests (replace {app-container} with actual name)
-docker exec {app-container} make test-pytest
-
-# Integration tests (LLM clients)
-docker exec {app-container} pytest -m integration
-```
-
-### Step 3: LLM-Specific Validation
-- [ ] Fallback mechanism tested
-- [ ] Cache working correctly
-- [ ] Cost tracking accurate
-- [ ] Observability metrics flowing
-
-### Validation Protocol
-```
-Code written
-    ↓
-make lint/typecheck → Errors? → FIX IMMEDIATELY
-    ↓
-make test-pytest → Failures? → FIX IMMEDIATELY
-    ↓
-Test LLM functionality manually
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER proceed with lint errors or failing tests!**
+Also exercise the fallback path and the cache, and confirm that cost and observability metrics arrive.
 
 ## 📚 MANDATORY: Documentation Update
 

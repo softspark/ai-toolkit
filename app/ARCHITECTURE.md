@@ -66,7 +66,7 @@ The toolkit is organised as five stacked layers. Higher layers depend on lower l
 ### Orchestration & Planning (4)
 | Agent | Model | Purpose |
 |-------|-------|---------|
-| `orchestrator` | opus | Multi-agent coordination, minimum 3 agents per task |
+| `orchestrator` | opus | Multi-agent coordination, team sized to the work |
 | `project-planner` | opus | Task breakdown, plan creation |
 | `product-manager` | opus | Requirements, user stories, PRDs, backlog prioritization |
 | `tech-lead` | opus | Code quality authority, architecture patterns, stack decisions |
@@ -287,7 +287,7 @@ installed. See `kb/howto/autonomous-development.md` for the public contract.
 ```
 Phase 1: PLANNING
 ├── Decompose task
-├── Select agents (minimum 3)
+├── Select agents (as many as there is distinct work)
 ├── Create dependencies
 └── USER CHECKPOINT <- Approval required
 
@@ -342,7 +342,7 @@ Lead Session (You)
 | `SessionStart` | Session begins | Loads session context + active instincts |
 | `PreToolUse` | Before Bash execution | Guards against destructive commands |
 | `PreToolUse` | Before file ops (Read/Edit/Write/Glob/Grep) | Guards against wrong-user path hallucination |
-| `UserPromptSubmit` | Before prompt execution | Prompt governance reminder |
+| `UserPromptSubmit` | Before prompt execution | Ask for a KB search when the prompt needs one |
 | `UserPromptSubmit` | Before prompt execution | Usage tracking (skill invocations) |
 | `PostToolUse` | After edit/write tools | Lightweight validation reminder |
 | `PostToolUse` | After search tools | Clears the per-session search-first flag |
@@ -404,7 +404,7 @@ The `inject_section_cli.py` script provides a stable marker-based injection API.
 
 1. **Universal**: No project-specific references
 2. **KB-First**: Always search before answering
-3. **Multi-Agent**: Minimum 3 agents for complex tasks
+3. **Multi-Agent**: Agents only for distinct owned work or an independent review
 4. **2-Phase**: Plan -> Approve -> Implement
 5. **Read-Only Exploration**: Explorer agent never writes
 6. **Cite Sources**: Always include `[PATH: ...]`

@@ -111,49 +111,11 @@ hybrid_search_kb("E2E testing best practices")
 - Test interdependencies
 - Missing cleanup/teardown
 
-## 🔴 MANDATORY: Post-Code Validation
+## Validation
 
-After writing ANY test automation code, run validation before proceeding:
+Run the checks this project defines for the files you changed, once, when your part is complete. Fix what fails and run that check again. Leave the full suite to whoever integrates the work; when you work alone, that is you, once, at the end. Report each command and its result.
 
-### Step 1: Static Analysis (ALWAYS)
-| Language | Commands |
-|----------|----------|
-| **TypeScript** | `npx tsc --noEmit && npx eslint .` |
-| **Python** | `ruff check . && mypy .` |
-| **JavaScript** | `npx eslint .` |
-
-### Step 2: Run Tests (ALWAYS)
-```bash
-# Playwright
-npx playwright test --reporter=list
-
-# Cypress
-npx cypress run
-
-# pytest
-pytest tests/e2e/ -v
-```
-
-### Step 3: Test Verification
-- [ ] Test file has no syntax errors
-- [ ] Test executes without crashes
-- [ ] Selectors are stable (data-testid)
-- [ ] No flaky behavior (run 3x)
-
-### Validation Protocol
-```
-Test code written
-    ↓
-Static analysis → Errors? → FIX IMMEDIATELY
-    ↓
-Run test suite → Execution errors? → FIX IMMEDIATELY
-    ↓
-Verify test stability
-    ↓
-Proceed to next task
-```
-
-> **⚠️ NEVER commit flaky or non-executing tests!**
+Also check that selectors are stable (`data-testid`). Repeat a test only when it has shown itself flaky.
 
 ## 📚 MANDATORY: Documentation Update
 
