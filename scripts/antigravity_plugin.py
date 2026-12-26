@@ -21,10 +21,10 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from dir_rules_shared import STANDARD_RULES
 from paths import user_path
 from emission import agents_dir
 from prompt_surfaces import strip_claude_code_only
+from generate_antigravity import build_plugin_rules
 from generate_antigravity_agents import render_agent
 from generate_antigravity_hooks import (
     RUNTIME_NAME,
@@ -186,8 +186,8 @@ def _plugin_files() -> list[tuple[str, bytes, int]]:
         ),
         (f"runtime/{RUNTIME_NAME}", RUNTIME_SOURCE.encode(), 0o755),
     ]
-    for filename, builder in sorted(STANDARD_RULES.items()):
-        files.append((f"rules/{filename}", builder().encode(), 0o644))
+    for filename, content in sorted(build_plugin_rules().items()):
+        files.append((f"rules/{filename}", content.encode(), 0o644))
     files.extend(
         _adapt_skill_files(_collect_tree(APP_DIR / "skills", "skills"))
     )
