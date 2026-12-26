@@ -76,9 +76,12 @@ class ClaudePatternExamples(unittest.TestCase):
         schema = request["output_config"]["format"]["schema"]
         self.assertFalse(schema["additionalProperties"])
         self.assertNotIn("minimum", schema["properties"]["confidence"])
-        for reason in ("refusal", "max_tokens", "tool_use"):
+        for reason in ("refusal", "max_tokens", "tool_use", "schema_enforcement_failed"):
             with self.assertRaises(ValueError):
                 code["analyze"](fake_client(good, reason), "user-selected", "input", 987)
+        # Opus 5.6 and Sonnet 5.6 can end a response that misses its schema.
+        guidance = (ROOT / "app/skills/json-mode-patterns/SKILL.md").read_text()
+        self.assertIn("`schema_enforcement_failed`", guidance)
         invalid = [{**good, "confidence": value} for value in (
             True, -0.1, 1.1, float("nan"), float("inf"), 10**400, -(10**400), "0.8",
         )]
@@ -123,7 +126,7 @@ class ClaudePatternExamples(unittest.TestCase):
         schema = request["output_config"]["format"]["schema"]
         self.assertFalse(schema["additionalProperties"])
         self.assertEqual(set(schema["required"]), {"categories", "confidence", "reason"})
-        for reason in ("refusal", "max_tokens"):
+        for reason in ("refusal", "max_tokens", "schema_enforcement_failed"):
             with self.assertRaises(ValueError):
                 classify(fake_client(good, reason), "selected", "policy", "input", 555)
 
