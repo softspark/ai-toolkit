@@ -21,12 +21,14 @@ source "$(dirname "$0")/_hook-io.sh"
 PROMPT_TEXT=$(hook_prompt)
 [ -z "$PROMPT_TEXT" ] && exit 0
 
-# Only track if the prompt starts with a native slash/skill command. Match the
-# longer Auggie form first so `/skill:review` records `review`, not `skill`.
-SKILL_NAME=$(printf '%s' "$PROMPT_TEXT" \
-    | grep -oE '^/skill:[a-z][a-z0-9-]*|^/[a-z][a-z0-9-]*' \
+# Only track if the prompt starts with a native slash/skill command. A prefix
+# before a colon (Auggie `/skill:review`, a plugin's `/plugin:review`) is dropped.
+# The name must end at whitespace or the end of the line: `/data/file.txt` and
+# `/notes.md` are paths, not commands.
+SKILL_NAME=$(printf '%s\n' "$PROMPT_TEXT" \
     | head -1 \
-    | sed -E 's|^/skill:||; s|^/||')
+    | grep -oE '^/([a-z][a-z0-9-]*:)*[a-z][a-z0-9-]*([[:space:]]|$)' \
+    | sed -E 's|^/(.*:)?||; s|[[:space:]]$||')
 [ -z "$SKILL_NAME" ] && exit 0
 
 # Ensure directory exists

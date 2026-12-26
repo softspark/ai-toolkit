@@ -1342,6 +1342,27 @@ PY
     [ "$status" -eq 0 ]
 }
 
+@test "track-usage: drops a plugin prefix from the command name" {
+    run_hook_with_input "track-usage.sh" '{"prompt":"/my-plugin:review src/main.py"}'
+    [ "$status" -eq 0 ]
+    [ "$(jq -c 'map_values(.count)' "$HOME/.softspark/ai-toolkit/stats.json")" = '{"review":1}' ]
+}
+
+@test "track-usage: ignores prompts that start with a file path" {
+    for prompt in "/data/worktrees/app/main.py fails, why?" "/notes.md needs an update" "/skill:data/x"; do
+        run_hook_with_input "track-usage.sh" "$(jq -cn --arg prompt "$prompt" '{prompt:$prompt}')"
+        [ "$status" -eq 0 ]
+        [ ! -f "$HOME/.softspark/ai-toolkit/stats.json" ]
+    done
+}
+
+@test "track-usage: reads the command from the first line only" {
+    run_hook_with_input "track-usage.sh" '{"prompt":"/review\n/debug this"}'
+    [ "$(jq -c 'map_values(.count)' "$HOME/.softspark/ai-toolkit/stats.json")" = '{"review":1}' ]
+    run_hook_with_input "track-usage.sh" '{"prompt":"see below\n/debug this"}'
+    [ "$(jq -c 'map_values(.count)' "$HOME/.softspark/ai-toolkit/stats.json")" = '{"review":1}' ]
+}
+
 @test "track-usage: increments counter on repeated invocation" {
     run_hook_with_input "track-usage.sh" '{"prompt":"/debug error"}'
     run_hook_with_input "track-usage.sh" '{"prompt":"/debug error"}'

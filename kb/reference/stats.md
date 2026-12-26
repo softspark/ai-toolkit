@@ -25,7 +25,7 @@ ai-toolkit stats --json    # Output raw JSON
 
 ## How It Works
 
-A `UserPromptSubmit` hook (`track-usage.sh`) fires on every prompt. When the prompt starts with `/skill-name`, it increments the counter in `stats.json`.
+A `UserPromptSubmit` hook (`track-usage.sh`) fires on every prompt. When the prompt starts with `/skill-name`, it increments the counter in `stats.json`. A prompt that starts with a file path, such as `/data/app.py fails`, is not counted. Entries that versions before 6.10.0 recorded for such paths stay in the file; `ai-toolkit stats --reset` clears all counters.
 
 ### Hook Details
 - **Event**: `UserPromptSubmit`
