@@ -1,0 +1,142 @@
+{
+  "paid-ads": {
+    "yes": [
+      "Our PMax campaign spent 900 zł this week and brought no purchases. What should I look at?",
+      "Ile powinienem wydawać dziennie na reklamy na Facebooku, żeby mieć 20 leadów miesięcznie?"
+    ],
+    "no": "Write three title tag options for our bakery's home page so it ranks better in Google search."
+  },
+  "deep-research": {
+    "yes": [
+      "Do deep research on the web: do four-day work weeks raise productivity? Cross-check the studies and cite them.",
+      "Synthesize what several independent web sources say about heat pump lifetime and point out where they disagree."
+    ],
+    "no": "What is the capital of Australia?"
+  },
+  "kubernetes-patterns": {
+    "yes": [
+      "What should I check in our Kubernetes StatefulSet manifests before production: probes, RBAC, resource limits?",
+      "Our Helm chart fails after the cluster upgrade because of removed APIs. How should I fix it?"
+    ],
+    "no": "Make our Dockerfile smaller with a multi-stage build."
+  },
+  "brand-voice": {
+    "yes": [
+      "Przepisz po ludzku ten akapit: 'Nasze innowacyjne rozwiązanie kompleksowo wspiera synergię procesów biznesowych.'",
+      "This release note sounds like AI, please humanize it: 'We are thrilled to unveil a robust, seamless experience.'"
+    ],
+    "no": "Write a SQL query that returns the ten customers with the highest order total."
+  },
+  "quality-gates": {
+    "yes": [
+      "Which quality gates apply here before a release, and how often should I run pytest while I work?",
+      "What is our definition of done for coverage, mypy and lint?"
+    ],
+    "no": "Translate 'good morning' into Spanish."
+  },
+  "edit-discipline": {
+    "yes": [
+      "Should I change this config file with sed in bash or with the edit tool, and what do I show before I say it is done?",
+      "What are the rules here for patching a tracked file and showing the diff afterwards?"
+    ],
+    "no": "How many days are there in a leap year?"
+  },
+  "autonomous-dev": {
+    "yes": [
+      "Take issue 212 all the way on your own: implement it, review it, test it and leave me a ready PR.",
+      "The autonomous delivery run was interrupted yesterday. Pick it up and finish the PR."
+    ],
+    "no": "What does the HTTP status 409 mean?"
+  },
+  "claude-toolkit-rules": {
+    "yes": [
+      "What does the SoftSpark working agreement say about home directory paths and about recommending one option?",
+      "Which SoftSpark toolkit conventions apply when another agent objects to my change?"
+    ],
+    "no": "Convert 72 degrees Fahrenheit to Celsius."
+  },
+  "documentation-standards": {
+    "yes": [
+      "I'm adding an SOP to kb/. What frontmatter does it need and which category folder does it go into?",
+      "Write a runbook for our knowledge base about restoring the database backup."
+    ],
+    "no": "Center a div horizontally and vertically with CSS."
+  },
+  "prepare-test-env": {
+    "yes": [
+      "Get a QA environment for this project up and check that it is ready in the browser before testing starts.",
+      "Set up the running app for a test session, collect the evidence and clean up what you started afterwards."
+    ],
+    "no": "Explain the difference between a stub and a mock."
+  },
+  "ubiquitous-language": {
+    "yes": [
+      "Build a glossary of our domain terms and flag words that we use for two different things.",
+      "We say 'client', 'account' and 'customer' interchangeably. Harden the terminology of our domain model."
+    ],
+    "no": "Sort this list alphabetically: pear, apple, fig."
+  },
+  "api-patterns": {
+    "yes": [
+      "Design the pagination and the error response format for our public REST API.",
+      "We're adding idempotency and safe retries to our GraphQL and REST endpoints. How should the error contract look?"
+    ],
+    "no": "Choose a color palette for our landing page."
+  },
+  "design-engineering": {
+    "yes": [
+      "Which easing and duration should the hover transition on our cards have?",
+      "The dropdown feels sluggish when it opens. Polish the motion and the loading state."
+    ],
+    "no": "Add an index to the orders table for lookups by customer."
+  },
+  "output-mode": {
+    "yes": [
+      "Which response style and verbosity should your answers and reports follow here?",
+      "How should you structure a summary for me: answer first, or background first? Check the rule."
+    ],
+    "no": "What is 17 times 23?"
+  },
+  "explain": {
+    "yes": [
+      "Explain code structure here with a sequence diagram: what does the main module do?",
+      "Make a one-page explainer page about how the billing module works, with links to the source."
+    ],
+    "no": "Fix the typo 'recieve' in the README."
+  },
+  "git-conventions": {
+    "yes": [
+      "Which commit message convention applies here for a new feature and for the changelog?",
+      "What format do our commit messages and pull request titles use, and may they mention AI?"
+    ],
+    "no": "Recommend a good book about the history of Rome."
+  },
+  "introspect": {
+    "yes": [
+      "You're going in circles and making the same mistake again. Introspect and find out why you are failing.",
+      "Your last answers keep getting worse and repeat the same error. Debug yourself."
+    ],
+    "no": "What is the plural of 'analysis'?"
+  },
+  "subagent-development": {
+    "yes": [
+      "Execute this plan with a fresh agent for every task and a spec compliance review after each one.",
+      "Carry out docs/plan.md through subagents, with a two-stage review of every task."
+    ],
+    "no": "Name three large rivers in Europe."
+  },
+  "testing-patterns": {
+    "yes": [
+      "Which testing strategy fits a small web shop: test pyramid, e2e with Cypress, property-based tests?",
+      "Our Playwright suite is flaky and coverage is low. Which testing patterns should we follow?"
+    ],
+    "no": "Write a haiku about autumn."
+  },
+  "clean-code": {
+    "yes": [
+      "This class has 900 lines and does everything. How do I split a god class following clean code?",
+      "What are the naming and small-function rules I should follow to remove code smells?"
+    ],
+    "no": "What time zone does Tokyo use?"
+  }
+}
