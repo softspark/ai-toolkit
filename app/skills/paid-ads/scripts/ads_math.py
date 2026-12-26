@@ -249,13 +249,12 @@ def cmd_score(args: argparse.Namespace) -> dict[str, Any]:
     if not isinstance(checks, list) or not checks:
         raise InputError('expected a list like [{"id": "...", "result": "pass", "weight": 3}]')
     weight = {"pass": 0, "fail": 0, "unknown": 0, "na": 0}
-    unknown = []
+    ids: dict[str, list[Any]] = {result: [] for result in weight}
     for check in checks:
         if not isinstance(check, dict) or check.get("result") not in weight or check.get("weight", 1) not in (1, 2, 3):
             raise InputError(f"wrong check {check!r}: result is pass, fail, unknown or na; weight is 1, 2 or 3")
         weight[check["result"]] += check.get("weight", 1)
-        if check["result"] == "unknown":
-            unknown.append(check.get("id"))
+        ids[check["result"]].append(check.get("id"))
     decided = weight["pass"] + weight["fail"]
     applicable = decided + weight["unknown"]
     if not applicable:
@@ -263,7 +262,9 @@ def cmd_score(args: argparse.Namespace) -> dict[str, Any]:
     coverage = Decimal(100 * decided) / applicable
     status = ("insufficient" if coverage < COVERAGE_MIN else "provisional" if coverage < COVERAGE_FULL else "scored")
     health = None if status == "insufficient" else plain(Decimal(100 * weight["pass"]) / decided, 0)
-    return {"health": health, "coverage": plain(coverage, 0), "status": status, "unknown": unknown,
+    return {"health": health, "coverage": plain(coverage, 0), "status": status,
+            "counts": {result: len(found) for result, found in ids.items()},
+            "failed": ids["fail"], "unknown": ids["unknown"],
             "note": "weights 1-3 are this skill's convention, not a platform score"}
 
 

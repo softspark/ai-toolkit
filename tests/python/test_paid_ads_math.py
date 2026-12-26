@@ -144,6 +144,8 @@ def test_unknown_lowers_coverage_not_health() -> None:
     code, out = call("score", "-", stdin=checks(("pass", 3), ("pass", 3), ("fail", 2), ("unknown", 2), ("na", 3)))
     assert code == 0
     assert out["coverage"] == 80 and out["health"] == 75 and out["status"] == "scored"
+    assert out["counts"] == {"pass": 2, "fail": 1, "unknown": 1, "na": 1}
+    assert out["failed"] == ["2"] and out["unknown"] == ["3"]
 
 
 @pytest.mark.parametrize(("known", "unknown", "status", "scored"), [

@@ -78,10 +78,12 @@ convention.
 
 Save the results as `[{"id": "g-area", "result": "fail", "weight": 3}, ...]` and run `score`.
 
-- Below 60% coverage: no health number. Say which data would make one possible.
-- 60-79%: the number is provisional.
-- Explain coverage in half a sentence: the share of our checklist that this data can answer.
-- Show health and coverage side by side. Never merge them, never turn them into a letter grade.
+The user has never seen the checklist, so a bare percentage tells them nothing. Write the `counts` first, then the numbers:
+"Of 13 checks, 6 are fine, 2 are not, 5 cannot be done with this data (ads, landing page, ...)."
+
+- Coverage below 60%: only that sentence, no health number, and the export that would change it.
+- 60-79%: the health number is provisional. 80% and more: health and coverage side by side, never merged, never a letter.
+- One clause that the weights are ours. Health near 0 or 100 usually means that passes or failures were not recorded: check the list.
 
 ## 4. Before you write a finding
 
@@ -93,6 +95,9 @@ Save the results as `[{"id": "g-area", "result": "fail", "weight": 3}, ...]` and
   wrong count is a separate reason, and has to be named as one.
 - A drop or a jump: put the dates side by side first. What began before the change was not caused by it. Then the
   conversions that are still missing, the season and holidays, and only then a cause.
+- Lost impression share: to budget or to rank? More budget does not win back what is lost to rank.
+- A Meta ad set in "learning limited": work out its results a week (`budget --cost ... --daily-budget ...`) and set them against
+  the number in `platform-facts.md`. Then give the ways out in the order of that page. Do not switch it off for the label.
 - Is it a problem or a trade-off? An expensive campaign can be the one that brings new customers.
 - Would the user lose something by following the advice? Then say what.
 - A healthy account gets a short report that says so. Do not fill the list, also when the user asks for ten problems.
@@ -104,13 +109,15 @@ part 1 answers it, point by point when there are several; the other parts still 
 
 1. **Short answer**: two or three sentences. What is the state, what is the main cause, what to do first.
 2. **Can the numbers be trusted**: the verdict and the numbers that led to it.
-3. **Health and coverage**: two numbers, or coverage alone with the reason. One line that the weights are ours.
+3. **Health and coverage**: the counts in one sentence, then the numbers if coverage allows them.
 4. **Findings**: at most seven, the costliest first. Each has: what is wrong, the quoted value, how sure (*in the data*,
-   *likely*, *to check*), what to do. Give an amount only when the data allows it, and never add up amounts that overlap.
-5. **Cannot be judged yet**: what, which data is missing, and when to look again, as a number of clicks or conversions or as
-   a date.
-6. **One next step**: who does what, and how they will see that it worked. Later steps belong to the findings, not here.
-7. **Not assessed**: the unknown checks that matter, each with the *name* of the export or screen that would decide it.
+   *likely*, *to check*), what to do, and what to leave alone meanwhile (keep it running, do not cut its budget). Give an
+   amount only when the data allows it, and never add up amounts that overlap.
+5. **Cannot be judged yet**, as a table: | What | Why not yet | Until then | Look again |. Fresh changes, small samples and
+   new campaigns go here. "Look again" is a date or a number of clicks or conversions.
+6. **Not assessed**, as a table: | What | Export or screen that decides it |. The unknown checks that matter.
+7. **One next step**: who does what, and how they will see that it worked. This is the last thing in the report: nothing to
+   do, to check or to send comes after it. Later steps belong to the findings.
 
 Before you send it, look for these. They are taught above and still get lost:
 
@@ -118,6 +125,7 @@ Before you send it, look for these. They are taught above and still get lost:
 - [ ] Search terms: how many of all clicks the report shows ("466 of 1 234")
 - [ ] Each change made in the period: its date, and whether its effect can be judged yet
 - [ ] Each campaign, ad or term with few clicks that the user could read as bad: "too early"
-- [ ] Each item under "not assessed": the name of the export or screen
+- [ ] Every campaign or ad set the user could switch off by mistake: a clear "keep it running"
+- [ ] Nothing after the one next step
 
 Leave out an empty section. If the user wants something carried out, go on with `modes/change.md`.
