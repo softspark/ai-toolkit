@@ -7,6 +7,28 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## Unreleased
+
+### Changed
+
+- **19 skill descriptions are shorter, so the skill listing fits its budget again.** With
+  `paid-ads`, a fresh install of 6.10.0 listed 86 skills at about 4,021 tokens against a
+  budget of 4,000, and `ai-toolkit doctor` warned that entries get cut off. The listing is
+  now about 3,799 tokens. A trigger word was removed only when the same description or
+  another skill already has it. In 840 sessions with Sonnet 5.6 the prompts that should
+  start a skill did so 251 times out of 276, before 238, and none of the 144 that should
+  not did. Method and limits: `tests/evals/skill-routing/`.
+
+### Fixed
+
+- **A release no longer passes with a `doctor` warning.** The `smoke-install` gate now also
+  runs `ai-toolkit install` and `ai-toolkit doctor` from the packed release candidate and
+  fails unless doctor ends with `Errors: 0 | Warnings: 0`. Before, it only checked
+  `--version` and `help`.
+- **The release SOPs run a hook the way the installer registers it.** Some hooks print
+  nothing without `AI_TOOLKIT_HOOK_FORMAT=json`, so a test with the bare script looked like
+  a defect. Both SOPs now take the command from `settings.json`.
+
 ## v6.10.0 - Ads Skill and Shorter Rules (2026-12-26)
 
 ### Added
