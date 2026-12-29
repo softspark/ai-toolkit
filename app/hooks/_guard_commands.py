@@ -18,13 +18,18 @@ import shlex
 import subprocess
 from dataclasses import dataclass, field
 
-from _guard_args import CHANGERS, NAME_ONLY, after_options, option_values, positionals, read_files, removed_files, written_files
+from _guard_args import (CHANGERS, NAME_ONLY, after_options, option_values, positionals, read_files, removed_files, written_files,
+                         xargs_options, xargs_words)
 from _guard_make import DOUBTFUL, certain_variables
 from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple
 from _guard_state import PART, UNCERTAIN, UNSURE, WORDS, Choices, State, TooDeep, is_open, plain, split_later
 
 GIT_TIMEOUT_SECONDS = 5
 MAX_GLOB_MATCHES = 1000
+# `xargs -I` starts its command once per line; with more lines any text may stand there.
+MAX_XARGS_LINES = 4
+# Stands for input of xargs that is not known; an expansion no line can set.
+XARGS_INPUT = "${...}"
 VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 SHELLS = frozenset("sh bash zsh dash ksh ash fish".split())
 INTERPRETER = re.compile(r"(python|pypy|ruby|perl|php|node|bun|deno)[0-9.]*")
@@ -43,7 +48,8 @@ WRAPPERS: dict[str, str] = {
     "gtimeout": "-s -k --signal --kill-after",
     "flock": "-w -E --timeout --conflict-exit-code",
     "stdbuf": "-i -o -e --input --output --error",
-    "xargs": "-I -n -P -L -s -d -E -a --replace --max-args --max-procs --max-lines --delimiter --arg-file",
+    # Its options are read by xargs_options().
+    "xargs": "",
     "caffeinate": "-t -w",
     "watch": "-n --interval",
 }
@@ -340,7 +346,7 @@ class CommandResolver:
     def _unwrap(self, program: str, argv: list[str], stdin: Output, state: State,
                 depth: int) -> tuple[list[str], State]:
         valued = WRAPPERS[program]
-        start = after_options(argv, valued)
+        start = xargs_options(argv)[0] if program == "xargs" else after_options(argv, valued)
         head = argv[:start]
         if program in ("env", "sudo"):
             for directory in option_values(head, valued, ("-C", "-D", "--chdir")):
@@ -369,15 +375,31 @@ class CommandResolver:
             state = state.copy()
         self._added = 0
         if program == "xargs" and rest:
-            added = split_later(stdin.text).split()
+            added, rest = self._xargs(argv, rest, stdin, state)
             self._added, rest = len(added), rest + added
         return rest, state
+
+    @staticmethod
+    def _xargs(argv: list[str], rest: list[str], stdin: Output, state: State) -> tuple[list[str], list[str]]:
+        """The words xargs puts behind its command, and the command with its input filled in."""
+        _, replaced, is_plain = xargs_options(argv)
+        text = split_later(stdin.text)
+        # Without a text here it may come from a pipe into the function or block around it.
+        words = xargs_words(text) if stdin.exact and is_plain and text.strip() else None
+        # Of input that is not known word for word, the text is only a hint.
+        added = [*text.split(), WORDS + XARGS_INPUT] if words is None else words
+        if not replaced:
+            return added, rest
+        lines = [] if words is None or is_open(text) else xargs_words(text, by_line=True) or []
+        item = (state.choices.pick(("xargs", text), lines) if 0 < len(lines) <= MAX_XARGS_LINES
+                else PART + XARGS_INPUT)
+        return [] if words is not None else text.split(), [rest[0], *(word.replace(replaced, item) for word in rest[1:])]
 
     def _in_git_dir(self, state: State) -> State:
         """The state of a program with GIT_DIR in front of it, which only git looks at."""
         if self._git_dir:
             state = state.copy()
-            state.git_dir, self._git_dir = os.path.join(state.cwd, plain(self._git_dir)), ""
+            state.git_dir, self._git_dir = plain(self._git_dir), ""
         return state
 
     # -- programs ------------------------------------------------------------
@@ -596,16 +618,19 @@ class CommandResolver:
         work = state.copy()
         for directory in option_values(argv[:start], GIT_OPTIONS, ("-C",)):
             work.cwd = os.path.join(work.cwd, plain(directory))
-        state.cwd = state.git_dir or work.cwd
-        for directory in option_values(argv[:start], GIT_OPTIONS, ("--git-dir",)):
-            state.cwd = os.path.join(work.cwd, plain(directory))
+        # Git takes a relative one from where `-C` sent it.
+        repository = plain([state.git_dir, *option_values(argv[:start], GIT_OPTIONS, ("--git-dir",))][-1])
+        state.cwd = os.path.join(work.cwd, repository) if repository else work.cwd
         command = argv[start:]
         if not self._reaches(argv, command, state):
             return
         alias = self._alias(argv[:start], command, state)
         if alias.startswith("!"):
             # Git runs a shell alias at the top of the work tree.
-            state.cwd = git_path(state.cwd, "--show-toplevel") or state.cwd
+            if repository:
+                state.git_dir, state.cwd = state.cwd, work.cwd
+            else:
+                state.cwd = git_path(state.cwd, "--show-toplevel") or state.cwd
             self._nested(" ".join([alias[1:], *map(shlex.quote, command[1:])]), stdin, state, depth)
             return
         if alias:

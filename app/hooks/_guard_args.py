@@ -97,6 +97,64 @@ def short_values(argv: list[str], wanted: str, valued: str) -> list[str]:
     return found
 
 
+# -- xargs -------------------------------------------------------------------
+
+XARGS_VALUED = "InPLsdEaJRS"
+XARGS_LONG_VALUED = frozenset("--max-args --max-procs --max-chars --delimiter --arg-file --process-slot-var".split())
+XARGS_QUOTED = r"""'[^'\n]*'|"[^"\n]*")+|['"]"""
+XARGS_WORD = re.compile(r"""(?:[^ \t\n'"]|""" + XARGS_QUOTED)
+XARGS_LINE = re.compile(r"""(?:[^\n'"]|""" + XARGS_QUOTED)
+
+
+def xargs_words(text: str, by_line: bool = False) -> list[str] | None:
+    """Split text like xargs, which removes quotes; None when it would stop or a backslash is in it.
+
+    With `-I` it splits at line ends only and drops the blanks in front.
+    """
+    if "\\" in text:
+        return None
+    words: list[str] = []
+    for match in (XARGS_LINE if by_line else XARGS_WORD).finditer(text):
+        word = match.group().lstrip(" \t")
+        if word in ("'", '"'):
+            return None
+        if word:
+            words.append(re.sub(r"""'([^']*)'|"([^"]*)\"""", r"\1\2", word))
+    return words
+
+
+def xargs_options(argv: list[str]) -> tuple[int, str, bool]:
+    """Where the command of xargs starts, the text it replaces, and whether it splits its input at blanks."""
+    index, replaced, is_plain = 1, "", True
+    while index < len(argv):
+        word = argv[index]
+        if word == "--":
+            return index + 1, replaced, is_plain
+        if not word.startswith("-") or word == "-":
+            break
+        index += 1
+        if word.startswith("--"):
+            name, separator, value = word.partition("=")
+            if name == "--replace":
+                replaced = value or "{}"
+            is_plain = is_plain and name not in ("--null", "--delimiter", "--arg-file")
+            index += name in XARGS_LONG_VALUED and not separator
+            continue
+        for place, letter in enumerate(word[1:], 2):
+            is_plain = is_plain and letter not in "0daJ"
+            value = word[place:]
+            if letter in XARGS_VALUED:
+                if not value:
+                    value = "".join(argv[index:index + 1])
+                    index += 1
+            elif letter not in "iel":
+                continue
+            if letter in "IiJ":
+                replaced = value or "{}"
+            break
+    return index, replaced, is_plain
+
+
 # -- files -------------------------------------------------------------------
 
 def _downloaded_files(program: str, argv: list[str]) -> list[str]:

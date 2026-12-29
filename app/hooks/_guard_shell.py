@@ -821,6 +821,11 @@ class ShellReader:
             places = {int(index.group(1)), max(int(index.group(1)) - 1, 0)}
             return self.state.choices.pick((self.text, start, "index"), [values[place:place + 1] or [""]
                                                                          for place in sorted(places)])
+        if self.state.variables.get(name.group()) == [] and rest[:1] in tuple("-=+"):
+            # bash takes an array without elements for a name that is not set, zsh does not.
+            if rest[0] == "=":
+                self.state.set_scalar(name.group(), [rest[1:]])
+            return self.state.choices.pick((self.text, start, "unset"), [[""], [rest[1:]]])
         found = self._parameter(values, rest, unknown)
         if values is not None and not any(values) and re.match(":?=", rest):
             self.state.set_scalar(name.group(), found)
