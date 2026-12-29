@@ -33,6 +33,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **An assignment after a shell keyword no longer hides a command from project guard rules.**
+  `if X=1 make release; then` and `! X=1 git push origin main` passed every rule in
+  `.claude/guards.json`, for any program and for `path` rules too: after `if`, `elif`, `while`,
+  `until`, `then`, `else`, `do`, `!`, `{`, `coproc` and `f() {` the assignment was read as the
+  program name. The same happened anywhere with `a[0]=1 make release`, `env a.b=1 make release`
+  and `time X+=1 make release`. All of them now decide like the command without the prefix.
+  `unless` also no longer trusts a `cd` that does not move the shell (`! cd dir && make`,
+  `env cd dir && make`), and `GIT_DIR=x cd dir` is followed. Forms the rules still miss are
+  listed in `kb/procedures/sop-project-guard-rules.md`.
 - **A release no longer passes with a `doctor` warning.** The `smoke-install` gate now also
   runs `ai-toolkit install` and `ai-toolkit doctor` from the packed release candidate and
   fails unless doctor ends with `Errors: 0 | Warnings: 0`. Before, it only checked

@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.5.1"
+version: "1.5.2"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -112,8 +112,11 @@ was, as in the shell.
 The guard reads the command line the way a shell does, so a pattern also matches
 behind `&&`, `;`, a pipe, a subshell, `cd dir &&`, `make -C dir`, `git -C dir`,
 `VAR=1`, `env`, `sudo`, `timeout`, `xargs`, `bash -c`, `eval`, a git alias,
-`$(...)`, `ssh host '...'` and `docker exec`. The same words as data (a commit
-message, a `grep` pattern, an `echo`, a quoted here-document) do not match.
+`$(...)`, `ssh host '...'` and `docker exec`. Assignments and wrappers in front of
+the command change nothing, also after `if`, `then`, `do`, `!`, `time`, `{`,
+`coproc`, a `case` pattern or `f() {`: `if X=1 make deploy; then` is `make deploy`.
+The same words as data (a commit message, a `grep` pattern, an `echo`, a quoted
+here-document) do not match.
 
 ### Make variables
 
@@ -135,10 +138,11 @@ value that lifts the rule:
 | Command | Result |
 |---|---|
 | `make release VERSION=1.2.3 DRY_RUN=1`, `make DRY_RUN=1 release` | allowed |
+| `if make release DRY_RUN=1; then …`, `! make release DRY_RUN=1` | allowed: a keyword does not change what make gets |
 | `make -j4 release DRY_RUN=1`, `make DRY_RUN=1 clean release` | allowed |
 | `cd <project root> && make release DRY_RUN=1`, `make -C <project root> release DRY_RUN=1` | allowed |
 | `make release`, `make release DRY_RUN=0`, `make release DRY_RUN=` | denied |
-| `DRY_RUN=1 make release`, `env DRY_RUN=1 make release` | denied: a plain `DRY_RUN = 0` in the makefile wins |
+| `DRY_RUN=1 make release`, `env DRY_RUN=1 make release`, `if DRY_RUN=1 make release; then …` | denied: a plain `DRY_RUN = 0` in the makefile wins |
 | `make -f other.mk release DRY_RUN=1`, `make -C api release DRY_RUN=1` | denied: another makefile |
 | `make release dry_run=1`, `make release VERSION="1.2.3 DRY_RUN=1"` | denied: another variable |
 
@@ -169,7 +173,8 @@ changes, or protect the file with a `path` rule.
   session's environment has another value;
 - make does not certainly run in the directory that holds `.claude/guards.json`:
   `make -C api`, `cd api && make …`, `cd "$DIR" && make …`, or `cd dir; make …`,
-  where the `cd` may have failed. Join them with `&&`. In a session whose
+  where the `cd` may have failed. Join them with `&&`. `if cd dir; then make …`,
+  `! cd dir && make …` and `env cd dir && make …` are not certain either. In a session whose
   project is the main checkout, this also denies a dry run in a worktree;
 - make reads another makefile: any `-f` (also `-f Makefile`), `-I`, `--eval`,
   or `MAKEFILES`;
@@ -185,7 +190,7 @@ changes, or protect the file with a `path` rule.
   `-S`, `-w` and their long forms, for example `-e` or `--`;
 - the command runs through `eval`, `sh -c`, `xargs`, `sudo`, `find -exec`,
   `env -i`, `env -u`, `env -S`, `uv run`, a container or `ssh`, or inside
-  `( … )`, `{ …; }`, a function or `$( … )`. `env NAME=value`, `time`, `nohup`, `nice`,
+  `( … )` (but not directly after a keyword: `if (…)`), `{ …; }`, a function or `$( … )`. `env NAME=value`, `time`, `nohup`, `nice`,
   `timeout` and `command` are fine;
 - the line defines an alias or a function called `make`.
 
@@ -380,8 +385,14 @@ misses:
 - another program in the place of make: a changed `PATH`, a function or alias
   from the shell profile, or a sourced file that sets `MAKEFLAGS`;
 - code passed to an interpreter (`python3 -c "..."`) or downloaded and run;
-- a command with an assignment in front of it after a shell keyword:
-  `if X=1 make deploy; then`, `! X=1 make deploy`;
+- the first command in `time { …; }`, `time ! …`, `time if …`, `function f { …; }`
+  (without `()`) and `coproc NAME { …; }`, when it stands on the same line;
+- a command in a `case` inside `$(…)`, when the pattern has no opening bracket:
+  `$(case x in x) make deploy;; esac)`;
+- a command behind an array assignment after a keyword inside `$(…)`:
+  `$(if X=(1) make deploy; …)`;
+- a variable set after a keyword (`if …; then T=deploy; make $T; fi`). The guard
+  keeps the value from before the keyword, or none;
 - names it cannot know before the command runs: output of most `$(...)`,
   variables set elsewhere, words from `read`, and brace lists (`make {a,b}`).
   In `git push origin "$(...)"` the output is taken to be the current branch;
