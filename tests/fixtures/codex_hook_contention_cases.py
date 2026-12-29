@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import signal
 import subprocess
 import sys
 import time
@@ -27,6 +28,8 @@ from generate_codex_hooks import generate  # noqa: E402
 PROMPT = "Investigate the failing test"
 STOP_HOOK = "codex-stop-search-check.sh"
 START_HOOK = "subagent-start.sh"
+# Far above what a hook needs on a busy machine: only one that hangs reaches it.
+HOOK_TIMEOUT_SECONDS = 60
 
 home, project = root / "home", root / "project"
 home.mkdir()
@@ -53,8 +56,20 @@ def payload(event: str, session: str, turn: str) -> dict[str, str]:
 def run_both(name: str, data: dict[str, str]) -> list[str]:
     """Run the hook from both layers at once; return the outputs that say something."""
     def invoke(directory: Path) -> str:
-        return subprocess.run(["bash", str(directory / name)], input=json.dumps(data),
-                              env=environment, text=True, capture_output=True, check=True).stdout
+        script = directory / name
+        # The hook starts the helper as its child, which keeps the pipes open when only
+        # bash is killed. A session of its own lets the whole group be killed.
+        with subprocess.Popen(["bash", str(script)], env=environment, text=True,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, start_new_session=True) as hook:
+            try:
+                output, errors = hook.communicate(json.dumps(data), timeout=HOOK_TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired:
+                os.killpg(hook.pid, signal.SIGKILL)
+                raise AssertionError(f"{script} did not end within {HOOK_TIMEOUT_SECONDS} s "
+                                     f"for {data}") from None
+        assert hook.returncode == 0, f"{script} exited with {hook.returncode}: {errors}"
+        return output
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         return [output for output in pool.map(invoke, assets) if output.strip()]
@@ -101,7 +116,9 @@ for directory in assets:
         try:
             runpy.run_path(str(helper), run_name="__main__")
         except SystemExit as result:
-            assert result.code == 1, result.code
+            assert result.code == 1, f"{helper} exited with {result.code!r}, not 1"
+        else:
+            raise AssertionError(f"{helper} returned instead of exiting with 1")
 
 # Real contention: many turns end at once. Whether a pair is matched or gives up
 # depends on the machine; one reminder with its prompt per turn does not.
