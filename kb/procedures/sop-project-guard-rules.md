@@ -56,7 +56,7 @@ Create `.claude/guards.json` in the project root:
 }
 ```
 
-A complete example is `tests/fixtures/guards/play-reserve.json` in the
+A complete example is `tests/fixtures/guards/acme-app.json` in the
 [ai-toolkit repository](https://github.com/softspark/ai-toolkit/tree/main/tests/fixtures/guards).
 
 ### Schema

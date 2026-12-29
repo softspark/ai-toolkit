@@ -28,9 +28,9 @@ changes routing: there is no account rotation or automatic paid fallback.
 ```bash
 ai-toolkit claude-switch init
 ai-toolkit claude-switch add infinity --share-config
-ai-toolkit claude-switch add play-reserve --share-config
+ai-toolkit claude-switch add acme-app --share-config
 ai-toolkit claude-switch bind /absolute/path/to/infinity infinity
-ai-toolkit claude-switch bind /absolute/path/to/play-reserve play-reserve
+ai-toolkit claude-switch bind /absolute/path/to/acme-app acme-app
 ```
 
 Replace the project paths with existing directories. `init` preserves an
@@ -99,7 +99,7 @@ profiles see changes to the shared configuration without another install.
 
 ```bash
 ai-toolkit claude-switch login infinity
-ai-toolkit claude-switch login play-reserve
+ai-toolkit claude-switch login acme-app
 ```
 
 Each command starts Claude's native `auth login` with the selected configuration
@@ -112,7 +112,7 @@ account and subscription:
 
 ```bash
 ai-toolkit claude-switch run --account infinity
-ai-toolkit claude-switch run --account play-reserve
+ai-toolkit claude-switch run --account acme-app
 ```
 
 `ai-toolkit claude-switch status` reports configuration routing and live limits, not a
@@ -134,8 +134,8 @@ cd /absolute/path/to/infinity
 ai-toolkit claude-switch run                      # infinity profile
 ai-toolkit claude-switch status
 
-cd /absolute/path/to/play-reserve
-ai-toolkit claude-switch run                      # play-reserve profile
+cd /absolute/path/to/acme-app
+ai-toolkit claude-switch run                      # acme-app profile
 
 cd /absolute/path/to/another-project
 ai-toolkit claude-switch run                      # default profile

@@ -248,7 +248,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   project's commands and edits until it is fixed. Check a file with
   `_project-guards.py --check`. SOP:
   `kb/procedures/sop-project-guard-rules.md`; a complete example is
-  `tests/fixtures/guards/play-reserve.json`.
+  `tests/fixtures/guards/acme-app.json`.
 - **`ask` reaches a person or becomes `deny`.** An attended Claude Code session
   (`CLAUDE_CODE_SESSION_ATTENDED=1`) gets a permission prompt; a session under
   SoftSpark Dispatch (`DISPATCH_SESSION_ID`) gets a question card that only the

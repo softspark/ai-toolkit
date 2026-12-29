@@ -25,11 +25,11 @@ desktop app, an existing session, or an independently started IDE integration.
 ```bash
 ai-toolkit codex-switch init
 ai-toolkit codex-switch add infinity --share-config
-ai-toolkit codex-switch add play-reserve --share-config
+ai-toolkit codex-switch add acme-app --share-config
 ai-toolkit codex-switch bind /absolute/path/to/infinity infinity
-ai-toolkit codex-switch bind /absolute/path/to/play-reserve play-reserve
+ai-toolkit codex-switch bind /absolute/path/to/acme-app acme-app
 ai-toolkit codex-switch login infinity
-ai-toolkit codex-switch login play-reserve
+ai-toolkit codex-switch login acme-app
 ```
 
 Use real existing project paths. `init` preserves an existing registry and

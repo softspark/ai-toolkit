@@ -119,7 +119,7 @@ def installation(tmp_path: Path) -> Installation:
 def configured(installation: Installation) -> Installation:
     installation.success("init")
     installation.success("add", "infinity")
-    installation.success("add", "play-reserve")
+    installation.success("add", "acme-app")
     return installation
 
 
@@ -232,36 +232,36 @@ def test_status_lists_every_profile_and_its_bindings(configured):
     project = configured.cwd / "infinity"
     project.mkdir()
     configured.success("bind", str(project), "infinity")
-    configured.success("bind", str(configured.cwd), "play-reserve")
+    configured.success("bind", str(configured.cwd), "acme-app")
 
     status = configured.status(cwd=project)
 
     assert status["account_count"] == 3
     assert status["default_account"] == "default"
     accounts = {account["name"]: account for account in status["accounts"]}
-    assert set(accounts) == {"default", "infinity", "play-reserve"}
+    assert set(accounts) == {"default", "infinity", "acme-app"}
     assert accounts["default"]["is_default"] is True
     assert accounts["default"]["selected"] is False
     assert accounts["default"]["config_dir"] == str(configured.home / ".claude")
     assert accounts["default"]["projects"] == []
     assert accounts["infinity"]["selected"] is True
     assert accounts["infinity"]["projects"] == [str(project.resolve())]
-    assert accounts["play-reserve"]["projects"] == [str(configured.cwd.resolve())]
+    assert accounts["acme-app"]["projects"] == [str(configured.cwd.resolve())]
     assert all(account["usage"]["state"] == "error" for account in accounts.values())
     assert all(account["usage"]["windows"] == {} for account in accounts.values())
 
 
 def test_status_override_marks_selection_without_hiding_other_profiles(configured):
-    configured.success("default", "play-reserve")
+    configured.success("default", "acme-app")
 
     status = configured.status("--account", "infinity")
 
     assert status["account"] == "infinity"
     assert status["source"] == "override"
-    assert status["default_account"] == "play-reserve"
+    assert status["default_account"] == "acme-app"
     assert len(status["accounts"]) == 3
     assert [account["name"] for account in status["accounts"] if account["selected"]] == ["infinity"]
-    assert [account["name"] for account in status["accounts"] if account["is_default"]] == ["play-reserve"]
+    assert [account["name"] for account in status["accounts"] if account["is_default"]] == ["acme-app"]
 
 
 def test_human_status_reports_unknown_usage_and_configuration(configured):
@@ -329,7 +329,7 @@ def test_zero_usage_has_bar_while_missing_profiles_have_no_fake_percent(configur
 def test_live_usage_is_isolated_by_profile_in_status(configured):
     configured.usage("default", usage_payload(20))
     configured.usage("infinity", usage_payload(74))
-    configured.usage("play-reserve", usage_payload(46))
+    configured.usage("acme-app", usage_payload(46))
 
     status = configured.status("--account", "infinity")
     accounts = {account["name"]: account for account in status["accounts"]}
@@ -342,7 +342,7 @@ def test_live_usage_is_isolated_by_profile_in_status(configured):
     assert usage["windows"]["five_hour"]["used_percentage"] == 74
     assert usage["windows"]["seven_day"]["used_percentage"] == 37
     assert usage["windows"]["five_hour"]["state"] == "live"
-    assert accounts["play-reserve"]["usage"]["windows"]["five_hour"]["used_percentage"] == 46
+    assert accounts["acme-app"]["usage"]["windows"]["five_hour"]["used_percentage"] == 46
     output = configured.success("status").stdout
     assert "74%" in output and "37%" in output and "20%" in output
     assert "reset in" in output and "live usage" in output
@@ -391,10 +391,10 @@ def test_routing_matches_longest_complete_directory_prefix(configured):
     sibling = configured.cwd / "infinity-extra"
     sibling.mkdir()
     configured.success("bind", str(project), "infinity")
-    configured.success("bind", str(nested), "play-reserve")
+    configured.success("bind", str(nested), "acme-app")
     assert configured.status(cwd=project)["account"] == "infinity"
     status = configured.status(cwd=nested)
-    assert status["account"] == "play-reserve"
+    assert status["account"] == "acme-app"
     assert status["project"] == str(nested.resolve())
     assert status["source"] == "project"
     assert configured.status(cwd=sibling)["account"] == "default"
@@ -413,8 +413,8 @@ def test_bind_and_lookup_resolve_symlinks(configured):
 
 def test_default_change_and_explicit_override_take_effect(configured):
     configured.success("bind", str(configured.cwd), "infinity")
-    configured.success("default", "play-reserve")
-    assert configured.status(cwd=configured.home)["account"] == "play-reserve"
+    configured.success("default", "acme-app")
+    assert configured.status(cwd=configured.home)["account"] == "acme-app"
     status = configured.status("--account", "default")
     assert status["account"] == "default"
     assert status["source"] == "override"
@@ -572,7 +572,7 @@ def test_invalid_registry_paths_and_references_fail_closed(configured, invalid_c
     if invalid_case == "relative-profile":
         registry["accounts"]["infinity"] = "relative/profile"
     elif invalid_case == "shared-profile":
-        registry["accounts"]["play-reserve"] = registry["accounts"]["infinity"]
+        registry["accounts"]["acme-app"] = registry["accounts"]["infinity"]
     elif invalid_case == "unknown-binding":
         registry["projects"][str(configured.cwd)] = "unknown"
     else:
@@ -599,9 +599,9 @@ def test_linked_worktree_inherits_main_repository_binding(configured):
     status = configured.status(cwd=worktree)
     assert status["account"] == "infinity"
     assert status["source"] == "worktree"
-    configured.success("bind", str(worktree), "play-reserve")
+    configured.success("bind", str(worktree), "acme-app")
     status = configured.status(cwd=worktree)
-    assert status["account"] == "play-reserve"
+    assert status["account"] == "acme-app"
     assert status["source"] == "project"
 
 

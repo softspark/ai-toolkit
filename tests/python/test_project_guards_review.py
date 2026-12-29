@@ -336,7 +336,7 @@ def test_sql_from_a_here_document(sql: str, expected: str, places: Places) -> No
 
 
 @pytest.mark.parametrize("host", [PROD, "root@203.0.113.10", "203.0.113.10", "-l root 203.0.113.10",
-                                  "ssh://root@203.0.113.10:22", "-p 22 root@Play-Reserve-Prod.example.net"])
+                                  "ssh://root@203.0.113.10:22", "-p 22 root@Acme-App-Prod.example.net"])
 def test_both_production_addresses_are_covered(host: str, places: Places) -> None:
     assert decision(bash(f"ssh {host} \"psql -c 'update t set a=1'\"", places.main, places)) == "ask"
     assert decision(bash(f"ssh {host} \"psql -c 'select 1'\"", places.main, places)) == "allow"
@@ -377,17 +377,17 @@ def test_sql_from_stdin(command: str, expected: str, places: Places) -> None:
     assert decision(bash(command.replace("{prod}", PROD), places.main, places)) == expected
 
 
-# -- PlayReserve's other hard rules ----------------------------------------------------
+# -- The example's other hard rules ----------------------------------------------------
 
 @pytest.mark.parametrize("command", [
     # restoring a backup drops the database
     "python3 -m backup restore", "python -m backup restore latest", "python3 -u -m backup restore --yes",
     "docker compose exec backup_database python3 -m backup restore",
     "docker compose -f docker-compose.prod.yml exec -T backup_database sh -c 'python3 -m backup restore x'",
-    f"ssh {PROD} 'cd /opt/play-reserve && docker compose exec -T backup_database python3 -m backup restore x'",
+    f"ssh {PROD} 'cd /opt/acme-app && docker compose exec -T backup_database python3 -m backup restore x'",
     # Composer in the API container with mounted code
     "docker compose exec symfony_app composer install", "docker compose exec -T symfony_app composer update x/y",
-    "docker-compose exec symfony_app composer install", "docker exec -it play-reserve-symfony_app-1 composer install",
+    "docker-compose exec symfony_app composer install", "docker exec -it acme-app-symfony_app-1 composer install",
     "docker compose -f a.yml --profile device exec -u www-data symfony_app sh -c 'cd /app && composer install'",
     "docker compose exec symfony_app php /usr/bin/composer.phar install", "$(DC) exec symfony_app composer install",
     "$DC exec -T symfony_app composer install", "DC='docker compose -f a.yml'; $DC exec symfony_app composer install",
@@ -396,7 +396,7 @@ def test_sql_from_stdin(command: str, expected: str, places: Places) -> None:
     "docker compose build", "docker compose build symfony_app", "docker compose -f a.yml --profile device build --no-cache",
     "docker-compose build", "cd hetzner && docker compose build",
 ])
-def test_hard_rules_of_play_reserve(command: str, places: Places) -> None:
+def test_other_hard_rules_of_the_example(command: str, places: Places) -> None:
     for cwd in (places.main, places.worktree):
         assert decision(bash(command, cwd, places)) == "deny"
 

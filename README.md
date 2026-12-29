@@ -155,11 +155,11 @@ client directories:
 ```bash
 ai-toolkit claude-switch init
 ai-toolkit claude-switch add infinity --share-config
-ai-toolkit claude-switch add play-reserve --share-config
+ai-toolkit claude-switch add acme-app --share-config
 ai-toolkit claude-switch bind /absolute/path/to/infinity infinity
-ai-toolkit claude-switch bind /absolute/path/to/play-reserve play-reserve
+ai-toolkit claude-switch bind /absolute/path/to/acme-app acme-app
 ai-toolkit claude-switch login infinity
-ai-toolkit claude-switch login play-reserve
+ai-toolkit claude-switch login acme-app
 ai-toolkit claude-switch run
 ```
 

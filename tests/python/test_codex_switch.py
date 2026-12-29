@@ -84,7 +84,7 @@ def installation(tmp_path):
 def configured(installation):
     installation.success("init")
     installation.success("add", "infinity")
-    installation.success("add", "play-reserve")
+    installation.success("add", "acme-app")
     return installation
 
 
@@ -111,7 +111,7 @@ for line in sys.stdin:
             response = {"error": {"code": -32000, "message": "Not authenticated SECRET"}}
         else:
             response = {"result": {"email": "SECRET", "rateLimits": {"limitId": "codex",
-                "primary": {"usedPercent": {".codex": 17, "play-reserve": 63}[home.name],
+                "primary": {"usedPercent": {".codex": 17, "acme-app": 63}[home.name],
                     "windowDurationMins": 300, "resetsAt": time.time() + 3600}}}}
     else:
         continue
@@ -217,9 +217,9 @@ def test_project_routing_uses_boundaries_and_deepest_match(configured):
     nested.mkdir(parents=True)
     sibling.mkdir()
     configured.success("bind", str(project), "infinity")
-    configured.success("bind", str(nested), "play-reserve")
+    configured.success("bind", str(nested), "acme-app")
     assert configured.status(cwd=project)["account"] == "infinity"
-    assert configured.status(cwd=nested)["account"] == "play-reserve"
+    assert configured.status(cwd=nested)["account"] == "acme-app"
     assert configured.status(cwd=sibling)["account"] == "default"
 
 
@@ -263,8 +263,8 @@ def test_native_cd_flag_selects_target_project(configured, style):
 
 def test_explicit_account_wins_over_cd_project(configured):
     configured.success("bind", str(configured.cwd), "infinity")
-    result = configured.native("--account", "play-reserve", "-C", str(configured.cwd))
-    assert result["home"] == str(configured.profile("play-reserve"))
+    result = configured.native("--account", "acme-app", "-C", str(configured.cwd))
+    assert result["home"] == str(configured.profile("acme-app"))
 
 
 def test_named_profile_clears_inherited_sqlite_and_overrides_home(configured):
@@ -365,8 +365,8 @@ def test_status_isolates_profiles_and_continues_after_account_failure(refresh_ac
     installation = refresh_accounts
     homes = {"default": installation.home / ".codex",
              "infinity": installation.profile("infinity"),
-             "play-reserve": installation.profile("play-reserve")}
-    expected_usage = {"default": 17, "play-reserve": 63}
+             "acme-app": installation.profile("acme-app")}
+    expected_usage = {"default": 17, "acme-app": 63}
 
     result = installation.success("status", *refresh_args, *display_args)
 
@@ -416,7 +416,7 @@ def test_registry_rejects_two_profiles_resolving_to_same_home(configured, tmp_pa
     alias = tmp_path / "same-home"
     alias.symlink_to(configured.profile("infinity"), target_is_directory=True)
     raw = json.loads(configured.registry.read_text())
-    raw["accounts"]["play-reserve"] = str(alias)
+    raw["accounts"]["acme-app"] = str(alias)
     configured.registry.write_text(json.dumps(raw), encoding="utf-8")
     result = configured.run("status")
     assert result.returncode != 0

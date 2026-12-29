@@ -4,7 +4,7 @@
 """Project rule files (.claude/guards.json) through the two guards that read them.
 
 Every decision test runs the real hook script with a Claude Code payload. The
-rules are the PlayReserve example, tests/fixtures/guards/play-reserve.json.
+rules are the example for an invented project,tests/fixtures/guards/acme-app.json.
 Run: npm run test:py
 """
 from __future__ import annotations
@@ -21,8 +21,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 HOOKS = ROOT / "app/hooks"
-EXAMPLE = ROOT / "tests/fixtures/guards/play-reserve.json"
-PROD = "root@play-reserve-prod.example.net"
+EXAMPLE = ROOT / "tests/fixtures/guards/acme-app.json"
+PROD = "root@acme-app-prod.example.net"
 INTERACTIVE = {"CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CODE_SESSION_ATTENDED": "1"}
 HEADLESS = {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}
 # What a session started by SoftSpark Dispatch has: headless, with an owner who answers cards.
@@ -239,7 +239,7 @@ def test_asks_before_changing_production_data(command: str, places: Places) -> N
     f"ssh {PROD} \"psql -c \\\"SELECT 1 FROM audit WHERE action = 'DELETE'\\\"\"",
     f"ssh {PROD} psql < report.sql",
     f"ssh {PROD} \"grep -c 'psql UPDATE' /var/log/x\"",
-    "ssh root@play-reserve-staging.example.net \"psql -c 'UPDATE t SET a = 1'\"",
+    "ssh root@acme-app-staging.example.net \"psql -c 'UPDATE t SET a = 1'\"",
     "psql -c 'UPDATE t SET a = 1'",
 ])
 def test_allows_reading_production_and_writing_elsewhere(command: str, places: Places) -> None:

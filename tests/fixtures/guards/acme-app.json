@@ -135,7 +135,7 @@
     {
       "id": "prod-sql-write",
       "command": "psql",
-      "host": ["*play-reserve-prod*", "203.0.113.10"],
+      "host": ["*acme-app-prod*", "203.0.113.10"],
       "sql": "write",
       "decision": "ask",
       "message": "Zmiana danych w bazie produkcyjnej tylko za zgodą właściciela."
