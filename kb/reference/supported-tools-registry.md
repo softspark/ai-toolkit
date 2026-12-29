@@ -3,9 +3,9 @@ title: "Supported Tools Registry"
 category: reference
 service: ai-toolkit
 tags: [editors, platforms, generators, integration, ecosystem]
-version: "1.27.0"
+version: "1.28.0"
 created: "2026-04-23"
-last_updated: "2026-12-26"
+last_updated: "2026-12-29"
 description: "Human-readable view of scripts/ecosystem_tools.json: Claude Code, Claude Chat/Cowork, and 11 editors."
 ---
 
@@ -26,8 +26,10 @@ each distribution channel; local doctor probes describe only the workstation
 where they ran.
 
 Completed sync records live in `kb/history/completed/`. The latest is
+[December 29](../history/completed/ecosystem-sync-20261229.md) (vendor releases since the
+previous one; no generator changed), after
 [December 26](../history/completed/ecosystem-sync-20261226.md) (release notes of the ten
-tools that drifted), after
+tools that drifted),
 [December 21](../history/completed/ecosystem-sync-20261221.md) (Claude Code, Codex and
 Antigravity release notes; the other tools by documentation diff only),
 [December 18](../history/completed/ecosystem-sync-20261218.md),
@@ -95,7 +97,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `cursor` |
-| Review 2026-12-26 | Classes A/C/F. The stable desktop manifest reports Grok Build 3.36.4; published notes end at Desktop 3.35 and Terminal UI 2.0.13. Since 2.0.13 the Terminal UI also loads `.cursor/rules/*.mdc` by frontmatter, which the generated files already carry. Both hook references keep the events the adapters use. Agents Window retains `.cursor/*`; Terminal UI uses distinct `.grok/*` hooks, agents and skills. Both preserve host model selection. [Release notes](https://grok.com/product/build/changelog) · [Stable manifest](https://api2.cursor.sh/updates/api/download/stable/darwin-arm64/cursor) · [Agents Window hooks](https://docs.grok.com/build/agents-window/hooks.md) · [Terminal UI hooks](https://docs.grok.com/build/features/hooks) |
+| Review 2026-12-29 | Class C. Terminal UI 2.0.15 to 2.0.30 (up to 2026-12-28): hooks also run in worktrees and subfolders of trusted repositories, and invalid hook files or Claude settings rules show a warning. No event or file format the adapters write has changed. Since 2.0.13 the Terminal UI also loads `.cursor/rules/*.mdc` by frontmatter, which the generated files carry. Desktop 3.36.4 and both hook references were last read on 2026-12-26. Agents Window retains `.cursor/*`; Terminal UI uses distinct `.grok/*` hooks, agents and skills. Both preserve host model selection. [Release notes](https://grok.com/product/build/changelog) · [Stable manifest](https://api2.cursor.sh/updates/api/download/stable/darwin-arm64/cursor) · [Agents Window hooks](https://docs.grok.com/build/agents-window/hooks.md) · [Terminal UI hooks](https://docs.grok.com/build/features/hooks) |
 | Docs | https://cursor.com/docs |
 | Changelog | https://cursor.com/changelog |
 | Stable docs mirror | https://cursor.com/llms.txt (all doc pages have .md twins) |
@@ -176,7 +178,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `roo-code` |
-| Review 2026-12-06 | Classes A/C. Zoo Code 3.100.0 retains project `.roomodes`; it adds provider models and deployment names and reduces long-conversation memory use. None of it alters toolkit mode, rule or skill output. Roo Code's archived repository remains at 3.54.0. [Successor release](https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.100.0) · [Custom modes](https://docs.zoocode.dev/features/custom-modes) |
+| Review 2026-12-29 | Classes A/C. Zoo Code 3.104.1 (2026-12-21) retains project `.roomodes`. Since 3.100.0 it adds models and providers and ranks MCP tools per task; 3.104.0 removes its CLI, the custom tools experiment (`.roo/tools`) and the settings import at startup. The toolkit uses none of them. Roo Code's archived repository remains at 3.54.0. [Successor release](https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.104.0) · [Custom modes](https://docs.zoocode.dev/features/custom-modes) |
 | Docs | https://roocodeinc.github.io/Roo-Code (frozen; docs.roocode.com 301-redirects here). Successor docs: https://docs.zoocode.dev |
 | Release notes | https://github.com/Zoo-Code-Org/Zoo-Code/releases (authoritative). Original RooCodeInc/Roo-Code is archived/read-only since 2026-05-15, frozen at v3.54.0. Follow the successor **Zoo-Code-Org/Zoo-Code** (marketplace `ZooCodeOrganization.zoo-code`); the reviewed release is recorded above. |
 | Config paths | `.roomodes` (JSON still fully supported), `.roo/rules/*.md`, `.roo/rules-{slug}/*.md`, `.roo/skills/*/SKILL.md`, `~/.roo/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md`, `~/.agents/skills/*`, `.roo/commands/*.md`, `~/.roo/commands/*.md`, `.roo/mcp.json`, `~/.roo/rules/`, `mcp_settings.json` + global custom modes live in VS Code globalStorage (`<globalStorage>/rooveterinaryinc.roo-cline/settings/custom_modes.yaml`), NOT `~/.roo/custom_modes.yaml` |
@@ -204,7 +206,7 @@ For current model defaults and optional Claude-to-Codex execution, see
 | Field | Value |
 |-------|-------|
 | ID | `augment` |
-| Review 2026-12-06 | Class A. npm `latest` is still Auggie 1.2.3 and `v0-release` 0.37.1; 1.3.0 remains prerelease and was not reviewed. The 2026-12-02 adapters stay current: no 1.x `extensions` field, `PromptSubmit`, project MCP, and lossless JSONC updates, with the 0.x vocabulary retained. The undated whats-new page cannot attribute changes to a release. [npm channels](https://registry.npmjs.org/-/package/@augmentcode/auggie/dist-tags) · [1.x subagents](https://docs.augmentcode.com/cli/subagents.md) · [hooks](https://docs.augmentcode.com/cli/hooks.md) · [settings](https://docs.augmentcode.com/cli/settings.md) |
+| Review 2026-12-29 | Classes A/C/D. npm `latest` is Auggie 1.3.1 (2026-12-20). Since 1.3.0 a local MCP server's `command` starts directly, not through a shell, and each `args` entry is one argument. The toolkit's templates already have that form; split a server you added by hand as one string, such as `"command": "node server.js"`. Auggie also asks for trust before it runs hooks or MCP servers in a new workspace. Hook events and the subagent `tools` field are unchanged; the 0.x vocabulary is retained. [npm channels](https://registry.npmjs.org/-/package/@augmentcode/auggie/dist-tags) · [changelog](https://www.augmentcode.com/changelog) · [1.x subagents](https://docs.augmentcode.com/cli/subagents.md) · [hooks](https://docs.augmentcode.com/cli/hooks.md) · [settings](https://docs.augmentcode.com/cli/settings.md) |
 | Docs | [Auggie CLI 1.x](https://docs.augmentcode.com/cli/overview.md) · [Auggie CLI 0.x](https://docs.augmentcode.com/cli/v0/overview.md) |
 | Changelog | https://www.augmentcode.com/changelog |
 | Config paths | `.augment/rules/*.md`, `.augment-guidelines` (workspace root, legacy single-file), `~/.augment/user-guidelines.md`, `.augment/agents/*.md`, `.augment/commands/*.md`, `.augment/skills/*/SKILL.md`, `.augment/settings.json`, `.augment/settings.local.json`, `~/.augment/rules/*.md`, `~/.augment/settings.json`, `/etc/augment/settings.json`. Auggie CLI also discovers skills/commands from `.claude/` and `.agents/` (`.augment/` wins on precedence). |
@@ -232,7 +234,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `google-antigravity` |
-| Review 2026-12-26 | Classes A/B/C. CLI 1.6.4 and App 2.43.1. `agy plugin validate` showed that the exported plugin's rules had no `trigger` and never applied; the export now writes it and passes. An exported plugin from an earlier version must be exported and installed again. Since CLI 1.5.25 a user or workspace `PreToolUse` hook that exits non-zero lets the call through, so the generated adapter answers `deny` for input it cannot read. The bridge returned a valid structured result on 1.6.2; `agy models` offers Opus 5.5 and Sonnet 5.5, not the 5.6 models. Current Terms permit the unmodified harness as a tool/subagent from Claude while forbidding credential export and raw-proxy use (read 2026-12-06). [Changelog](https://antigravity.google/docs/changelog) · [Terms](https://antigravity.google/terms) · [FAQ](https://antigravity.google/docs/faq) · [headless](https://antigravity.google/docs/cli/headless/) |
+| Review 2026-12-29 | Classes A/B/C. CLI 1.6.5 and App 2.43.1. 1.6.5 (2026-12-29) changes no contract the toolkit uses. `agy plugin validate` showed that the exported plugin's rules had no `trigger` and never applied; the export now writes it and passes. An exported plugin from an earlier version must be exported and installed again. Since CLI 1.5.25 a user or workspace `PreToolUse` hook that exits non-zero lets the call through, so the generated adapter answers `deny` for input it cannot read. The bridge returned a valid structured result on 1.6.2; `agy models` offers Opus 5.5 and Sonnet 5.5, not the 5.6 models. Current Terms permit the unmodified harness as a tool/subagent from Claude while forbidding credential export and raw-proxy use (read 2026-12-06). [Changelog](https://antigravity.google/docs/changelog) · [Terms](https://antigravity.google/terms) · [FAQ](https://antigravity.google/docs/faq) · [headless](https://antigravity.google/docs/cli/headless/) |
 | Docs | https://antigravity.google/docs (official hook and configuration pages are now readable through the web index; use feature pages to verify) |
 | Changelog | https://antigravity.google/docs/changelog |
 | Config paths | Rules/workflows: `.agents/rules/*.md` (each needs `trigger:` frontmatter or Antigravity silently discards it; 24,000-byte per-file cap; always-on and global rules share a 20,000-token budget), `.agents/workflows/*.md`. Skills: canonical `.agents/skills/*/SKILL.md`; `.agent/skills/*/SKILL.md` is legacy, no longer written, and the old pointer copy is removed on reinstall. Agents: `.agents/agents/ai-toolkit-*/agent.md`. Hooks: `.agents/hooks.json` plus `.agents/hooks/ai-toolkit-antigravity-hook.py`, invoked as `python3 hooks/…` because handlers run from the `hooks.json` directory. Plugins: `.agents/plugins/<plugin>/plugin.json`. MCP: `.agents/mcp_config.json`. Cross-tool instructions: `AGENTS.md`, `GEMINI.md`. |
@@ -266,7 +268,7 @@ removal for a supported client. [Decision for issue #34](../../DECISIONS.md#keep
 | Field | Value |
 |-------|-------|
 | ID | `opencode` |
-| Review 2026-12-26 | Classes A/C/D. V2 is `@opencode/cli` 2.6.7; V1 remains 1.19.6. 2.6.0 breaks GUI plugins and the `@opencode/ai` library, and 2.6.7 removes the `env_secrets`, `idle_compaction` and `wait` experiments. The toolkit writes a server plugin and uses none of these, so generated agents, commands and the dual V2/V1 plugin are unchanged. [2.6.0](https://github.com/anomalyco/opencode/releases/tag/v2.6.0) · [2.6.7](https://github.com/anomalyco/opencode/releases/tag/v2.6.7) · [agents](https://opencode.ai/docs/agents/) · [MCP](https://opencode.ai/docs/mcp-servers/) |
+| Review 2026-12-29 | Classes C/D. V2 is `@opencode/cli` 2.7.0 (2026-12-29); V1 remains 1.19.6. 2.7.0 replaces the `webfetch` tool with `fetch()` in Code Mode, still under the `webfetch` permission, and adds the `opencode_api` permission. Generated agents set neither, so agents, commands and the dual V2/V1 plugin are unchanged. A custom agent that denies `execute` can no longer fetch pages. [2.7.0](https://github.com/anomalyco/opencode/releases/tag/v2.7.0) · [agents](https://opencode.ai/docs/agents/) · [MCP](https://opencode.ai/docs/mcp-servers/) |
 | Docs | https://opencode.ai/docs/ |
 | Release notes | https://github.com/sst/opencode/releases (redirects to anomalyco/opencode) |
 | Config paths | `opencode.json`, `opencode.jsonc`, `.opencode/agents/*.md`, `~/.config/opencode/agents/**/*.md`, `.opencode/commands/*.md`, `.opencode/plugins/*`, `.opencode/skills/*/SKILL.md`, `AGENTS.md`; skill fallback discovery: `.claude/skills/`, `.agents/skills/`, `~/.config/opencode/skills/`, `~/.claude/skills/`, `~/.agents/skills/`; V2 package/config surfaces: `skills/*.md`, `skills/**/SKILL.md`, `skills` array with local paths or HTTP URLs |

@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-26T11:00:55Z",
+  "last_run": "2026-12-29T15:29:59Z",
   "schema_version": 1,
   "tools": {
     "aider": {
@@ -57,7 +57,7 @@
       }
     },
     "claude-app": {
-      "docs_hash": "7a03deb6d98624aa",
+      "docs_hash": "f7b29f2950c45f88",
       "headings": [
         "Add global and folder instructions",
         "Availability",
@@ -100,7 +100,7 @@
       }
     },
     "claude-code": {
-      "docs_hash": "fdde030ee05a3ea5",
+      "docs_hash": "b2bff3649e30fc35",
       "headings": [
         "Code review and pull requests",
         "Core concepts",
@@ -174,7 +174,7 @@
       "version": "2.1.358 (Claude Code)"
     },
     "cline": {
-      "docs_hash": "df4e4d231979c0bb",
+      "docs_hash": "8ce7657ac39ad6d6",
       "headings": [
         "Best Practices",
         "Cline is joining Replit",
@@ -213,7 +213,7 @@
       }
     },
     "codex-cli": {
-      "docs_hash": "f08d803889ff753a",
+      "docs_hash": "abf7a3f65257b7a9",
       "headings": [
         "API Reference",
         "Advanced deployment",
@@ -374,7 +374,7 @@
       "version": "codex-cli 0.177.4"
     },
     "cursor": {
-      "docs_hash": "f48776ca6262b3cb",
+      "docs_hash": "6e5cbdbd4f9e3633",
       "headings": [
         "Agents Window",
         "Explore the Agents Window documentation",
@@ -480,31 +480,25 @@
       }
     },
     "google-antigravity": {
-      "docs_hash": "2c7882222fb6996c",
+      "docs_hash": "cd17315eda9b892c",
       "headings": [
-        "Additional resources",
-        "Authentication configuration",
         "Automated testing and sandboxing",
-        "Common CLI commands",
-        "Common SDK methods and configuration",
-        "Core slash commands",
-        "Core web commands and controls",
+        "Bookmark Detail Endpoint",
+        "Choose your Antigravity",
+        "Core agent capabilities",
         "Data pipelines and SQL engineering",
-        "Editor commands and shortcuts",
+        "Documentation pillars",
         "Enterprise governance and team workflows",
         "Explore by use case",
         "Frontend and live browser QA",
+        "Frontier models and dynamic reasoning",
         "Full-stack and implementation plans",
-        "Get started",
+        "Get Antigravity Mobile",
         "How did you hear about us?",
-        "Keyboard shortcuts",
+        "Interactive model and thinking level selector",
         "Legacy migrations and agent swarms",
-        "Mobile controls and quick actions",
-        "Navigation shortcuts",
         "On this page",
-        "Setup",
-        "Shortcuts and commands",
-        "Start a project"
+        "Product comparison"
       ],
       "markers": {
         "--agent": false,
@@ -518,7 +512,7 @@
         "PreInvocation": false,
         "PreToolUse": false,
         "SessionStart": false,
-        "Stop": true,
+        "Stop": false,
         "agent manager": false,
         "agent permissions": false,
         "artifacts": true,
@@ -538,7 +532,7 @@
       }
     },
     "opencode": {
-      "docs_hash": "95806f3af2738372",
+      "docs_hash": "c38b21f9ea5175d3",
       "headings": [
         "CLI",
         "Connect",
@@ -602,7 +596,7 @@
       }
     },
     "windsurf": {
-      "docs_hash": "6a79fe2a7db94d1f",
+      "docs_hash": "551544bc4b98f8de",
       "headings": [
         "Accounts",
         "Agent Command Center",

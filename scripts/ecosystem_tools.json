@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "description": "Authoritative registry of tools ai-toolkit integrates with. Consumed by scripts/ecosystem_doctor.py to detect upstream doc/version drift.",
-  "last_updated": "2026-12-26",
+  "last_updated": "2026-12-29",
   "tools": [
     {
       "id": "claude-code",
@@ -245,25 +245,22 @@
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-12-26",
+        "date": "2026-12-29",
         "classes": [
-          "A",
-          "C",
-          "F"
+          "C"
         ],
-        "note": "Terminal UI 2.0.13 (2026-12-05) loads .cursor/rules/*.mdc by alwaysApply, globs and description; the generated .mdc files already carry that frontmatter, so they now also apply there. Desktop 3.34 (2026-12-10) passes the call ID and server name to hooks on MCP tool calls and honors exit 2 from a PowerShell hook; the generated hooks need neither. Desktop 3.35 (2026-12-16) changes the interface only. Both hook references keep the events the .cursor and .grok adapters use.",
+        "note": "Terminal UI 2.0.15 to 2.0.30 (2026-12-07 to 2026-12-28): hooks also run in worktrees and subfolders of trusted repositories, invalid hook files and Claude settings rules show a warning, and subagent start hooks can add context. No event or file format the .cursor and .grok adapters write has changed. Since 2.0.13 the Terminal UI loads .cursor/rules/*.mdc by frontmatter, which the generated files carry.",
         "sources": [
-          "https://api2.cursor.sh/updates/api/download/stable/darwin-arm64/cursor",
           "https://grok.com/product/build/changelog",
           "https://docs.grok.com/build/agents-window/hooks.md",
           "https://docs.grok.com/build/features/hooks"
         ],
         "access_notes": [
-          "cursor.com/docs/release-notes now redirects to grok.com/product/build/changelog. Its newest Desktop entry is 3.35, so the 3.36.4 in the stable manifest has no published notes."
+          "Read on 2026-12-29: the release notes. The stable desktop manifest and both hook references were last read on 2026-12-26."
         ]
       },
       "reviewed_version": "3.36.4",
-      "release_review_note": "2026-12-26: The stable desktop manifest reports Grok Build 3.36.4. Published release notes end at Desktop 3.35 and Terminal UI 2.0.13."
+      "release_review_note": "2026-12-29: Terminal UI 2.0.30 (2026-12-28) is the newest entry in the release notes. Desktop 3.36.4 was read from the stable manifest on 2026-12-26."
     },
     {
       "id": "windsurf",
@@ -559,8 +556,8 @@
       "id": "roo-code",
       "display_name": "Roo Code",
       "kind": "editor",
-      "reviewed_version": "3.100.0",
-      "release_review_note": "2026-12-06: Zoo Code 3.100.0 is the successor release. Original Roo Code remains archived at 3.54.0.",
+      "reviewed_version": "3.104.1",
+      "release_review_note": "2026-12-29: Zoo Code 3.104.1 (2026-12-21) is the latest successor release. Original Roo Code remains archived at 3.54.0.",
       "urls": {
         "docs": "https://docs.zoocode.dev",
         "release_notes": "https://github.com/Zoo-Code-Org/Zoo-Code/releases",
@@ -599,16 +596,20 @@
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-12-06",
+        "date": "2026-12-29",
         "classes": [
           "A",
           "C"
         ],
-        "note": "Zoo 3.100.0 adds provider models and deployment names and fixes long-conversation memory use; none changes .roomodes, rules or skills. Host model selection remains preserved.",
+        "note": "Zoo Code 3.102.0 to 3.104.1 (2026-12-12 to 2026-12-21) add models and providers and rank MCP tools per task. 3.104.0 removes the Zoo CLI, the custom tools experiment (.roo/tools) and the settings import at startup; the toolkit uses none of them. .roomodes, rules and skills are unchanged.",
         "sources": [
-          "https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.100.0",
-          "https://docs.zoocode.dev/features/custom-modes",
-          "https://docs.zoocode.dev/roo-to-zoo-migration"
+          "https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.102.0",
+          "https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.104.0",
+          "https://github.com/Zoo-Code-Org/Zoo-Code/releases/tag/v3.104.1",
+          "https://docs.zoocode.dev/features/custom-modes"
+        ],
+        "access_notes": [
+          "The release notes were filtered for modes, rules, skills, MCP, hooks and removals, not read line by line. The custom modes page was last read on 2026-12-06."
         ]
       }
     },
@@ -725,26 +726,25 @@
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-12-06",
+        "date": "2026-12-29",
         "classes": [
-          "A"
+          "A",
+          "C",
+          "D"
         ],
-        "note": "npm latest is still 1.2.3, so the 2026-12-02 adapters remain current: 1.x subagents without extensions, PromptSubmit usage tracking, project MCP settings and lossless JSONC updates, with the separate 0.x vocabulary retained and model inherited.",
+        "note": "Auggie 1.3.0 (2026-12-17) starts a local MCP server's command directly instead of through a shell and passes each args entry as one argument. The toolkit's MCP templates already keep command and args apart, with no space inside an argument. A server added by hand as one command string must be split. 1.3.0 also asks for trust before it runs hooks or MCP servers in a new workspace. Hook events and the subagent tools field are unchanged.",
         "sources": [
           "https://registry.npmjs.org/-/package/@augmentcode/auggie/dist-tags",
-          "https://docs.augmentcode.com/cli/subagents.md",
+          "https://www.augmentcode.com/changelog",
           "https://docs.augmentcode.com/cli/hooks.md",
-          "https://docs.augmentcode.com/cli/v0/subagents.md",
-          "https://docs.augmentcode.com/cli/v0/hooks.md",
-          "https://docs.augmentcode.com/cli/whats-new.md"
+          "https://docs.augmentcode.com/cli/subagents.md"
         ],
         "access_notes": [
-          "The 1.x documentation labels the line prerelease while npm latest selects 1.2.3. npm dist-tags remain the distribution authority and this disagreement is recorded.",
-          "The whats-new page carries no versions or dates, so changes cannot be attributed to a release; the 1.3.0 prerelease was not reviewed."
+          "The changelog was filtered for hooks, rules, skills, plugins, MCP and removals, not read line by line. The 0.x pages were last read on 2026-12-06."
         ]
       },
-      "reviewed_version": "1.2.3",
-      "release_review_note": "2026-12-06: npm latest selects Auggie 1.2.3 and v0-release selects 0.37.1; 1.3.0-prerelease.202612041510 remains prerelease.",
+      "reviewed_version": "1.3.1",
+      "release_review_note": "2026-12-29: npm latest and the changelog report 1.3.1 (2026-12-20); 1.3.2 is prerelease.",
       "status_note": "Auggie 1.x and 0.x share file locations but use different tool names. Use the installed major version. With no local CLI, retain the owned agent files' family or default to 1.x for a new installation. Both omit model overrides. Unknown installed majors are reported before agent writes."
     },
     {
@@ -752,7 +752,7 @@
       "display_name": "Google Antigravity",
       "kind": "editor",
       "reviewed_version": "2.43.1",
-      "release_review_note": "2026-12-26: CLI 1.6.2 to 1.6.4 read in full from the GitHub releases. App 2.39.0 to 2.43.1 read from the release summaries on the changelog page.",
+      "release_review_note": "2026-12-29: CLI 1.6.5 read from its GitHub release. App 2.43.1 is still the newest entry on the changelog page.",
       "urls": {
         "docs": "https://antigravity.google/docs",
         "release_notes": "https://antigravity.google/docs/changelog",
@@ -824,24 +824,25 @@
       ],
       "version_probe": null,
       "documentation_review": {
-        "date": "2026-12-26",
+        "date": "2026-12-29",
         "classes": [
           "A",
           "B",
           "C"
         ],
-        "note": "agy plugin validate (1.6.2 and 1.6.4) rejected all seven rules of the exported plugin because they had no trigger, so they never applied; the export now writes the trigger and a compact agent index below the 24,000-byte limit, and validation passes. CLI 1.6.2 to 1.6.4 change no hook, agent or headless contract the toolkit uses: ask now wins over a saved allow, local subagents nest 5 deep instead of 10, and over the 20,000-token budget skill, workflow and subagent summaries are dropped before MCP tools. The Claude bridge returned a valid structured result on 1.6.2 in a read-only run. agy models lists Opus 5.5 and Sonnet 5.5, not the 5.6 models. A PreToolUse gate must still exit 0 with decision deny (since 1.5.25).",
+        "note": "CLI 1.6.5 (2026-12-29) names the hook that denied a tool call without a reason and changes no contract the toolkit uses. The docs landing page was rebuilt, so its headings and the Stop marker moved; the hooks page still lists Stop and the other generated events. Review of 2026-12-26: agy plugin validate (1.6.2 and 1.6.4) rejected all seven rules of the exported plugin because they had no trigger, so they never applied; the export now writes the trigger and a compact agent index below the 24,000-byte limit, and validation passes. CLI 1.6.2 to 1.6.4 change no hook, agent or headless contract the toolkit uses: ask now wins over a saved allow, local subagents nest 5 deep instead of 10, and over the 20,000-token budget skill, workflow and subagent summaries are dropped before MCP tools. The Claude bridge returned a valid structured result on 1.6.2 in a read-only run. agy models lists Opus 5.5 and Sonnet 5.5, not the 5.6 models. A PreToolUse gate must still exit 0 with decision deny (since 1.5.25).",
         "sources": [
           "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.2",
           "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.3",
           "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.4",
+          "https://github.com/google-antigravity/antigravity-cli/releases/tag/1.6.5",
           "https://antigravity.google/docs/rules/",
           "https://antigravity.google/docs/changelog",
           "https://antigravity.google/docs/hooks/",
           "https://antigravity.google/docs/cli/headless/"
         ],
         "access_notes": [
-          "The bridge was not run on 1.6.4. Claims in its comments about custom --agent sessions and --disable-slash-commands date from 1.5.22 and were not repeated since. The rules page documents the trigger for .agents/rules; that it also binds plugin rules comes from the validator, not from the plugin page."
+          "The bridge was not run on 1.6.4 or 1.6.5. Claims in its comments about custom --agent sessions and --disable-slash-commands date from 1.5.22 and were not repeated since. The rules page documents the trigger for .agents/rules; that it also binds plugin rules comes from the validator, not from the plugin page."
         ]
       }
     },
@@ -938,8 +939,8 @@
       "id": "opencode",
       "display_name": "opencode",
       "kind": "editor",
-      "reviewed_version": "2.6.7",
-      "release_review_note": "2026-12-26: npm latest reports @opencode/cli 2.6.7 while opencode-ai V1 remains 1.19.6. The two packages have independent release tags.",
+      "reviewed_version": "2.7.0",
+      "release_review_note": "2026-12-29: npm latest reports @opencode/cli 2.7.0 while opencode-ai V1 remains 1.19.6. The two packages have independent release tags.",
       "urls": {
         "docs": "https://opencode.ai/docs/",
         "release_notes": "https://github.com/anomalyco/opencode/releases",
@@ -1004,24 +1005,22 @@
         "command": "opencode --version"
       },
       "documentation_review": {
-        "date": "2026-12-26",
+        "date": "2026-12-29",
         "classes": [
-          "A",
           "C",
           "D"
         ],
-        "note": "2.6.0 (2026-12-17) breaks GUI plugins, which move to Psychoscript, and the @opencode/ai library; server plugins keep loading, and the server plugin page still documents execute.before, execute.after and the dual V2/V1 export the toolkit writes. It also lets subagents start their own by default (depth 2). 2.6.7 (2026-12-22) removes the env_secrets, idle_compaction and wait experiments. The toolkit uses none of them.",
+        "note": "2.7.0 (2026-12-29) replaces the webfetch tool with fetch() in Code Mode, still under the webfetch permission, and adds the opencode_api permission. Generated agents set neither, and the toolkit uses none of the removed experimental flags. A custom agent that denies execute can no longer fetch pages. Disk skills now load before external plugins, which does not change the generated files.",
         "sources": [
           "https://registry.npmjs.org/-/package/@opencode/cli/dist-tags",
           "https://registry.npmjs.org/-/package/opencode-ai/dist-tags",
-          "https://github.com/anomalyco/opencode/releases/tag/v2.6.0",
-          "https://github.com/anomalyco/opencode/releases/tag/v2.6.7",
+          "https://github.com/anomalyco/opencode/releases/tag/v2.7.0",
           "https://opencode.ai/docs/agents/",
           "https://opencode.ai/docs/mcp-servers/",
           "https://opencode.ai/docs/build/plugins/server/"
         ],
         "access_notes": [
-          "Release notes from 2.4.6 to 2.6.7 were filtered for plugins, hooks, skills, agents, configuration and removals, not read line by line."
+          "Read on 2026-12-29: the highlights and upgrade notes of 2.7.0 in full, the rest filtered for plugins, hooks, skills, agents, configuration and removals. The documentation pages were last read on 2026-12-26."
         ]
       }
     }
