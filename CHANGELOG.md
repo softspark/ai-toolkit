@@ -20,6 +20,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   so it must not `override` the variable. Rules without the key decide as before. Up to 6.10.0 the key makes
   the file invalid, which blocks all commands in the project: update every machine first.
   See `kb/procedures/sop-project-guard-rules.md`.
+- **The constitution forbids giving away data in messages** (Article I, point 4). An error, a
+  refusal or an API error carries no personal data, also masked, and does not tell whether
+  an account exists or what role it has. The security rule says how to answer and test it.
 
 ### Changed
 

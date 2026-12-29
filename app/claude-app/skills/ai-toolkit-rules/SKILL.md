@@ -276,6 +276,7 @@ Solo-safe core: everything here holds whether one person or twenty merge into
 - Implement rate limiting and request throttling.
 - Set CORS headers explicitly. Never use `*` in production.
 - Return safe, actionable messages for known failures; use a neutral fallback when the cause is unknown or disclosure would reveal protected information.
+- An error, refusal or sign-in step never carries personal data, also masked, and never tells whether an account exists, whom it belongs to or what role it has. Such cases get one answer: same sentence, status and code. Test it with a known and an unknown value. Data a signed-in person may read stays on its own screens.
 - Keep SQL, stack traces and provider internals out of ordinary client responses, including 4xx and background-job error fields. Preserve original causes in access-controlled, redacted diagnostics.
 - Use security headers: HSTS, X-Content-Type-Options, X-Frame-Options.
 
