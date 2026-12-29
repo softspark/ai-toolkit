@@ -712,15 +712,18 @@ class ShellReader:
         """Read `$((...))`; commands inside it run, its value is not needed."""
         start = self.pos
         self.pos += 3
-        depth = 0
+        depth, is_open = 0, False
         while self.pos < len(self.text):
             char = self.text[self.pos]
             if char in "$`":
+                is_open = is_open or re.compile(r"`|\$\((?!\()").match(self.text, self.pos) is not None
                 self._expansion()
                 continue
             if char == ")" and depth == 0:
                 if self.text.startswith("))", self.pos):
                     self.pos += 2
+                    if is_open:
+                        self._read_as_commands(start + 2)
                     break
                 # `$((a) | b)` is a command substitution that starts a subshell.
                 self.pos = start + 2
@@ -728,6 +731,13 @@ class ShellReader:
             depth += {"(": 1, ")": -1}.get(char, 0)
             self.pos += 1
         return ["0"]
+
+    def _read_as_commands(self, start: int) -> None:
+        """Read `$((...))` once more: a `)` in a substitution in it can make it commands."""
+        end, self.pos = self.pos, start
+        self._nested(Output(), ")")
+        if self.pos != end:
+            raise TooDeep("command has arithmetic that may be commands")
 
     def _braced(self) -> list[str]:
         start = self.pos

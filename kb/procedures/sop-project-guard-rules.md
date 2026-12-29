@@ -157,6 +157,7 @@ outcomes and pass the rest. It denies a command line, with the reason, when:
 - a loop still changes the directory after four different results. Use a
   subshell in the loop: `(cd "$d" && …)`;
 - a directory or the text for `eval` or `bash -c` holds an unknown value;
+- `$((…))` holds a substitution that makes it unclear whether it is arithmetic;
 - an array index holds an unquoted `;`, `|` or `&` (`a[; make deploy; ]=x`), which
   `sh` reads as separate commands.
 

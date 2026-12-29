@@ -319,6 +319,11 @@ def test_an_unknown_array_element_elsewhere_stays_free(command: str, project: Pa
     ("echo $(env C=(make build); if a; then b; fi; make release)", "deny"),
     ("coproc env C=(make build); T=release; make $T", "deny"),
     ("T=release; T=build declare -a C=(x); make $T", "deny"),
+    # commands, not arithmetic, because of the `)` inside
+    ("echo $((make release; echo $(case x in x) echo;; esac) ))", "deny"),
+    ("echo $((make release | cat `echo \")\"`))", "deny"),
+    ("echo $(( $(wc -l < x) + (1 + 2) * $(( 3 - 1 )) )); make build", "allow"),
+    ("for ((i=0; i<$(wc -l < x); i++)); do make build; done", "allow"),
 ])
 def test_every_outcome_is_checked(command: str, expected: str, project: Path, places: Places) -> None:
     assert decision(bash(command, project, places)) == expected
