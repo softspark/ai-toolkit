@@ -42,6 +42,16 @@ RETIRED_CONFIG_FIELDS = {
     ),
 }
 
+# Validated and merged, but the installer never acts on them. Reported so a
+# project does not rely on an agent being off or a component being replaced.
+UNAPPLIED_CONFIG_FIELDS = {
+    "agents": "install does not enable, disable or add agents from this file",
+    "overrides": (
+        "install does not replace or skip components; single values go to "
+        ".ai-toolkit/config.json"
+    ),
+}
+
 
 # ---------------------------------------------------------------------------
 # Exceptions

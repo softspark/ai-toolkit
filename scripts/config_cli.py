@@ -36,6 +36,7 @@ from config_resolver import (
 from config_merger import ConfigMergeError, merge_config_chain
 from config_validator import (
     RETIRED_CONFIG_FIELDS,
+    UNAPPLIED_CONFIG_FIELDS,
     validate_merged_config,
     validate_project_config,
 )
@@ -121,6 +122,9 @@ def cmd_validate(args: list[str]) -> int:
             return 1
 
     # Summary — these passed because validation above would have returned 1
+    for key, reason in sorted(UNAPPLIED_CONFIG_FIELDS.items()):
+        if config.get(key):
+            print(f"  ! '{key}' has no effect: {reason}")
     print("  ✓ schema valid")
     print("  ✓ no forbidden overrides")
     if extends:
