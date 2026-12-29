@@ -69,3 +69,6 @@ dist/
 /.gemini/
 /audit.sarif
 /GEMINI.md
+
+# Task files of SoftSpark Dispatch: they quote private messages and never belong in this repository.
+/.dispatch/
