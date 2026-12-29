@@ -162,6 +162,48 @@ TOML
     [ ! -f "$(FLAG_PATH)" ]
 }
 
+# Put `mv` and `rm` wrappers first in PATH; `$1` is the body both of them run.
+stub_file_commands() {
+    local name
+    mkdir -p "$TEST_TMP/stubs"
+    for name in mv rm; do
+        printf '#!/bin/sh\nreal=%s\n%s\n' "$(command -v "$name")" "$1" > "$TEST_TMP/stubs/$name"
+        chmod +x "$TEST_TMP/stubs/$name"
+    done
+}
+
+@test "search-first: Stop check still blocks when the flag cannot be removed" {
+    printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$(FLAG_PATH)"
+    stub_file_commands 'exit 1'
+    AI_TOOLKIT_SEARCH_FIRST=strict PATH="$TEST_TMP/stubs:$PATH" run bash "$HOOKS/stop-search-check.sh" < /dev/null
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'"decision":"block"'* ]]
+    [[ "$output" == *"what is the merge-hooks dedup logic"* ]]
+    [ -f "$(FLAG_PATH)" ]
+}
+
+@test "search-first: Stop check interrupted while it takes the flag keeps the reminder" {
+    local signal
+    for signal in HUP INT TERM; do
+        printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$(FLAG_PATH)"
+        stub_file_commands "\"\$real\" \"\$@\"; code=\$?; kill -$signal \$PPID; exit \$code"
+        AI_TOOLKIT_SEARCH_FIRST=strict PATH="$TEST_TMP/stubs:$PATH" run bash "$HOOKS/stop-search-check.sh" < /dev/null
+        [ "$status" -eq 0 ]
+        [[ "$output" == *'"decision":"block"'* ]]
+        [[ "$output" == *"what is the merge-hooks dedup logic"* ]]
+        # Nothing that holds the prompt may stay behind, under any name.
+        [ -z "$(find "$TEST_TMP/.softspark/ai-toolkit/state" -name 'search-required-*')" ]
+    done
+}
+
+@test "search-first: Stop check stays silent when another hook took the flag first" {
+    printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$(FLAG_PATH)"
+    stub_file_commands "/bin/rm -f '$(FLAG_PATH)'; \"\$real\" \"\$@\""
+    AI_TOOLKIT_SEARCH_FIRST=strict PATH="$TEST_TMP/stubs:$PATH" run bash "$HOOKS/stop-search-check.sh" < /dev/null
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+}
+
 @test "search-first: Stop check allows when Codex log shows search after flag" {
     mkdir -p "$TEST_TMP/.codex/log"
     printf '%s\n%s\n' "100" "what is the merge-hooks dedup logic and tests around it" > "$(FLAG_PATH)"

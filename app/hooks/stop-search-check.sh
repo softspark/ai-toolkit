@@ -99,14 +99,19 @@ if ai_toolkit_codex_log_has_search_since "$FLAG"; then
     exit 0
 fi
 
-# One-shot: renaming is atomic, so of two hooks that run at once (a global and a
-# project install) only one continues the turn, and it still has the prompt.
-CLAIMED="$FLAG.$$"
-mv "$FLAG" "$CLAIMED" 2>/dev/null || exit 0
+# Build the reminder (line 2 of the flag file is the prompt) before the flag goes,
+# so that nothing slow is left between taking the flag and printing.
+PROMPT_PREVIEW=$(sed -n '2p' "$FLAG" 2>/dev/null | head -c 200)
+BLOCK=$(hook_emit_block "Stop" "Step 0 violated: you responded to a technical prompt without calling smart_query() or hybrid_search_kb() first. Per global CLAUDE.md GOLDEN RULE: search KB BEFORE answering. Prompt was: \"${PROMPT_PREVIEW}...\". Now: call the search tool, then continue your reply. Override (one-off): CLAUDE_SKIP_SEARCH_FIRST=1.")
 
-# Read the original prompt (line 2 of the flag file) for the reminder.
-PROMPT_PREVIEW=$(sed -n '2p' "$CLAIMED" 2>/dev/null | head -c 200)
-rm -f "$CLAIMED" 2>/dev/null
-
-hook_emit_block "Stop" "Step 0 violated: you responded to a technical prompt without calling smart_query() or hybrid_search_kb() first. Per global CLAUDE.md GOLDEN RULE: search KB BEFORE answering. Prompt was: \"${PROMPT_PREVIEW}...\". Now: call the search tool, then continue your reply. Override (one-off): CLAUDE_SKIP_SEARCH_FIRST=1."
+# One-shot: of two hooks that run at once (a global and a project install) only one
+# can unlink the flag, and only that one continues the turn. `rm` without -f reports
+# who lost. If the flag is still there, removing it failed for another reason, and a
+# repeated reminder is better than none. A signal must not land between the two steps;
+# SIGKILL still can, and then the reminder is lost.
+trap '' HUP INT TERM
+if ! rm "$FLAG" 2>/dev/null && [ ! -e "$FLAG" ]; then
+    exit 0
+fi
+printf '%s\n' "$BLOCK"
 exit 0

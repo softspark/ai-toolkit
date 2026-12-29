@@ -27,7 +27,8 @@ environment = {
 }
 assets = [home / ".codex/ai-toolkit-hooks", project / ".codex/hooks"]
 # Past its time limits the helper runs both hooks, by design. A busy machine must
-# not decide the cases below, so both copies get limits it cannot reach.
+# not decide the cases below, so both copies get limits it cannot reach. The limits
+# themselves are covered, unmodified, in codex_hook_contention_cases.py.
 for directory in assets:
     helper = directory / "_codex-hook-dedup.py"
     source = helper.read_text()

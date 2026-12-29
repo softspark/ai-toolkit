@@ -53,6 +53,11 @@ PY
     [ "$status" -eq 0 ]
 }
 
+@test "codex-hooks-native: the unmodified pairing helper keeps one reminder under contention" {
+    run python3 "$TOOLKIT_DIR/tests/fixtures/codex_hook_contention_cases.py" "$TEST_ROOT" "$TOOLKIT_DIR"
+    [ "$status" -eq 0 ]
+}
+
 @test "codex-hooks-native: refresh preserves user model request diagnostics" {
     run python3 - "$TOOLKIT_DIR" "$TEST_ROOT" <<'PY'
 import json
