@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +41,7 @@ MAX_EXTENDS_DEPTH = 5
 CONFIG_FILENAME = BASE_CONFIG_FILENAME
 PROJECT_CONFIG_FILENAME = _PROJECT_CONFIG
 CACHE_DIR_NAME = "config-cache"
+EXACT_NPM_VERSION = re.compile(r"\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]+)?")
 
 
 def _cache_root() -> Path:
@@ -272,9 +274,11 @@ def _resolve_npm(
     package_name, version_spec = _parse_npm_source(source)
     cache_dir = _npm_cache_dir(package_name)
 
-    # Check cache first (unless refresh)
-    if not refresh:
-        cached = _find_cached_npm(cache_dir)
+    # Check cache first (unless refresh). A range or tag has to ask npm which
+    # version it means, so only an exact version or none at all is served here.
+    exact = version_spec if EXACT_NPM_VERSION.fullmatch(version_spec) else ""
+    if not refresh and exact == version_spec:
+        cached = _find_cached_npm(cache_dir, exact)
         if cached:
             # If we have a cached version and are offline, use it
             try:
@@ -295,20 +299,21 @@ def _resolve_npm(
                 timeout=60,
             )
         except FileNotFoundError:
-            return _offline_fallback(cache_dir, source, result, "npm not found in PATH")
+            return _offline_fallback(cache_dir, source, result, "npm not found in PATH", exact)
         except subprocess.TimeoutExpired:
-            return _offline_fallback(cache_dir, source, result, "npm pack timed out (60s)")
+            return _offline_fallback(cache_dir, source, result, "npm pack timed out (60s)", exact)
 
         if proc.returncode != 0:
             return _offline_fallback(
                 cache_dir, source, result,
-                f"npm pack failed: {proc.stderr.strip()}"
+                f"npm pack failed: {proc.stderr.strip()}",
+                exact,
             )
 
         # Find the tarball
         tarballs = list(tmp_path.glob("*.tgz"))
         if not tarballs:
-            return _offline_fallback(cache_dir, source, result, "npm pack produced no tarball")
+            return _offline_fallback(cache_dir, source, result, "npm pack produced no tarball", exact)
 
         tarball = tarballs[0]
         version = _extract_version_from_tarball(tarball.name, package_name)
@@ -351,16 +356,22 @@ def _npm_cache_dir(package_name: str) -> Path:
     return _cache_root() / package_name
 
 
-def _find_cached_npm(cache_dir: Path) -> Path | None:
-    """Find the latest cached version directory."""
+def _find_cached_npm(cache_dir: Path, version: str = "") -> Path | None:
+    """Find the cached directory of an exact version, or of the latest one."""
     if not cache_dir.is_dir():
         return None
-    versions = sorted(
-        [d for d in cache_dir.iterdir() if d.is_dir()],
-        key=lambda d: d.name,
-        reverse=True,
-    )
-    return versions[0] if versions else None
+    if version:
+        exact = cache_dir / version
+        return exact if exact.is_dir() else None
+    versions = [d for d in cache_dir.iterdir() if d.is_dir()]
+    return max(versions, key=_version_order, default=None)
+
+
+def _version_order(directory: Path) -> tuple[list[int], bool, str]:
+    """Sort 10.0.0 after 9.0.0 and a release after its prereleases."""
+    core, _, prerelease = directory.name.partition("-")
+    numbers = [int(part) if part.isdigit() else -1 for part in core.split(".")]
+    return numbers, not prerelease, prerelease
 
 
 def _extract_tarball(tarball: Path, dest: Path) -> None:
@@ -528,13 +539,14 @@ def _offline_fallback(
     source: str,
     result: ResolutionResult,
     reason: str,
+    exact_version: str = "",
 ) -> BaseConfig:
     """Fall back to cached config when fetch fails."""
-    cached = _find_cached_npm(cache_dir) if cache_dir.is_dir() else None
-
-    # For git caches, check directly
-    if cached is None and cache_dir.is_dir() and (cache_dir / CONFIG_FILENAME).is_file():
-        cached = cache_dir
+    # A git cache is the config directory itself; an npm cache holds one per version.
+    if (cache_dir / CONFIG_FILENAME).is_file():
+        cached: Path | None = cache_dir
+    else:
+        cached = _find_cached_npm(cache_dir, exact_version)
 
     if cached:
         result.warnings.append(

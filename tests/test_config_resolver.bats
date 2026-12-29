@@ -169,3 +169,74 @@ assert data['configs'] == []
     [ "$status" -eq 1 ]
     [[ "$output" == *"No .softspark-toolkit.json"* ]]
 }
+
+# ---------------------------------------------------------------------------
+# npm cache: the requested version decides, not whatever was cached first
+# ---------------------------------------------------------------------------
+
+cache_npm_version() {
+    local dir="$AI_TOOLKIT_HOME/config-cache/@test/base/$1"
+    mkdir -p "$dir"
+    printf '{"name":"@test/base","version":"%s"}\n' "$1" > "$dir/ai-toolkit.config.json"
+}
+
+# An npm that packs version $1 and logs each call; "fail" stands for offline.
+stub_npm() {
+    mkdir -p "$TEST_DIR/bin" "$TEST_DIR/package"
+    cat > "$TEST_DIR/bin/npm" << STUB
+#!/usr/bin/env bash
+echo "\$*" >> "$TEST_DIR/npm.log"
+[ "$1" = "fail" ] && exit 1
+printf '{"name":"@test/base","version":"$1"}' > "$TEST_DIR/package/ai-toolkit.config.json"
+tar -czf "\$4/test-base-$1.tgz" -C "$TEST_DIR" package
+STUB
+    chmod +x "$TEST_DIR/bin/npm"
+}
+
+resolve_extends_of() {
+    mkdir -p "$TEST_DIR/project"
+    printf '{"extends":"%s"}\n' "$1" > "$TEST_DIR/project/.softspark-toolkit.json"
+    PATH="$TEST_DIR/bin:$PATH" run python3 "$TOOLKIT_DIR/scripts/config_resolver.py" "$TEST_DIR/project"
+}
+
+@test "resolver: an exact npm version comes from its own cache directory" {
+    cache_npm_version 1.0.0
+    cache_npm_version 2.0.0
+    stub_npm fail
+    resolve_extends_of "@test/base@1.0.0"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'"version": "1.0.0"'* ]]
+    [ ! -e "$TEST_DIR/npm.log" ]
+}
+
+@test "resolver: another cached version does not stand in for an exact one" {
+    cache_npm_version 2.0.0
+    stub_npm fail
+    resolve_extends_of "@test/base@1.0.0"
+    [ "$status" -eq 1 ]
+    stub_npm 1.0.0
+    resolve_extends_of "@test/base@1.0.0"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'"version": "1.0.0"'* ]]
+}
+
+@test "resolver: an npm range asks npm, and offline uses the cache with a warning" {
+    cache_npm_version 1.0.0
+    stub_npm 2.1.0
+    resolve_extends_of "@test/base@^2.0.0"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'"version": "2.1.0"'* ]]
+    stub_npm fail
+    resolve_extends_of "@test/base@^2.0.0"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"offline"* ]]
+}
+
+@test "resolver: without a version the newest cached one wins by number" {
+    cache_npm_version 9.0.0
+    cache_npm_version 10.0.0
+    stub_npm fail
+    resolve_extends_of "@test/base"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'"version": "10.0.0"'* ]]
+}
