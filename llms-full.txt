@@ -11486,7 +11486,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.7.0"
+version: "1.8.0"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -11608,11 +11608,24 @@ a rule is enough: after an `if`, `case`, loop or function body, and after
 `x && T=…` or `x || T=…` once the chain has ended. No value at all is one of the
 possibilities, so `if …; then B=feat; fi; git push origin $B` counts as a push to
 any branch. After a `case` with a plain `*)` branch the earlier value is not counted.
-An array element set with an index that only the shell knows may be any element.
 
-The same holds for a `cd`: after `x && cd dir; git commit` both directories are
-checked, and so they are after `||`, a branch, a loop or a function body. Write
-`cd dir && git commit` or `cd dir || exit 1` to leave one.
+**Which directory a command runs in.** A `cd` that may not have run or may have
+failed leaves both directories to check until the end of the line: after
+`x && cd dir; git commit`, after `||`, a branch, a loop or a function body, and
+when a program ran before it in the line (`git fetch; cd dir; git commit`). Write
+`cd dir && git commit` or `cd dir || exit 1` to leave one. A `cd` to an existing
+directory at the start of the line counts as done.
+
+**Values that count as unknown.** Some values are not followed. Where such a value is
+the program, the subcommand or an argument of a command that a rule names, the
+rule applies as if it matched; anywhere else it changes nothing. Unknown are:
+
+- an array after an assignment to one element (`C[1]=x`, `C=([2]=x)`,
+  `declare C[1]=x`, `unset 'C[1]'`), and after `declare -a C=(…)`;
+- an element with any index but a plain number (`${C[$i]}`, `${C[-1]}`); for a
+  number both the element bash and the one zsh takes are checked;
+- a variable that a loop still changes after four different results, as in
+  `for i in …; do T=${T}x; done`. The number of passes is not counted.
 
 What a `( … )`, `$( … )`, coprocess, `… &` or pipeline part assigns, or where
 it goes with `cd`, does not reach the commands after it. For the last part of a
@@ -11623,8 +11636,10 @@ are checked, because bash and zsh differ.
 outcomes and pass the rest. It denies a command line, with the reason, when:
 
 - the values and directories left open allow more than 256 combinations;
-- a loop still changes a value or directory after 8 different results, as in
-  `for i in …; do T=${T}x; done`;
+- the check takes longer than 3 seconds, so it ends before an editor stops the hook;
+- a loop still changes the directory after four different results. Use a
+  subshell in the loop: `(cd "$d" && …)`;
+- a directory or the text for `eval` or `bash -c` holds an unknown value;
 - an array index holds an unquoted `;`, `|` or `&` (`a[; make deploy; ]=x`), which
   `sh` reads as separate commands.
 
@@ -11901,7 +11916,7 @@ misses:
 - what a function gets when it is called: its arguments (`f() { make $1; }; f deploy`)
   and variables set after its definition;
 - all but the first directory in `for d in a b; do git -C $d commit; done`. With
-  `cd $d` in the loop every directory is checked;
+  `(cd "$d" && git commit)` in the loop every directory is checked;
 - forms only zsh has, such as `repeat 2 make deploy` or `noglob make deploy`;
 - names it cannot know before the command runs: output of most `$(...)`,
   variables set elsewhere, words from `read`, and brace lists (`make {a,b}`).
