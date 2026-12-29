@@ -78,7 +78,7 @@ def test_other_ways_to_read_private_files(command: str, places: Places, private:
 @pytest.mark.parametrize("command", [
     "ls -la ~/.ssh", "stat ~/.ssh/config", "test -f ~/.ssh/id_ed25519", "[ -f ~/.ssh/config ] && echo yes",
     "ssh -i ~/.ssh/id_ed25519 box uptime", "scp -i ~/.ssh/id_ed25519 a.txt box:/tmp", "ssh-add ~/.ssh/id_ed25519",
-    "ssh-keygen -lf ~/.ssh/id_ed25519", "rsync -e 'ssh -i ~/.ssh/id_ed25519' a box:/tmp", "gh auth status",
+    "ssh-keygen -lf ~/.ssh/id_ed25519", "rsync -e 'ssh -i ~/.ssh/id_ed25519' a box:/tmp", "parcel-cli status",
     "git -c core.sshCommand='ssh -i ~/.ssh/id_ed25519' fetch", "grep -rn '~/.ssh/config' kb", "echo ~/.ssh/config",
     f"ssh {PROD} 'cat ~/.ssh/authorized_keys'", "cat ~/notes.txt", "ls ~", "grep -rn x .", "cat ~/.acme/other.json",
     "git add . && git diff /", "tar cf /tmp/a.tar kb", "cp a.txt ~", "mv a.txt ~/", "cp -t ~ a.txt",

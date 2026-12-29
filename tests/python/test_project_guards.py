@@ -50,11 +50,11 @@ def places(tmp_path_factory: pytest.TempPathFactory) -> Places:
     """A main checkout on `main`, a worktree on `feat/x`, and an unrelated repository."""
     base = tmp_path_factory.mktemp("guards")
     home, main, worktree, other = (base / name for name in ("home", "main", "wt", "other"))
-    for directory in (home, main / "ops/stations", main / ".claude", other):
+    for directory in (home, main / "ops/ovens", main / ".claude", other):
         directory.mkdir(parents=True)
     shutil.copy(EXAMPLE, main / ".claude/guards.json")
     (main / "ops/rollout.py").write_text("", encoding="utf-8")
-    (main / "ops/stations/north.token").write_text("", encoding="utf-8")
+    (main / "ops/ovens/north.token").write_text("", encoding="utf-8")
     (main / "fix.sql").write_text("UPDATE users SET active = true;\n", encoding="utf-8")
     (main / "report.sql").write_text("SELECT 1;\n", encoding="utf-8")
     for repository in (main, other):
@@ -119,7 +119,7 @@ ASK_IN_MAIN = [
     # the same commands, hidden
     "cd /tmp && make -C {main} ci-full", "make -C . ci-full", "make -j4 build ci-full", "make build; make ci-full",
     "make build;make ci-full", "true || make ci-full", "(make ci-full)", "{ make ci-full; }", "make ci-full &",
-    "make build\nmake ci-full", "make \\\n  ci-full", "YES=1 make deploy", "env YES=1 make deploy",
+    "make build\nmake ci-full", "make \\\n  ci-full", "MODE=fast make deploy", "env MODE=fast make deploy",
     "sudo -u ci make deploy", "nohup make ci-full > out.log 2>&1 &", "timeout 600 make ci-full",
     "time -p make ci-full", "bash -c 'make ci-full'", "bash -lc \"cd . && make ci-full\"",
     "sh -c 'sh -c \"make ci-full\"'", "bash -c 'make $1' _ ci-full", "eval 'make ci-full'",
@@ -142,7 +142,7 @@ ALLOWED_IN_MAIN = [
     "git status", "git push origin feat/y", "git push origin HEAD:feat/y", "git push origin feat/main-menu",
     "git push origin main:staging", "git push origin refs/tags/v1", "git fetch origin main", "git log main",
     "git log --grep commit", "git switch -c feat/z && git commit -m x", "git checkout feat/y && git commit -m x",
-    "make", "make ci", "make docs-ci", "make load-tests-report", "make deploy-dry", "make -C deploy build",
+    "make", "make ci", "make docs-ci", "make load-tests-report", "make deploy-notes", "make -C deploy build",
     "make -f deploy build", "cat ops/rollout.py", "ruff check ops/rollout.py", "command -v make deploy",
     # the same words as data
     "echo make ci-full", "echo 'make ci-full' > notes.txt", "grep -rn 'make ci-full' kb", "grep 'a; make deploy' Makefile",
@@ -170,7 +170,7 @@ def test_allows_in_main_checkout(command: str, places: Places) -> None:
 
 @pytest.mark.parametrize("command", [
     "make deploy", "make release VERSION=1.0.0", "make release-beta", "python3 ops/rollout.py prod",
-    "ops/rollout.py prod", "cd ops && python3 rollout.py", "bash -c 'YES=1 make deploy'",
+    "ops/rollout.py prod", "cd ops && python3 rollout.py", "bash -c 'MODE=fast make deploy'",
     "make -C {worktree} deploy", "cd /tmp && make -C {worktree} deploy", "python3 {main}/ops/rollout.py prod",
     "make lint && make deploy",
 ])
@@ -258,7 +258,7 @@ def test_remote_commands_fail_closed_on_unknown_state(places: Places) -> None:
 @pytest.mark.parametrize(("tool", "key", "path", "expected"), [
     ("Write", "file_path", "{main}/ops/.env.vault", "deny"),
     ("Edit", "file_path", "{main}/ops/.env.vault", "deny"),
-    ("MultiEdit", "file_path", "{main}/ops/stations/north.token", "deny"),
+    ("MultiEdit", "file_path", "{main}/ops/ovens/north.token", "deny"),
     ("NotebookEdit", "notebook_path", "{main}/ops/.env.vault", "deny"),
     ("mcp__filesystem__write_file", "path", "{main}/ops/.env.vault", "deny"),
     ("mcp__filesystem__move_file", "destination", "{main}/ops/.env.vault", "deny"),
@@ -270,8 +270,8 @@ def test_remote_commands_fail_closed_on_unknown_state(places: Places) -> None:
     ("Grep", "path", "{main}/ops/.env.vault", "allow"),
     ("mcp__filesystem__read_text_file", "path", "{main}/ops/.env.vault", "allow"),
     ("Write", "file_path", "{main}/ops/.env.vault.example", "allow"),
-    ("Write", "file_path", "{main}/ops/stations/north.env", "allow"),
-    ("Write", "file_path", "{main}/ops/stations/old/north.token", "allow"),
+    ("Write", "file_path", "{main}/ops/ovens/north.env", "allow"),
+    ("Write", "file_path", "{main}/ops/ovens/old/north.token", "allow"),
 ])
 def test_file_tools_on_protected_files(tool: str, key: str, path: str, expected: str, places: Places) -> None:
     target = path.replace("{main}", str(places.main)).replace("{worktree}", str(places.worktree))
@@ -284,8 +284,8 @@ def test_protected_files_are_checked_from_outside_the_project(places: Places) ->
 
 
 def test_protected_file_behind_a_symlink_is_denied(places: Places, tmp_path: Path) -> None:
-    link = tmp_path / "stations"
-    link.symlink_to(places.main / "ops/stations")
+    link = tmp_path / "ovens"
+    link.symlink_to(places.main / "ops/ovens")
     result = file_tool("Write", {"file_path": str(link / "north.token")}, places.main, places)
     assert decision(result) == "deny"
 
@@ -294,9 +294,9 @@ def test_protected_file_behind_a_symlink_is_denied(places: Places, tmp_path: Pat
     "echo A=1 > ops/.env.vault", "echo A=1 >> ops/.env.vault", "echo A=1 >| ops/.env.vault",
     "echo A=1 >ops/.env.vault", "> ops/.env.vault", "echo A=1 | tee -a ops/.env.vault",
     "cd ops && echo A=1 > .env.vault", "cp /tmp/x ops/.env.vault", "mv ops/.env.vault /tmp/x",
-    "cp /tmp/north.token ops/stations/", "cp -t ops/stations /tmp/north.token",
-    "sed -i s/a/b/ ops/stations/north.token", "sed -i s/a/b/ ops/stations/*.token",
-    "sed -i s/a/b/ ops/stations/no*", "perl -pi -e s/a/b/ ops/.env.vault", "rm ops/.env.vault",
+    "cp /tmp/north.token ops/ovens/", "cp -t ops/ovens /tmp/north.token",
+    "sed -i s/a/b/ ops/ovens/north.token", "sed -i s/a/b/ ops/ovens/*.token",
+    "sed -i s/a/b/ ops/ovens/no*", "perl -pi -e s/a/b/ ops/.env.vault", "rm ops/.env.vault",
     "bash -c 'echo A > ops/.env.vault'", "F=ops/.env.vault; echo A > $F",
     "curl -fsSLo ops/.env.vault https://example.com", "git checkout -- ops/.env.vault",
     "(echo A) > ops/.env.vault", "cat <<'EOF' > ops/.env.vault\nA=1\nEOF",
@@ -307,7 +307,7 @@ def test_shell_writes_to_protected_files_are_denied(command: str, places: Places
 
 @pytest.mark.parametrize("command", [
     "cat ops/.env.vault", "grep KEY ops/.env.vault", "cp ops/.env.vault /tmp/x",
-    "sed -n 1p ops/.env.vault", "echo 'x > ops/.env.vault'", "ls ops/stations/*.token 2>/dev/null",
+    "sed -n 1p ops/.env.vault", "echo 'x > ops/.env.vault'", "ls ops/ovens/*.token 2>/dev/null",
 ])
 def test_shell_reads_of_protected_files_are_allowed(command: str, places: Places) -> None:
     assert decision(bash(command, places.main, places)) == "allow"

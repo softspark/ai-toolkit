@@ -11499,7 +11499,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.13.1"
+version: "1.13.2"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -11529,30 +11529,30 @@ Create `.claude/guards.json` in the project root:
   "version": 1,
   "rules": [
     {
-      "id": "push-main",
+      "id": "confirm-push",
       "command": "git push",
       "branch": "main",
       "decision": "ask",
-      "message": "Push to main only when the user asked for it in this turn."
+      "message": "A push to main needs a confirmation."
     },
     {
-      "id": "deploy-worktree",
+      "id": "deploy-copy",
       "command": "make deploy",
       "checkout": "worktree",
       "decision": "deny",
-      "message": "Deploy from the main checkout, never from a git worktree."
+      "message": "A git worktree may be out of date: deploy from the main directory."
     },
     {
-      "id": "production-secrets",
-      "path": "deploy/*.secrets",
+      "id": "signing-keys",
+      "path": "config/*.key",
       "decision": "deny",
-      "message": "Only the owner edits production secrets."
+      "message": "Signing keys are replaced outside the repository."
     }
   ]
 }
 ```
 
-A complete example is `tests/fixtures/guards/acme-app.json` in the
+A longer example is `tests/fixtures/guards/acme-app.json` in the
 [ai-toolkit repository](https://github.com/softspark/ai-toolkit/tree/main/tests/fixtures/guards).
 
 ### Schema
@@ -11743,7 +11743,7 @@ value that lifts the rule:
 Names and values are compared exactly, letter case included. A value is made of
 letters, digits and `_ . , : / @ % + -`. With several variables all of them must
 have their value. The rule is lifted for the whole pattern, so
-`make release*` also lets `make release-panel DRY_RUN=1` through. Other rules
+`make release*` also lets `make release-docs DRY_RUN=1` through. Other rules
 that match the same command still apply.
 
 **Condition for using `unless`.** The guard does not read the makefile. Use
@@ -11813,12 +11813,12 @@ remove the rule.
 
 ```json
 {
-  "id": "prod-sql",
+  "id": "live-sql",
   "command": "psql",
   "host": ["db.example.com", "203.0.113.10"],
   "sql": "write",
   "decision": "ask",
-  "message": "The owner approves every change to production data."
+  "message": "This command changes data on the live server."
 }
 ```
 
@@ -11840,11 +11840,11 @@ the rule says `"access": "any"`:
 
 ```json
 {
-  "id": "ssh-keys",
+  "id": "private-ssh",
   "path": "$HOME/.ssh/**",
   "access": "any",
   "decision": "deny",
-  "message": "Nobody but the owner reads or changes SSH keys."
+  "message": "SSH keys are private."
 }
 ```
 

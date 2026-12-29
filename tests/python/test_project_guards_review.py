@@ -87,7 +87,7 @@ def test_duplicate_json_key_is_an_error(text: str, key: str, project: Path, plac
 @pytest.mark.parametrize("command", [
     "echo x > {main}/ops/.env.vault", "echo x >{main}/ops/.env.vault",
     "echo x > ../main/ops/.env.vault", "echo x > '{main}/ops/.env.vault'",
-    "cp north.token {main}/ops/stations", "tee {main}/ops/.env.vault",
+    "cp north.token {main}/ops/ovens", "tee {main}/ops/.env.vault",
     "dd if=/dev/null of={main}/ops/.env.vault", "python3 {main}/ops/rollout.py prod",
 ])
 def test_commands_outside_the_project_find_its_rules(command: str, places: Places) -> None:

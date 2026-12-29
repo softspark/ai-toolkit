@@ -56,20 +56,20 @@
       "message": "Hasła serwera zmienia się poza repozytorium."
     },
     {
-      "id": "station-tokens",
-      "path": "ops/stations/*.token",
+      "id": "oven-tokens",
+      "path": "ops/ovens/*.token",
       "decision": "deny",
-      "message": "Tokeny stacji nadaje administrator."
+      "message": "Tokeny pieców nadaje administrator."
     },
     {
-      "id": "commit-main",
+      "id": "confirm-commit",
       "command": "git commit",
       "branch": "main",
       "decision": "ask",
       "message": "Gałąź main zmieniamy dopiero po potwierdzeniu."
     },
     {
-      "id": "push-main",
+      "id": "confirm-push",
       "command": "git push",
       "branch": "main",
       "decision": "ask",
@@ -127,7 +127,7 @@
       "message": "Dane przykładowe są wspólne: można je czytać, nie zmieniać."
     },
     {
-      "id": "ssh-keys",
+      "id": "private-ssh",
       "path": "$HOME/.ssh/**",
       "access": "any",
       "decision": "deny",
