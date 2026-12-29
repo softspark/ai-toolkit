@@ -14,9 +14,12 @@ import subprocess
 import tempfile
 import time
 import unittest
+from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 NODE = shutil.which("node")
+# Generous on purpose: a busy machine needs seconds to start Node and two Pythons.
+WAIT_SECONDS = 20
 FAKE_CLIENT = '''#!/usr/bin/env python3
 import os
 from pathlib import Path
@@ -33,7 +36,9 @@ signal.signal(signal.SIGHUP, stop)
 signal.signal(signal.SIGTERM, stop)
 signal.signal(signal.SIGINT, interrupt)
 (root / "ready").write_text(str(os.getpid()))
-time.sleep(20)
+# Short sleeps: a signal that lands just before a sleep is handled only after it.
+for _ in range(2400):
+    time.sleep(0.05)
 '''
 
 
@@ -55,16 +60,16 @@ class AccountSwitchSignalTests(unittest.TestCase):
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
             )
             try:
-                deadline = time.monotonic() + 5
-                while not (root / "ready").exists() and time.monotonic() < deadline:
-                    time.sleep(0.02)
-                self.assertTrue((root / "ready").exists(), "fake client did not start")
+                self.wait_until(process, lambda: self.recorded(root / "ready") != "")
+                self.assertNotEqual(self.recorded(root / "ready"), "", "fake client did not start")
                 os.killpg(process.pid, signal.SIGINT)
+                self.wait_until(process, lambda: self.recorded(root / "interrupts") != "")
+                # Time for a wrongly forwarded second interrupt or a wrapper exit to show.
                 time.sleep(0.15)
                 self.assertIsNone(process.poll(), "wrapper exited before its client")
-                self.assertEqual((root / "interrupts").read_text(), "interrupt\n")
+                self.assertEqual(self.recorded(root / "interrupts"), "interrupt\n")
                 process.send_signal(signum)
-                _, error = process.communicate(timeout=5)
+                _, error = process.communicate(timeout=WAIT_SECONDS)
                 self.assertEqual(process.returncode, 128 + signum, error.decode())
                 self.assertEqual((root / "received").read_text(), str(signum))
                 with self.assertRaises(ProcessLookupError):
@@ -74,7 +79,19 @@ class AccountSwitchSignalTests(unittest.TestCase):
                     os.killpg(process.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
-                process.communicate(timeout=5)
+                process.communicate(timeout=WAIT_SECONDS)
+
+    @staticmethod
+    def recorded(path: Path) -> str:
+        """What the fake client wrote so far; empty while the file does not exist."""
+        return path.read_text() if path.exists() else ""
+
+    @staticmethod
+    def wait_until(process: subprocess.Popen[bytes], condition: Callable[[], bool]) -> None:
+        """Wait for the condition; stop early when the wrapper exits. The caller asserts."""
+        deadline = time.monotonic() + WAIT_SECONDS
+        while not condition() and process.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
 
     def prepare_client(self, root: Path, client: str) -> dict[str, str]:
         binary = root / "bin"
