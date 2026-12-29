@@ -375,6 +375,9 @@ class CommandResolver:
 
     def _change_directory(self, program: str, argv: list[str], state: State) -> None:
         words = [word for word in argv[1:] if word == "-" or not word.startswith("-")]
+        if len(words) > 1:
+            # A loop variable stands for all its values, one directory each.
+            words = [state.choices.pick(("cd", tuple(words)), words)]
         target = "-" if program == "popd" else words[0] if words else "~" if program == "cd" else "-"
         was_certain, state.moved_in = state.is_directory_certain(), UNCERTAIN
         # An unresolved $VAR keeps the directory known so far.

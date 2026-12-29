@@ -18,10 +18,10 @@ from dataclasses import dataclass, field, replace
 from typing import TypeVar
 
 MAX_NESTED = 5000
-# How often one line is read; more open branches than this are not worked out.
-MAX_READINGS = 64
-# States a loop body may start its next pass with, per loop.
-MAX_LOOP_ENDS = 4
+# A line that may run in more ways than this is refused, not checked in part.
+MAX_READINGS = 256
+# So is a loop that ends its passes in more states than this.
+MAX_LOOP_ENDS = 8
 UNCERTAIN = -1
 Option = TypeVar("Option")
 
@@ -54,25 +54,17 @@ class Choices:
             combination = next((item for item in self._combinations() if item not in tried), None)
             if combination is None:
                 return
-            if len(tried) == MAX_READINGS:
-                raise TooDeep("command has too many branches to check")
             tried.add(combination)
             self._picked = dict(combination)
             yield None
 
     def _combinations(self) -> Iterator[frozenset[tuple[Hashable, int]]]:
         keys = list(self._sizes)
-        if math.prod(self._sizes.values()) <= MAX_READINGS:
-            for numbers in itertools.product(*(range(self._sizes[key]) for key in keys)):
-                yield frozenset((key, number) for key, number in zip(keys, numbers) if number)
-            return
-        # Too many to combine: the first options together, the second ones, and so
-        # on, then every option on its own.
-        for number in range(max(self._sizes.values())):
-            yield frozenset((key, number % self._sizes[key]) for key in keys if number % self._sizes[key])
-        for key in keys:
-            for number in range(1, self._sizes[key]):
-                yield frozenset({(key, number)})
+        if math.prod(self._sizes.values()) > MAX_READINGS:
+            # Some of the ways only would leave the others unchecked.
+            raise TooDeep("command may run in too many ways to check")
+        for numbers in itertools.product(*(range(self._sizes[key]) for key in keys)):
+            yield frozenset((key, number) for key, number in zip(keys, numbers) if number)
 
 
 @dataclass
@@ -177,7 +169,8 @@ class Prefix:
     negated: bool = False
     function: bool = False
     # State from before a part that may leave it alone: a function body runs later
-    # or never, and zsh runs what `time` measures in a subshell.
+    # or never, zsh runs what `time` measures in a subshell, and `! cd x && y` runs
+    # y where it was.
     maybe: Snapshot | None = None
     # State of the shell that starts a coprocess, which does not see its changes.
     forked: Snapshot | None = None
@@ -191,12 +184,10 @@ class Line:
     # Start of the current pipeline part.
     part: Snapshot
     piped: bool = False
-    # Variables before the first command that runs only when another one succeeds or fails.
-    sure: dict[str, list[str]] | None = None
-    # State before the first command that runs only when another one fails.
-    doubtful: Snapshot | None = None
-    # State before the part after the last `||`, until the next operator.
-    skipped: Snapshot | None = None
+    # The last `&&` or `||`, and the states the chain up to it may have succeeded and failed with.
+    operator: str = ""
+    passed: list[Snapshot] = field(default_factory=list)
+    failed: list[Snapshot] = field(default_factory=list)
 
 
 @dataclass
@@ -220,8 +211,10 @@ class Blocks:
         self._text = text
         self._open: list[Block] = []
         self.prefix = Prefix()
-        # True when the last command was only an assignment, which cannot fail.
+        # True when the last command was only an assignment that cannot fail.
         self.assigned = False
+        # True after `exit` or a finished `case` branch: nothing below continues from there.
+        self.left = False
         self._start_line()
 
     def in_case(self) -> bool:
@@ -242,6 +235,10 @@ class Blocks:
     def _choose(self, key: Hashable, options: list[Snapshot]) -> None:
         self._state.choices.pick((self._text, key), options).restore(self._state)
 
+    def _reached(self) -> list[Snapshot]:
+        """The current state, unless the shell has left it with `exit`."""
+        return [] if self.left else [Snapshot.of(self._state)]
+
     def _settle(self, key: Hashable, prefix: Prefix, options: list[Snapshot]) -> None:
         """Leave what a finished command or block changed, as far as its prefix lets it."""
         if prefix.maybe:
@@ -256,41 +253,46 @@ class Blocks:
 
     def separator(self, operator: str, position: int) -> None:
         """Settle what the commands before an operator or a line end changed."""
+        line = self._line
         if operator in ("|", "|&"):
-            self._line.part.restore(self._state)
-            self._line.piped = True
+            self.left = False
+            line.part.restore(self._state)
+            line.piped = True
             return
         if operator == "&":
-            self._line.start.restore(self._state)
+            self.left = False
+            # bash runs the whole chain in the background, zsh only its last part.
+            self._choose((position, "background"), [line.start, line.part, *line.passed, *line.failed])
             self._start_line()
             return
-        now = Snapshot.of(self._state)
-        if self._line.piped:
+        if line.piped:
             # zsh runs the last part of a pipeline itself, bash in a subshell.
-            self._choose((position, "pipe"), [now, self._line.part])
+            self._choose((position, "pipe"), [Snapshot.of(self._state), line.part])
+            line.piped = False
         if operator in ("&&", "||"):
-            if self._line.skipped:
-                # `a || T=1 && b` runs b also when a succeeded.
-                self._choose((position, "or"), [Snapshot.of(self._state), self._line.skipped])
-            self._line.skipped = Snapshot.of(self._state) if operator == "||" else None
-            if self._line.sure is None and not (self.assigned and operator == "&&"):
-                self._line.sure = dict(self._state.variables)
-            if self._line.doubtful is None and (operator == "||" or self._state.flow.after_or):
-                self._line.doubtful = Snapshot.of(self._state)
-            self._line.part, self._line.piped = Snapshot.of(self._state), False
+            self._end_part()
+            # A `cd` that failed left the shell where it was.
+            options = line.passed if operator == "&&" else [*line.failed, line.part]
+            if options:
+                self._choose((position, "part"), options)
+            line.operator, line.part = operator, Snapshot.of(self._state)
             return
-        self._end_chain(position)
+        if line.operator:
+            self._end_part()
+            self._choose((position, "chain"), [*line.passed, *line.failed] or [Snapshot.of(self._state)])
         self._start_line()
 
-    def _end_chain(self, position: int) -> None:
-        """`x && T=1` may have left T alone. A `cd` after `&&` counts as done, one after `||` may not be."""
-        if self._line.sure is None:
-            return
-        now = Snapshot.of(self._state)
-        options = [now, replace(now, variables=self._line.sure)]
-        if self._line.doubtful:
-            options.append(self._line.doubtful)
-        self._choose((position, "chain"), options)
+    def _end_part(self) -> None:
+        """Sort the state after one part of a chain by whether the chain goes on from it."""
+        line, reached = self._line, self._reached()
+        fails = [] if self.assigned else reached
+        if line.operator == "&&":
+            line.passed, line.failed = reached, [*line.failed, *fails]
+        elif line.operator == "||":
+            line.passed, line.failed = [*line.passed, *reached], fails
+        else:
+            line.passed, line.failed = reached, fails
+        self.left = False
 
     # -- blocks --------------------------------------------------------------
 
@@ -316,11 +318,13 @@ class Blocks:
         """`elif`, `else` and `;;`: start again from the state before the finished branch."""
         if not self._open:
             return
-        block, now = self._open[-1], Snapshot.of(self._state)
-        block.ends.append(now)
-        block.has_else = is_last
+        block, reached = self._open[-1], self._reached()
+        block.ends += reached
+        self.left = False
+        if is_last:
+            block.has_else = True
         if falls_through:
-            self._choose((block.key, len(block.ends)), [now, block.base])
+            self._choose((self._state.flow.step, "next"), [*reached, block.base])
         else:
             block.base.restore(self._state)
         self._start_line()
@@ -331,18 +335,34 @@ class Blocks:
             return
         block = self._open[place]
         del self._open[place:]
-        now = Snapshot.of(self._state)
-        options = [now, *block.ends]
+        reached = self._reached()
+        options = [*reached, *block.ends]
         if kind == "loop":
-            ends = self._loop_ends(block)
-            if now != block.before and now not in ends and len(ends) < MAX_LOOP_ENDS:
-                ends.append(now)
-                # The start of the loop was already read without this one.
-                self._state.choices.pick(((self._text, (block.key, "loop"))), [block.before, *ends])
+            self._end_loop(block, reached)
         if kind != "{" and not block.has_else:
             options.append(block.base)
+        if options or block.prefix.maybe or block.prefix.forked:
+            self.left = False
+        else:
+            options = [Snapshot.of(self._state)]
         self._settle((block.key, "close"), block.prefix, options)
         if block.prefix.forked or block.prefix.negated:
             self._state.flow.new_step()
             self._state.flow.after_or = True
         self._line = block.outer
+
+    def _end_loop(self, block: Block, reached: list[Snapshot]) -> None:
+        ends = self._loop_ends(block)
+        new = [end for end in reached if end != block.before and end not in ends]
+        if not new:
+            return
+        if len(ends) == MAX_LOOP_ENDS:
+            raise TooDeep("command has a loop that changes something in every pass")
+        ends += new
+        # The start of the loop was already read without this one.
+        self._state.choices.pick((self._text, (block.key, "loop")), [block.before, *ends])
+
+    def matched(self, is_any: bool) -> None:
+        """A `case` branch starts; with the pattern `*` one of the branches always runs."""
+        self.left = False
+        self._open[-1].has_else = self._open[-1].has_else or is_any

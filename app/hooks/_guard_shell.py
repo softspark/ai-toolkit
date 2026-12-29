@@ -160,6 +160,17 @@ def trim(value: str, operator: str, pattern: str) -> str:
     return value
 
 
+def one_changed(values: list[str], index: str, value: str, appends: bool) -> list[list[str]]:
+    """The arrays `name[index]=value` may leave: bash counts from 0, zsh from 1, keys have no order."""
+    known = re.fullmatch(r"[0-9]{1,3}", index) and int(index) <= len(values)
+    replaced = [int(index), int(index) - 1] if known else range(len(values))
+    added = [int(index)] if known else range(len(values) + 1)
+    options = [[*values[:place], values[place] + value if appends else value, *values[place + 1:]]
+               for place in replaced if 0 <= place < len(values)]
+    options += [[*values[:place], value, *values[place:]] for place in added if not known or place == len(values)]
+    return options
+
+
 class ShellReader:
     """Recursive reader for one command string."""
 
@@ -212,6 +223,7 @@ class ShellReader:
                 self.pos += 1
                 outputs.append(self._nested(feed, ")"))
                 self.blocks.take_prefix()
+                self.blocks.left = False
             else:
                 self._simple(feed, outputs)
             after_command = True
@@ -236,6 +248,7 @@ class ShellReader:
             flow.after_or = operator == "||"
         if operator in (";;", ";&", ";;&") and self.blocks.in_case():
             self.blocks.next_branch(falls_through=operator != ";;")
+            self.blocks.left = True
             self._pattern()
         return operator in ("|", "|&")
 
@@ -324,6 +337,10 @@ class ShellReader:
         self.state.flow.errexit = False
         self.pos += 1
         command.words.clear()
+        # Read up to its own `)`, which must not end the list around the command.
+        self._nested(Output(), ")")
+        # A `!` or `coproc` before it says nothing about the next command.
+        self.blocks.take_prefix()
         return True
 
     def _function(self) -> None:
@@ -384,6 +401,7 @@ class ShellReader:
             blocks.prefix.forked = Snapshot.of(self.state)
         elif word == "!":
             blocks.prefix.negated = True
+            blocks.prefix.maybe = blocks.prefix.maybe or Snapshot.of(self.state)
         if word in BRANCHES:
             flow.new_step()
         if word in CONDITIONS:
@@ -409,12 +427,13 @@ class ShellReader:
 
     def _pattern(self) -> None:
         """Step over a case pattern and its `)`; only substitutions in it run."""
-        first, depth = True, 0
+        first, depth, begin = True, 0, self.pos
         while self._skip_blank():
             char, start = self.text[self.pos], self.pos
             if first and ESAC.match(self.text, self.pos):
                 return
             if char == ")" and depth == 0:
+                self.blocks.matched("*" in re.split(r"[\s|(]+", self.text[begin:self.pos]))
                 self.pos += 1
                 return
             if char in WORD_END:
@@ -449,26 +468,25 @@ class ShellReader:
         else:
             values = [" ".join(self._word())]
         command.environment.append((name, " ".join(values)))
-        if index is not None or operator.group() == "+=":
+        appends = operator.group() == "+="
+        if index is not None or appends:
             command.literal = False
             before = command.assignments.get(name) or self.state.variables.get(name) or []
             if index is None:
                 values = [*before, *values] if is_array else ["".join([*before[:1], *values]), *before[1:]]
-            elif re.fullmatch(r"[0-9]{1,3}", index):
-                place = int(index)
-                padded = [*before, *[""] * (place - len(before))]
-                values = [*padded[:place], *values, *padded[place + 1:]]
             else:
-                # Which element it is cannot be told, so the known ones stay.
-                return True
+                value = " ".join(values)
+                values = self.state.choices.pick((self.text, start, "index"), one_changed(before, index, value, appends))
         command.assignments[name] = values
         return True
 
     def _subscript(self) -> str | None:
         """Read `[index]` with everything nested in it; None when it does not end."""
-        start, depth = self.pos + 1, 0
+        start, depth, separated = self.pos + 1, 0, False
         while self.pos < len(self.text) and self.text[self.pos] != "\n":
             char = self.text[self.pos]
+            if char in ";|&":
+                separated = True
             if char in "$`":
                 self._expansion()
                 continue
@@ -480,6 +498,9 @@ class ShellReader:
                 self._double_quoted()
             depth += {"[": 1, "]": -1}.get(char, 0)
             if depth == 0:
+                if separated and re.compile(r"\+?=").match(self.text, self.pos):
+                    # bash and zsh see an index here, sh a list of commands.
+                    raise TooDeep("command has a separator in an array index")
                 return self.text[start:self.pos - 1]
         return None
 
@@ -558,7 +579,9 @@ class ShellReader:
         # A group may be a function body, which runs later, elsewhere or never.
         if self.blocks.in_group():
             command.literal = False
-        self.blocks.assigned = not words
+        # `T=$(cmd)` fails with its command.
+        self.blocks.assigned = not words and command.literal and not prefix.negated
+        self.blocks.left = words[:1] == ["exit"]
         if words[:1] in (["for"], ["select"]) and len(words) > 1:
             # One pass over every value is enough to see each command.
             self.state.variables[words[1]] = words[3:]

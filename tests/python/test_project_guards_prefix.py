@@ -185,16 +185,84 @@ def test_branch_is_the_one_of_the_shell_that_runs_the_command(command: str, plac
     assert decision(bash(command.replace("{other}", str(places.other)), places.main, places)) == "ask"
 
 
-def test_a_line_with_very_many_open_branches_is_still_read() -> None:
-    line = "; ".join(f"if test -f {name}; then {name}={name}x; fi" for name in map("v{}".format, range(20)))
-    assert ("make", "release") in started(f"T=build; {line}; if test -f x; then T=release; fi; make $T")
-
-
-def test_a_line_with_more_open_branches_than_can_be_checked_is_denied(project: Path, places: Places) -> None:
-    line = "; ".join(f"if test -f {name}; then {name}={name}x; fi" for name in map("v{}".format, range(80)))
-    result = bash(line, project, places)
+@pytest.mark.parametrize("choices", [5, 6, 7, 12])
+def test_no_combination_of_branches_goes_unchecked(choices: int, project: Path, places: Places) -> None:
+    line = "; ".join(f"if test -f {name}; then {name}=1; fi" for name in map("v{}".format, range(choices)))
+    command = f"A=x; if a; then A=make; fi; {line}; B=y; if b; then B=release; elif c; then B=z; fi; $A $B"
+    result = bash(command, project, places)
     assert decision(result) == "deny"
-    assert "too many branches" in result.stderr
+    # Two options and three more come on top of the ones counted by `choices`.
+    assert ("too many ways" in result.stderr) == (2 * 3 * 2 ** choices > 256)
+
+
+def test_a_loop_that_never_settles_is_denied(project: Path, places: Places) -> None:
+    result = bash("T=re; for i in 1 2 3 4 5 6 7 8 9; do T=${T}x; done; make $T", project, places)
+    assert decision(result) == "deny"
+    assert "every pass" in result.stderr
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    # every state a chain may stop in
+    ("T=build; true && T=release && false && T=build; make $T", "deny"),
+    ("T=build; true && T=release && test -f x || make $T", "deny"),
+    ("T=release; test -f x && T=build || T=clean; make $T", "allow"),
+    ("T=release; test -f x && T=build || make $T", "deny"),
+    ("T=release; T=$(false) || make release", "deny"),
+    # zsh puts only the last part of a chain in the background
+    ("T=build; T=release && true & make $T", "deny"),
+    ("T=build; false || T=release && true & make $T", "deny"),
+    ("T=build; true && T=release & make $T", "allow"),
+    # a target handed on in later passes of a loop
+    ("T=a; for i in 1 2 3 4 5 6; do make $T; case $T in a) T=b;; b) T=c;; c) T=d;; d) T=e;; e) T=release;; esac; done",
+     "deny"),
+    # `*` always matches, other patterns may not
+    ("T=release; case x in *) T=build;; esac; make $T", "allow"),
+    ("T=release; case $x in a) T=clean;; (b|*) T=build;; esac; make $T", "allow"),
+    ("T=release; case $x in a*) T=build;; esac; make $T", "deny"),
+    ("T=release; case $x in '*') T=build;; esac; make $T", "deny"),
+    ("T=build; case $x in a) T=release;; *) T=clean;; esac; make $T", "deny"),
+    # an array element, in bash (from 0) and in zsh (from 1), and with an index only the shell knows
+    ("C=(make rel); C[1]+=ease; \"${C[@]}\"", "deny"),
+    ("C=(make rel); C[2]+=ease; \"${C[@]}\"", "deny"),
+    ("i=1; C=(make build); C[$i]=release; \"${C[@]}\"", "deny"),
+    ("C=(make build); C[-1]=release; \"${C[@]}\"", "deny"),
+    ("typeset -A C; C[t]=release; make \"${C[@]}\"", "deny"),
+    ("C=(make build); C[1]=clean; \"${C[@]}\"", "allow"),
+    # sh reads commands where bash and zsh read an index
+    ("sh -c 'foo[; make release; echo ]=x'", "deny"),
+    ("foo[; make release; echo ]=x", "deny"),
+    ("foo[1&make release]=x", "deny"),
+    ("foo[1 + 2]=x make build", "allow"),
+    # the `)` of a word does not end the substitution around it
+    ("echo $(env C=(make build); if a; then b; fi; make release)", "deny"),
+    ("coproc env C=(make build); T=release; make $T", "deny"),
+])
+def test_every_outcome_is_checked(command: str, expected: str, project: Path, places: Places) -> None:
+    assert decision(bash(command, project, places)) == expected
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    ("false && cd {other}; git commit -m x", "ask"),
+    ("test -d x && cd {other}\ngit commit -m x", "ask"),
+    ("! cd {other} && git commit -m x", "ask"),
+    ("cd {other} || git commit -m x", "ask"),
+    ("cd {other} || true; git commit -m x", "ask"),
+    ("for d in {other} {main}; do cd $d; git commit -m x; done", "ask"),
+    ("cd {other}; cd {main} && true & git commit -m x", "ask"),
+    # runs only in the other one, but what `!` leaves behind is not followed through `if`
+    ("if ! cd {other}; then exit 1; fi; git commit -m x", "ask"),
+    # these run git only in the other repository
+    ("test -d x && cd {other} && git commit -m x", "allow"),
+    ("cd {other} || exit 1; git commit -m x", "allow"),
+    ("cd {other} || { echo no; exit 1; }; git commit -m x", "allow"),
+    ("cd {other} && ls; git commit -m x", "allow"),
+    # `exit` leaves only its own shell
+    ("true && cd {other} || (exit 1); git commit -m x", "ask"),
+    ("true && cd {other} || exit 1 | cat; git commit -m x", "ask"),
+])
+def test_both_directories_count_when_a_cd_may_not_have_run(command: str, expected: str, places: Places) -> None:
+    command = command.replace("{other}", str(places.other)).replace("{main}", str(places.main))
+    assert decision(bash(command, places.main, places)) == expected
 
 
 # -- `unless` in these positions --------------------------------------------------
