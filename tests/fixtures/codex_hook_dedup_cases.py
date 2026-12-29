@@ -26,6 +26,16 @@ environment = {
     "AI_TOOLKIT_DISABLED_HOOKS": "", "AI_TOOLKIT_SEARCH_FIRST": "strict",
 }
 assets = [home / ".codex/ai-toolkit-hooks", project / ".codex/hooks"]
+# Past its time limits the helper runs both hooks, by design. A busy machine must
+# not decide the cases below, so both copies get limits it cannot reach.
+for directory in assets:
+    helper = directory / "_codex-hook-dedup.py"
+    source = helper.read_text()
+    for limit, value in (("MAINTENANCE_SECONDS = 0.1", "MAINTENANCE_SECONDS = 30"),
+                         ("LOCK_ATTEMPTS = 10", "LOCK_ATTEMPTS = 3000")):
+        assert source.count(f"\n{limit}\n") == 1, limit
+        source = source.replace(f"\n{limit}\n", f"\n{value}\n")
+    helper.write_text(source)
 payload = {"session_id": "session", "turn_id": "turn", "agent_id": "agent",
            "agent_type": "reviewer", "hook_event_name": "SubagentStart"}
 
@@ -74,6 +84,16 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
 decisions = [json.loads(output) for output in outputs if output.strip()]
 assert len(decisions) == 1, outputs
 assert "Investigate the failing test" in decisions[0]["reason"], decisions
+
+# Without the pairing (no turn_id) the flag alone has to let only one hook through.
+for attempt in range(5):
+    (state / "search-required-unpaired.flag").write_text("0\nInvestigate the failing test\n")
+    unpaired = {"session_id": "unpaired", "hook_event_name": "Stop"}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        outputs = list(pool.map(lambda layer: invoke(layer, unpaired, "codex-stop-search-check.sh"), range(2)))
+    reasons = [json.loads(output)["reason"] for output in outputs if output.strip()]
+    assert len(reasons) == 1 and "Investigate the failing test" in reasons[0], outputs
+assert not list(state.glob("search-required-*")), "a claimed flag was left behind"
 
 # SessionEnd cleans only its own dedup state; unrelated recent sessions and
 # audit files remain. Abandoned dedup records expire after seven days.
