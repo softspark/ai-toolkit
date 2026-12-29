@@ -595,7 +595,7 @@ def test_global_uninstall_cleans_the_shared_hooks_directory(box: Sandbox) -> Non
     assert not box.hook("pre-commit", shared).exists()
 
 
-LEGACY = (ROOT / "tests/fixtures/pre-commit-fallback-6.10.0.sh").read_text(encoding="utf-8")
+LEGACY = (ROOT / "tests/fixtures/pre-commit-fallback-6.10.0.txt").read_text(encoding="utf-8")
 
 
 def test_an_unchanged_fallback_of_an_older_version_is_replaced_and_removed(box: Sandbox) -> None:
