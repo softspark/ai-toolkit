@@ -11,6 +11,11 @@ Usage:
     ai-toolkit config init                — Interactive config setup (MVP Phase 3)
     ai-toolkit config create-base <name>  — Scaffold base config package (MVP Phase 3)
     ai-toolkit config check               — CI enforcement check (MVP Phase 4)
+    ai-toolkit config show [--json]       — Effective .ai-toolkit/config.json settings
+    ai-toolkit config get <key>           — One effective setting
+
+validate and check cover .ai-toolkit/config.json too, on its own when the project
+has no .softspark-toolkit.json.
 
 Stdlib-only — no external dependencies.
 """
@@ -36,7 +41,8 @@ from config_validator import (
 )
 from config_scaffold import create_base_package, create_project_config
 from config_lock import check_lock_staleness
-
+from project_settings import CONFIG_PATH, load_project_settings
+from project_settings_cli import cmd_get, cmd_show, settings_problems
 
 from paths import PROJECT_CONFIG_FILENAME
 
@@ -48,6 +54,14 @@ from paths import PROJECT_CONFIG_FILENAME
 def cmd_validate(args: list[str]) -> int:
     """Validate .softspark-toolkit.json schema and extends resolution."""
     project_dir = Path(args[0]) if args else Path.cwd()
+    settings = load_project_settings(project_dir)
+    if settings.path:
+        problems = settings_problems(settings)
+        for problem in problems:
+            print(f"  ✗ {problem}")
+        if problems:
+            return 1
+        print(f"  ✓ {CONFIG_PATH} valid")
 
     try:
         config = load_project_config(project_dir)
@@ -55,6 +69,8 @@ def cmd_validate(args: list[str]) -> int:
         print(f"  ✗ {e}")
         return 1
     if config is None:
+        if settings.path:
+            return 0
         print(f"  ✗ No {PROJECT_CONFIG_FILENAME} found in {project_dir}")
         return 2
 
@@ -352,10 +368,11 @@ def cmd_check(args: list[str]) -> int:
     Exit codes:
       0 — project complies with base config
       1 — violations found
-      2 — .softspark-toolkit.json not found
+      2 — neither .softspark-toolkit.json nor .ai-toolkit/config.json found
     """
     project_dir = Path(args[0]) if args and not args[0].startswith("-") else Path.cwd()
     json_output = "--json" in args
+    settings = load_project_settings(project_dir)
 
     try:
         config = load_project_config(project_dir)
@@ -365,7 +382,7 @@ def cmd_check(args: list[str]) -> int:
         else:
             print(f"  ✗ {e}")
         return 1
-    if config is None:
+    if config is None and not settings.path:
         if json_output:
             print(json.dumps({"status": "error", "code": 2, "message": "No .softspark-toolkit.json found"}))
         else:
@@ -375,16 +392,31 @@ def cmd_check(args: list[str]) -> int:
     checks: list[dict] = []
     all_pass = True
 
+    # 0. Setting overrides and the pinned toolkit version
+    if settings.path:
+        problems = settings_problems(settings)
+        checks.append({
+            "name": "project_settings",
+            "label": f"{CONFIG_PATH} valid and toolkit version as pinned",
+            "pass": not problems,
+            "errors": problems,
+        })
+        if problems:
+            all_pass = False
+
     # 1. Schema validation
-    errors = validate_project_config(config, project_dir)
-    checks.append({
-        "name": "schema_valid",
-        "label": "Schema valid",
-        "pass": len(errors) == 0,
-        "errors": errors,
-    })
-    if errors:
-        all_pass = False
+    if config is None:
+        config = {}
+    else:
+        errors = validate_project_config(config, project_dir)
+        checks.append({
+            "name": "schema_valid",
+            "label": "Schema valid",
+            "pass": len(errors) == 0,
+            "errors": errors,
+        })
+        if errors:
+            all_pass = False
 
     # 2. Extends resolution + merge
     extends = config.get("extends")
@@ -506,6 +538,8 @@ SUBCOMMANDS = {
     "init": cmd_init,
     "create-base": cmd_create_base,
     "check": cmd_check,
+    "show": cmd_show,
+    "get": cmd_get,
 }
 
 
@@ -520,6 +554,8 @@ def main() -> None:
         print("  init [flags]         Create .softspark-toolkit.json (--extends, --profile, --no-extends)")
         print("  create-base <name>   Scaffold base config npm package")
         print("  check [path]         CI enforcement check (exit 0=pass, 1=fail, 2=no config)")
+        print("  show [--json]        Effective .ai-toolkit/config.json settings and their source")
+        print("  get <key>            One effective setting, for scripts")
         sys.exit(0)
 
     subcmd = sys.argv[1]
