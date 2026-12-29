@@ -25,7 +25,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   loop guard are settings now, so a project no longer needs its own copy of a gate to change
   a number. A value looser than the default needs a written reason of at least 20 characters
   and 3 words. `guard-config.sh` refuses agent edits to the file, through links and MCP tools
-  too, and a shell command that writes it needs the owner's yes. Guards, the constitution and
+  too, and MCP calls that delete or move a folder holding it; a shell command that writes it needs the owner's yes. Guards, the constitution and
   security checks cannot be overridden. `ai-toolkit config show` prints each value with its
   source. An invalid file turns all its values off, stricter ones too, blocks the end of a
   turn once and says what is wrong in it.

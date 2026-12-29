@@ -103,6 +103,14 @@ Claude Code:
 
 `guard-config.sh` compares the real path: `..`, another letter case, a link or a
 hard link to the file and a path relative to the session's folder count as well.
+It also denies:
+
+- a call that names the folder `.ai-toolkit` itself under any path key (`path`,
+  `file_path`, `directory`, `paths` and so on). Only creating the folder is free;
+- a tool that deletes, moves, renames or replaces in a folder above the file, such as
+  the project's root. Keys that say which project a call belongs to, for example
+  `projectPath` or `repo_path`, do not count here;
+- any path with a line break, in every project, because such a path cannot be checked.
 
 These routes stay open, so review a change to the file like any other code:
 
@@ -113,7 +121,8 @@ These routes stay open, so review a change to the file like any other code:
   `git checkout main -- .ai-toolkit`, `git pull`, `git merge`, `git apply`;
 - an MCP tool with another name, one that runs commands, or one that names the
   file under an unusual key;
-- moving or deleting a folder above `.ai-toolkit` with a file tool;
+- moving or deleting a folder above `.ai-toolkit` in the shell, or with a file tool
+  one that holds another project than the session's somewhere below it;
 - other editors. Gemini CLI, Augment and Devin check their edit tools and shell
   commands. Codex and opencode check shell commands only, so `apply_patch` in Codex
   can change the file. In the remaining editors nothing guards it.
@@ -187,7 +196,7 @@ That is why the file does not pass in silence:
 | End of a turn in other editors | Nothing is shown. They run `quality-check.sh`, which uses the defaults. Run `ai-toolkit config check` in CI to catch the file there |
 
 The end of a turn is blocked only when the hook can tell that this is the first
-attempt: the input is readable, `hook_event_name` is `Stop` and `stop_hook_active`
+attempt: the input is one readable JSON object, `hook_event_name` is `Stop` and `stop_hook_active`
 is `false`. In any other case, such as a machine without `jq`, it warns. The agent
 must not edit the file, so a block that repeats would never end.
 

@@ -273,6 +273,15 @@ resolve_extends_of() {
     [[ "$output" == *'"version": "10.0.0"'* ]]
 }
 
+@test "resolver: without a version the newest cached prerelease wins by number" {
+    cache_npm_version 1.0.0-beta.9
+    cache_npm_version 1.0.0-beta.10
+    stub_npm fail
+    resolve_extends_of "@test/base"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'"version": "1.0.0-beta.10"'* ]]
+}
+
 # ---------------------------------------------------------------------------
 # git cache: replaced only by a complete clone with a usable config
 # ---------------------------------------------------------------------------

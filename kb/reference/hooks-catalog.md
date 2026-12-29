@@ -361,7 +361,7 @@ In repositories with a test cohesion map, the gate first runs the tests mapped t
 
 PHPStan is an advisory exception: the gate delegates `quality-check.sh --php-only` before its blocking checks. PHP findings are shown without blocking; the shared checkers still run once.
 
-**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version is reported as `PROJECT SETTINGS`, and the size gates still run. An invalid file means the defaults, also in place of the project's stricter modes. When the other gates pass, it blocks the stop once (`QUALITY GATE FAILED: .ai-toolkit/config.json is invalid`) with the first 10 problems in the file. It blocks only when `hook_event_name` is `Stop` and `stop_hook_active` is `false`; on `TaskCompleted`, without `jq` or with unreadable input it only warns. Without the file nothing changes. See [Project Settings](project-settings.md).
+**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version is reported as `PROJECT SETTINGS`, and the size gates still run. An invalid file means the defaults, also in place of the project's stricter modes. When the other gates pass, it blocks the stop once (`QUALITY GATE FAILED: .ai-toolkit/config.json is invalid`) with the first 10 problems in the file. It blocks only when `hook_event_name` is `Stop` and `stop_hook_active` is `false`; on `TaskCompleted`, without `jq` or with input that is not one readable JSON object it only warns. Without the file nothing changes. See [Project Settings](project-settings.md).
 
 Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
@@ -467,7 +467,7 @@ edit-state cleanup still run.
 
 **Action:** Always blocks (exit 2) edits to protected linter and formatter configuration: ESLint, Prettier, TypeScript, Stylelint, Biome, `ruff.toml`, and Ruff sections in `pyproject.toml`. Prompt text and acknowledgment phrases do not bypass the guard. A user who explicitly authorizes a protected edit must deliberately remove the guard for that operation.
 
-It also blocks edits to `.ai-toolkit/config.json`, which sets the project's gates and toolkit version. Only the owner changes that file. The real path counts, so a link, `..` or a path relative to the session's folder does not get around it. See [Project Settings](project-settings.md#who-may-change-the-file) for the routes that stay open.
+It also blocks edits to `.ai-toolkit/config.json`, which sets the project's gates and toolkit version. Only the owner changes that file. The real path counts, so a link, `..` or a path relative to the session's folder does not get around it. A tool that deletes, moves or renames a folder that holds the file is blocked too, and so is any path with a line break. See [Project Settings](project-settings.md#who-may-change-the-file) for the routes that stay open.
 
 ### SessionStart — `mcp-health.sh`
 

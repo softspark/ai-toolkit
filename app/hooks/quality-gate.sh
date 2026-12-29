@@ -73,6 +73,13 @@ gate_fail() {
     exit 2
 }
 
+# True only when all of the input is one JSON object that says so. jq prints the
+# value of a valid object before it fails on what follows, so its status counts.
+is_first_stop() {
+    printf '%s' "$INPUT" | jq -es '
+        length == 1 and (.[0] | .hook_event_name? == "Stop" and .stop_hook_active? == false)' >/dev/null 2>&1
+}
+
 # run_checked MODE LABEL PREVIEW COMMAND... — MODE is warn or block.
 run_checked() {
     local mode="$1"
@@ -268,8 +275,7 @@ fi
 # payload that is surely the first attempt to stop. The agent must not edit the
 # file, so a block that may repeat (a completed task, no jq, unreadable input, a
 # signal of another type) would never end. There the warning above is all.
-if [ -n "$PROJECT_SETTINGS_INVALID" ] &&
-    [ "$(hook_json '.hook_event_name == "Stop" and .stop_hook_active == false')" = "true" ]; then
+if [ -n "$PROJECT_SETTINGS_INVALID" ] && is_first_stop; then
     echo "QUALITY GATE FAILED: .ai-toolkit/config.json is invalid. See PROJECT SETTINGS above." >&2
     exit 2
 fi

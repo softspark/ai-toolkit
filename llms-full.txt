@@ -17652,7 +17652,7 @@ In repositories with a test cohesion map, the gate first runs the tests mapped t
 
 PHPStan is an advisory exception: the gate delegates `quality-check.sh --php-only` before its blocking checks. PHP findings are shown without blocking; the shared checkers still run once.
 
-**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version is reported as `PROJECT SETTINGS`, and the size gates still run. An invalid file means the defaults, also in place of the project's stricter modes. When the other gates pass, it blocks the stop once (`QUALITY GATE FAILED: .ai-toolkit/config.json is invalid`) with the first 10 problems in the file. It blocks only when `hook_event_name` is `Stop` and `stop_hook_active` is `false`; on `TaskCompleted`, without `jq` or with unreadable input it only warns. Without the file nothing changes. See [Project Settings](project-settings.md).
+**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version is reported as `PROJECT SETTINGS`, and the size gates still run. An invalid file means the defaults, also in place of the project's stricter modes. When the other gates pass, it blocks the stop once (`QUALITY GATE FAILED: .ai-toolkit/config.json is invalid`) with the first 10 problems in the file. It blocks only when `hook_event_name` is `Stop` and `stop_hook_active` is `false`; on `TaskCompleted`, without `jq` or with input that is not one readable JSON object it only warns. Without the file nothing changes. See [Project Settings](project-settings.md).
 
 Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
@@ -17758,7 +17758,7 @@ edit-state cleanup still run.
 
 **Action:** Always blocks (exit 2) edits to protected linter and formatter configuration: ESLint, Prettier, TypeScript, Stylelint, Biome, `ruff.toml`, and Ruff sections in `pyproject.toml`. Prompt text and acknowledgment phrases do not bypass the guard. A user who explicitly authorizes a protected edit must deliberately remove the guard for that operation.
 
-It also blocks edits to `.ai-toolkit/config.json`, which sets the project's gates and toolkit version. Only the owner changes that file. The real path counts, so a link, `..` or a path relative to the session's folder does not get around it. See [Project Settings](project-settings.md#who-may-change-the-file) for the routes that stay open.
+It also blocks edits to `.ai-toolkit/config.json`, which sets the project's gates and toolkit version. Only the owner changes that file. The real path counts, so a link, `..` or a path relative to the session's folder does not get around it. A tool that deletes, moves or renames a folder that holds the file is blocked too, and so is any path with a line break. See [Project Settings](project-settings.md#who-may-change-the-file) for the routes that stay open.
 
 ### SessionStart — `mcp-health.sh`
 
@@ -20808,6 +20808,14 @@ Claude Code:
 
 `guard-config.sh` compares the real path: `..`, another letter case, a link or a
 hard link to the file and a path relative to the session's folder count as well.
+It also denies:
+
+- a call that names the folder `.ai-toolkit` itself under any path key (`path`,
+  `file_path`, `directory`, `paths` and so on). Only creating the folder is free;
+- a tool that deletes, moves, renames or replaces in a folder above the file, such as
+  the project's root. Keys that say which project a call belongs to, for example
+  `projectPath` or `repo_path`, do not count here;
+- any path with a line break, in every project, because such a path cannot be checked.
 
 These routes stay open, so review a change to the file like any other code:
 
@@ -20818,7 +20826,8 @@ These routes stay open, so review a change to the file like any other code:
   `git checkout main -- .ai-toolkit`, `git pull`, `git merge`, `git apply`;
 - an MCP tool with another name, one that runs commands, or one that names the
   file under an unusual key;
-- moving or deleting a folder above `.ai-toolkit` with a file tool;
+- moving or deleting a folder above `.ai-toolkit` in the shell, or with a file tool
+  one that holds another project than the session's somewhere below it;
 - other editors. Gemini CLI, Augment and Devin check their edit tools and shell
   commands. Codex and opencode check shell commands only, so `apply_patch` in Codex
   can change the file. In the remaining editors nothing guards it.
@@ -20892,7 +20901,7 @@ That is why the file does not pass in silence:
 | End of a turn in other editors | Nothing is shown. They run `quality-check.sh`, which uses the defaults. Run `ai-toolkit config check` in CI to catch the file there |
 
 The end of a turn is blocked only when the hook can tell that this is the first
-attempt: the input is readable, `hook_event_name` is `Stop` and `stop_hook_active`
+attempt: the input is one readable JSON object, `hook_event_name` is `Stop` and `stop_hook_active`
 is `false`. In any other case, such as a machine without `jq`, it warns. The agent
 must not edit the file, so a block that repeats would never end.
 

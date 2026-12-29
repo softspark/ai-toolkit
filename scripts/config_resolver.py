@@ -30,6 +30,7 @@ from typing import Any
 # ---------------------------------------------------------------------------
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from install_steps.project_registry import file_lock
 from paths import (
     BASE_CONFIG_FILENAME,
     CONFIG_CACHE_DIR,
@@ -351,11 +352,14 @@ def _recorded_version(cache_dir: Path, version_spec: str) -> str:
 
 
 def _record_version(cache_dir: Path, version_spec: str, version: str) -> None:
-    versions = _recorded_versions(cache_dir) | {version_spec: version}
-    # Projects are updated in parallel, so the file is replaced whole.
-    with tempfile.NamedTemporaryFile("w", dir=cache_dir, delete=False, encoding="utf-8") as handle:
-        json.dump(versions, handle, indent=2)
-    os.replace(handle.name, cache_dir / RESOLVED_FILENAME)
+    # Projects are updated in parallel: the lock keeps the entries of the others, and
+    # replacing the file whole keeps a reader, which takes no lock, from half of it.
+    path = cache_dir / RESOLVED_FILENAME
+    with file_lock(path.with_suffix(".lock")):
+        versions = _recorded_versions(cache_dir) | {version_spec: version}
+        with tempfile.NamedTemporaryFile("w", dir=cache_dir, delete=False, encoding="utf-8") as handle:
+            json.dump(versions, handle, indent=2)
+        os.replace(handle.name, path)
 
 
 def _parse_npm_source(source: str) -> tuple[str, str]:
@@ -386,11 +390,15 @@ def _find_cached_npm(cache_dir: Path, version: str = "") -> Path | None:
     return max(versions, key=_version_order, default=None)
 
 
-def _version_order(directory: Path) -> tuple[list[int], bool, str]:
-    """Sort 10.0.0 after 9.0.0 and a release after its prereleases."""
-    core, _, prerelease = directory.name.partition("-")
-    numbers = [int(part) if part.isdigit() else -1 for part in core.split(".")]
-    return numbers, not prerelease, prerelease
+def _version_order(directory: Path) -> tuple[list[int], bool, list[tuple[bool, int, str]]]:
+    """Order of https://semver.org/#spec-item-11; build metadata does not count."""
+    core, _, prerelease = directory.name.partition("+")[0].partition("-")
+    numbers = [int(part) if part.isdecimal() else -1 for part in core.split(".")]
+    # Numbers compare as numbers and come before words.
+    identifiers = [
+        (False, int(part), "") if part.isdecimal() else (True, 0, part)
+        for part in prerelease.split(".")]
+    return numbers, not prerelease, identifiers
 
 
 def _extract_tarball(tarball: Path, dest: Path) -> None:

@@ -39,22 +39,20 @@ from paths import PROJECTS_FILE
 _LOAD_RETRIES = 3
 _LOAD_RETRY_DELAY = 0.05  # 50ms
 
-# Registry lock acquisition timeout (seconds)
+# Lock acquisition timeout (seconds)
 _LOCK_TIMEOUT = 30.0
 _LOCK_RETRY_DELAY = 0.01
 
 
 @contextlib.contextmanager
-def _registry_lock() -> Generator[None, None, None]:
-    """Exclusive file lock for read-modify-write on projects.json.
+def file_lock(lock_path: Path) -> Generator[None, None, None]:
+    """Exclusive lock for read-modify-write of the file that lock_path stands for.
 
     Prevents concurrent processes from interleaving loads and saves,
     which can silently drop entries. Cross-platform: POSIX uses
     fcntl.flock, Windows uses msvcrt.locking.
     """
-    path = _registry_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    lock_path = path.with_suffix(".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR)
     try:
         if os.name == "nt":
@@ -81,6 +79,10 @@ def _registry_lock() -> Generator[None, None, None]:
                 fcntl.flock(fd, fcntl.LOCK_UN)
         finally:
             os.close(fd)
+
+
+def _registry_lock() -> contextlib.AbstractContextManager[None]:
+    return file_lock(_registry_path().with_suffix(".lock"))
 
 
 def _registry_path() -> Path:

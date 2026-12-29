@@ -358,7 +358,8 @@ FIRST_STOP='"hook_event_name":"Stop","stop_hook_active":false'
 @test "quality-gate: an invalid file blocks only a payload that is surely a first stop" {
     local payload
     configure '{'
-    for payload in '{' '[]' '' '{"stop_hook_active":false}' '{"hook_event_name":"Stop"}' \
+    for payload in '{' '[]' '' "{$FIRST_STOP} garbage" "{$FIRST_STOP}{" "{$FIRST_STOP}{$FIRST_STOP}" \
+        "[{$FIRST_STOP}]" '{"stop_hook_active":false}' '{"hook_event_name":"Stop"}' \
         '{"hook_event_name":"Stop","stop_hook_active":null}' \
         '{"hook_event_name":"Stop","stop_hook_active":1}' \
         '{"hook_event_name":"Stop","stop_hook_active":"false"}' \
@@ -613,13 +614,87 @@ _copy_hook_runtime_scripts(Path(sys.argv[2]))' "$TOOLKIT_DIR" "$runtime/scripts"
     [ "$status" -eq 2 ]
 }
 
+# An MCP call, given as "tool|input object".
+mcp_tool() {
+    printf '{"cwd":"%s","tool_name":"mcp__files__%s","tool_input":%s}' "$PROJECT" "${1%%|*}" "${1#*|}" > "$TEST_TMP/payload"
+    run bash "$HOOKS_DIR/guard-config.sh" < "$TEST_TMP/payload"
+}
+
+# expect_calls STATUS CALL... names every call that ends otherwise.
+expect_calls() {
+    local expected="$1" call wrong=0
+    shift
+    for call in "$@"; do
+        mcp_tool "$call"
+        [ "$status" -eq "$expected" ] || { echo "exit $status, not $expected: $call"; wrong=1; }
+    done
+    return "$wrong"
+}
+
+@test "guard-config: a path with a line end is blocked, not skipped" {
+    configure '{"version":1}'
+    ln -s .ai-toolkit $'line\nend'
+    expect_calls 2 'write_file|{"path":"line\nend/config.json"}' \
+        'write_file|{"path":".ai-toolkit/config.json\n"}' \
+        'write_files|{"paths":["a.txt","line\nend/config.json"]}' \
+        'create_file|{"pathInProject":"line\nend/config.json"}' \
+        'move_file|{"source":"new.json","destination":"line\nend/config.json"}' \
+        'move_file|{"source":"line\nend/config.json","destination":"old.json"}'
+    run bash "$HOOKS_DIR/guard-config.sh" <<< '{"tool_name":"Write","tool_input":{"file_path":"line\nend/config.json"}}'
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"line break"* ]]
+    # The text of a change is no path.
+    expect_calls 0 'edit_cell|{"path":"a.ipynb","source":"x = 1\ny = 2"}' \
+        'replace_text|{"path":"a.md","from":"a\nb","to":"c\nd"}' \
+        'write_file|{"path":"a.md","content":"a\nb"}'
+}
+
+@test "guard-config: a link to a name with a line end leads to the settings file" {
+    ln -s $'last\n' first.json
+    ln -s .ai-toolkit/config.json $'last\n'
+    guard_config "$PROJECT/first.json"
+    [ "$status" -eq 2 ]
+}
+
+@test "guard-config: blocks MCP tools that change the folder of the settings file or one above" {
+    configure '{"version":1}'
+    mkdir -p src
+    ln -s .ai-toolkit linked
+    expect_calls 2 'delete_directory|{"path":".ai-toolkit"}' \
+        'delete_directory|{"path":".ai-toolkit/"}' \
+        'delete_file|{"file_path":".ai-toolkit"}' \
+        'remove_directory|{"dir":"linked"}' \
+        'remove_directory|{"directory":"src/../.ai-toolkit"}' \
+        'delete_folders|{"folders":["src",".ai-toolkit"]}' \
+        'delete_files|{"paths":["src",".ai-toolkit"]}' \
+        'find_and_delete|{"path":".ai-toolkit"}' \
+        'rename_directory|{"from":".ai-toolkit","to":"old"}' \
+        'create_new_file|{"directory":".ai-toolkit","name":"config.json"}' \
+        'delete_directory|{"path":"."}' \
+        "delete_directory|{\"path\":\"$PROJECT\"}" \
+        "delete_directory|{\"target\":\"$TEST_TMP\"}" \
+        "move_directory|{\"source\":\"$PROJECT\",\"destination\":\"$TEST_TMP/old\"}" \
+        'replace_in_files|{"directory":"."}'
+}
+
+@test "guard-config: other folders and calls that only name the project stay free" {
+    configure '{"version":1}'
+    mkdir -p src
+    expect_calls 0 'delete_directory|{"path":"src"}' \
+        'create_directory|{"path":".ai-toolkit"}' \
+        'create_new_file|{"directory":".","name":"a.txt"}' \
+        "create_new_file|{\"projectPath\":\"$PROJECT\",\"pathInProject\":\"a.txt\"}" \
+        "delete_branch|{\"repo_path\":\"$PROJECT\",\"branch\":\"old\"}" \
+        "rename_symbol|{\"projectPath\":\"$PROJECT\",\"pathInProject\":\"src/a.py\"}" \
+        "move_file|{\"source\":\"src/a.txt\",\"destination\":\"$PROJECT\"}" \
+        'delete_file|{"path":".ai-toolkit/autonomous.json"}'
+    rm .ai-toolkit/config.json
+    expect_calls 0 'delete_directory|{"path":"."}'
+}
+
 @test "guard-config: blocks MCP tools that write the settings file and lets them read it" {
     configure '{"version":1}'
     local settings="$PROJECT/.ai-toolkit/config.json" case
-    mcp_tool() {
-        printf '{"cwd":"%s","tool_name":"mcp__files__%s","tool_input":%s}' "$PROJECT" "${1%%|*}" "${1#*|}" > "$TEST_TMP/payload"
-        run bash "$HOOKS_DIR/guard-config.sh" < "$TEST_TMP/payload"
-    }
     for case in "write_file|{\"path\":\"$settings\",\"content\":\"{}\"}" \
         "edit_file|{\"path\":\"$settings\",\"edits\":[]}" \
         "move_file|{\"source\":\"$PROJECT/new.json\",\"destination\":\"$settings\"}" \
@@ -633,7 +708,7 @@ _copy_hook_runtime_scripts(Path(sys.argv[2]))' "$TOOLKIT_DIR" "$runtime/scripts"
     done
     for case in "read_text_file|{\"path\":\"$settings\"}" "read_multiple_files|{\"paths\":[\"$settings\"]}" \
         "create_directory|{\"path\":\"$PROJECT/.ai-toolkit\"}" \
-        "edit_cell|{\"path\":\"a.ipynb\",\"source\":\"x = 1\\\\n.ai-toolkit/config.json\\\\n\"}" \
+        "edit_cell|{\"path\":\"a.ipynb\",\"source\":\"x = 1\\n.ai-toolkit/config.json\\n\"}" \
         "write_file|{\"path\":\"a.md\",\"content\":\".ai-toolkit/config.json\"}"; do
         mcp_tool "$case"
         [ "$status" -eq 0 ] || { echo "blocked: $case"; return 1; }

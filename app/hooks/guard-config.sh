@@ -17,11 +17,12 @@ source "$(dirname "$0")/_hook-io.sh"
 source "$(dirname "$0")/_project-settings.sh"
 
 # Editors that send every MCP call here also send the ones that only read.
-TOOL_NAME=$(hook_tool_name)
+TOOL_NAME=$(hook_tool_name | tr '[:upper:]' '[:lower:]')
+TOOL_VERB="${TOOL_NAME##*__}"
 case "$TOOL_NAME" in
     mcp__*)
-        case "${TOOL_NAME##*__}" in
-            *write*|*edit*|*replace*) ;;
+        case "$TOOL_VERB" in
+            *write*|*edit*|*replace*|*move*|*rename*|*delete*) ;;
             read*|get*|list*|search*|find*) exit 0 ;;
         esac ;;
 esac
@@ -57,17 +58,21 @@ esac
 
 # .ai-toolkit/config.json can loosen the gates that judge the agent's own work.
 
-# Every path the call names, one per line: MCP tools have keys of their own (path,
-# source, destination, relative_path, files[].path). Several lines are file content,
-# such as the source of a notebook cell. A move is also a change of what
-# the folder holds, so its paths are repeated with the file name appended.
+# Every path the call names, one per line as FLAGS:PATH. MCP tools have keys of
+# their own (path, source, destination, relative_path, directory, files[].path).
+# Flags of the key: t = may hold text instead (the source of a notebook cell),
+# d = where something goes to, c = the project a call belongs to, not what it
+# changes, n = a line break in the value, which is left out.
 named_paths() {
     hook_json '
         [.tool_input, .tool_info, .file_changes] | [.. | objects | to_entries[]
-            | select(.key | test("path|file|source|destination|target"; "i") and (test("content|text"; "i") | not))
-            | .key as $key | .value | (strings, (arrays | .[] | strings))
-            | select(contains("\n") | not)
-            | ., (select($key | test("source|destination|target"; "i")) + "/config.json")]
+            | select(.key | (test("path|file|dir|folder|source|src|destination|dest|dst|target"; "i")
+                or test("^(from|to)$"; "i")) and (test("content|text"; "i") | not))
+            | (.key | (if test("(source|target)$|^(from|to)$"; "i") then "t" else "" end)
+                + (if test("destination|dest|dst|target|^to$"; "i") then "d" else "" end)
+                + (if test("^(project|repo|workspace|root|base|git|work)"; "i") then "c" else "" end)) as $flags
+            | .value | (strings, (arrays | .[] | strings))
+            | if contains("\n") then $flags + "n:" else $flags + ":" + . end]
         | unique[]'
 }
 
@@ -103,31 +108,82 @@ leads_to_settings() {
         has_settings_name "$(normalize "$path")" && return 0
         folder=$(cd -P "$(dirname "$path")" 2>/dev/null && pwd -P)
         [ -n "$folder" ] || return 1
-        path="$folder/$(basename "$path")"
+        path="${path%"${path##*[!/]}"}" # without slashes at the end
+        path="$folder/${path##*/}"
         has_settings_name "$path" && return 0
         # A link whose target is not there yet still decides what gets created.
         [ -L "$path" ] && [ "$hops" -lt 20 ] || return 1
         hops=$((hops + 1))
-        path=$(readlink "$path")
+        path=$(readlink "$path"; printf .) # the dot keeps line ends in the name
+        path="${path%$'\n'.}"
         case "$path" in /*) ;; *) path="$folder/$path" ;; esac
     done
 }
 
-is_project_settings() {
-    local path cwd
-    cwd=$(hook_json '.cwd // empty')
-    [ -z "$cwd" ] || cd "$cwd" 2>/dev/null || true
-    find_project_settings || true
-    while IFS= read -r path; do
-        # shellcheck disable=SC2088  # some MCP servers expand the tilde themselves
-        case "$path" in "~/"*) path="$HOME/${path#??}" ;; esac
-        [ -n "$path" ] && leads_to_settings "$path" && return 0
-    done <<< "$(named_paths)"
+# holds_settings FOLDER: the project's file is somewhere below it.
+holds_settings() {
+    local dir="$PROJECT_SETTINGS_FILE"
+    [ -d "$1" ] || return 1
+    [ ! -e "$1/.ai-toolkit/config.json" ] || return 0
+    while [ -n "$dir" ]; do
+        dir="${dir%/*}"
+        [ "$1" -ef "${dir:-/}" ] && return 0
+    done
     return 1
 }
 
-if is_project_settings; then
-    echo "Config file protection: .ai-toolkit/config.json sets the project's gates and toolkit version. Only the owner edits it: show them the change you propose and why." >&2
+# changes_settings FLAGS PATH: the call would change the file itself, its folder
+# or, for a tool that takes a folder with all it holds, a folder above.
+changes_settings() {
+    local flags="$1" path="$2" is_file_tool=0 # *move* is also remove
+    leads_to_settings "$path" && return 0
+    case "$TOOL_VERB" in *move*|*rename*|*copy*|*delete*) is_file_tool=1 ;; esac
+    case "$flags" in *t*) [ "$is_file_tool" -eq 1 ] || return 1 ;; esac
+    case "$TOOL_VERB" in
+        *create*dir*|*create*folder*) return 1 ;; # leaves a folder that exists as it is
+    esac
+    leads_to_settings "$path/config.json" && return 0
+    case "$flags" in *c*) return 1 ;; esac
+    case "$TOOL_VERB" in
+        *delete*|*remove*) ;;
+        *move*|*rename*|*replace*) case "$flags" in *d*) return 1 ;; esac ;;
+        *) return 1 ;;
+    esac
+    holds_settings "$path"
+}
+
+# Sets REASON when the call must be blocked.
+check_project_settings() {
+    local line flags path cwd
+    cwd=$(hook_json '.cwd // empty')
+    [ -z "$cwd" ] || cd "$cwd" 2>/dev/null || true
+    find_project_settings || true
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        flags="${line%%:*}" path="${line#*:}"
+        case "$flags" in
+            *n)
+                # Text of a change, unless the tool only takes files.
+                case "$flags:$TOOL_VERB" in
+                    *t*:*move*|*t*:*rename*|*t*:*copy*|*t*:*delete*) ;;
+                    *t*:*) continue ;;
+                esac
+                REASON="a path in this call has a line break, so it cannot be checked. Use a path without one."
+                return ;;
+        esac
+        # shellcheck disable=SC2088  # some MCP servers expand the tilde themselves
+        case "$path" in "~/"*) path="$HOME/${path#??}" ;; esac
+        if [ -n "$path" ] && changes_settings "$flags" "$path"; then
+            REASON=".ai-toolkit/config.json sets the project's gates and toolkit version, and this call would change it or a folder that holds it. Only the owner edits it: show them the change you propose and why."
+            return
+        fi
+    done <<< "$(named_paths)"
+}
+
+REASON=""
+check_project_settings
+if [ -n "$REASON" ]; then
+    echo "Config file protection: $REASON" >&2
     exit 2
 fi
 
