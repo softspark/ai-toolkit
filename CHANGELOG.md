@@ -39,9 +39,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `until`, `then`, `else`, `do`, `!`, `{`, `coproc` and `f() {` the assignment was read as the
   program name. The same happened anywhere with `a[0]=1 make release`, `env a.b=1 make release`
   and `time X+=1 make release`. All of them now decide like the command without the prefix.
-  `unless` also no longer trusts a `cd` that does not move the shell (`! cd dir && make`,
-  `env cd dir && make`), and `GIT_DIR=x cd dir` is followed. Forms the rules still miss are
-  listed in `kb/procedures/sop-project-guard-rules.md`.
+- **Guard rules see commands in more kinds of blocks.** `function f { make release; }`,
+  `coproc NAME { …; }`, `time { …; }`, `time ! …`, `time if …` and `$(case x in x) …;; esac)`
+  hid their first command, with and without an assignment.
+- **Guard rules follow variables and `cd` through branches and subprocesses.** In
+  `T=build; if …; then T=release; make $T; fi` the old value was checked. An assignment that
+  certainly ran now counts, and where that is open every possible value is checked. A `cd` or
+  an assignment in a coprocess, in the background, in a pipeline or in `env cd dir` no longer
+  counts for the commands after it, so it cannot lift a rule through `unless` either. This can
+  ask or deny where a line was allowed before, for example
+  `if …; then B=feat; fi; git push origin $B`. A line with more than 64 open branches is
+  denied. What the rules still miss is listed in `kb/procedures/sop-project-guard-rules.md`.
 - **A release no longer passes with a `doctor` warning.** The `smoke-install` gate now also
   runs `ai-toolkit install` and `ai-toolkit doctor` from the packed release candidate and
   fails unless doctor ends with `Errors: 0 | Warnings: 0`. Before, it only checked

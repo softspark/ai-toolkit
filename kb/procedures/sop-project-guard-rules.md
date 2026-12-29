@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.5.2"
+version: "1.6.0"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -114,9 +114,20 @@ behind `&&`, `;`, a pipe, a subshell, `cd dir &&`, `make -C dir`, `git -C dir`,
 `VAR=1`, `env`, `sudo`, `timeout`, `xargs`, `bash -c`, `eval`, a git alias,
 `$(...)`, `ssh host '...'` and `docker exec`. Assignments and wrappers in front of
 the command change nothing, also after `if`, `then`, `do`, `!`, `time`, `{`,
-`coproc`, a `case` pattern or `f() {`: `if X=1 make deploy; then` is `make deploy`.
-The same words as data (a commit message, a `grep` pattern, an `echo`, a quoted
-here-document) do not match.
+`coproc`, a `case` pattern, `f() {` or `function f {`: `if X=1 make deploy; then` is
+`make deploy`. The same words as data (a commit message, a `grep` pattern, an
+`echo`, a quoted here-document) do not match.
+
+**Which value a variable has.** An assignment that certainly ran replaces the
+earlier value: after `T=build; if …; then T=deploy; make $T` the target is
+`deploy`. Where that is open, every possible value is checked, and one that breaks
+a rule is enough: after an `if`, `case`, loop or function body, and after
+`x && T=…` or `x || T=…` once the chain has ended. No value at all is one of the
+possibilities, so `if …; then B=feat; fi; git push origin $B` counts as a push to
+any branch. The same holds for a `cd` in a branch, a loop, a function body or after
+`||`. What a `( … )`, `$( … )`, coprocess, `… &` or pipeline part assigns, or where
+it goes with `cd`, does not reach the commands after it. For the last part of a
+pipeline and for `time …` both outcomes are checked, because bash and zsh differ.
 
 ### Make variables
 
@@ -174,7 +185,8 @@ changes, or protect the file with a `path` rule.
 - make does not certainly run in the directory that holds `.claude/guards.json`:
   `make -C api`, `cd api && make …`, `cd "$DIR" && make …`, or `cd dir; make …`,
   where the `cd` may have failed. Join them with `&&`. `if cd dir; then make …`,
-  `! cd dir && make …` and `env cd dir && make …` are not certain either. In a session whose
+  `! cd dir && make …`, `env cd dir && make …`, `coproc cd dir && make …`,
+  `x | cd dir && make …` and `time cd dir && make …` are not certain either. In a session whose
   project is the main checkout, this also denies a dry run in a worktree;
 - make reads another makefile: any `-f` (also `-f Makefile`), `-I`, `--eval`,
   or `MAKEFILES`;
@@ -190,7 +202,7 @@ changes, or protect the file with a `path` rule.
   `-S`, `-w` and their long forms, for example `-e` or `--`;
 - the command runs through `eval`, `sh -c`, `xargs`, `sudo`, `find -exec`,
   `env -i`, `env -u`, `env -S`, `uv run`, a container or `ssh`, or inside
-  `( … )` (but not directly after a keyword: `if (…)`), `{ …; }`, a function or `$( … )`. `env NAME=value`, `time`, `nohup`, `nice`,
+  `( … )`, `{ …; }`, a function or `$( … )`. `env NAME=value`, `time`, `nohup`, `nice`,
   `timeout` and `command` are fine;
 - the line defines an alias or a function called `make`.
 
@@ -385,14 +397,15 @@ misses:
 - another program in the place of make: a changed `PATH`, a function or alias
   from the shell profile, or a sourced file that sets `MAKEFLAGS`;
 - code passed to an interpreter (`python3 -c "..."`) or downloaded and run;
-- the first command in `time { …; }`, `time ! …`, `time if …`, `function f { …; }`
-  (without `()`) and `coproc NAME { …; }`, when it stands on the same line;
-- a command in a `case` inside `$(…)`, when the pattern has no opening bracket:
-  `$(case x in x) make deploy;; esac)`;
-- a command behind an array assignment after a keyword inside `$(…)`:
-  `$(if X=(1) make deploy; …)`;
-- a variable set after a keyword (`if …; then T=deploy; make $T; fi`). The guard
-  keeps the value from before the keyword, or none;
+- a `cd` after `&&` that did not run: in `x && cd dir; make deploy` the guard takes
+  the `cd` as done. Write `x && cd dir && make deploy`;
+- what a function gets when it is called: its arguments (`f() { make $1; }; f deploy`)
+  and variables set after its definition;
+- a value that a loop builds up over more than a few passes;
+- some combinations of values when the branches of one command line allow more than
+  64. Each value is then still checked, but not with every other one. A line that
+  would need more than 64 readings even so is denied;
+- forms only zsh has, such as `repeat 2 make deploy` or `noglob make deploy`;
 - names it cannot know before the command runs: output of most `$(...)`,
   variables set elsewhere, words from `read`, and brace lists (`make {a,b}`).
   In `git push origin "$(...)"` the output is taken to be the current branch;
