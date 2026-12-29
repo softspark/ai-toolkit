@@ -1,10 +1,10 @@
 # ai-toolkit
 
-> AI coding toolkit with machine-enforced safety, 118 skills, 44 agents, lifecycle hooks, persona presets, opt-in plugin packs, and benchmark tooling.
+> AI coding toolkit with machine-enforced safety, 119 skills, 44 agents, lifecycle hooks, persona presets, opt-in plugin packs, and benchmark tooling.
 
 [![Publish](https://github.com/softspark/ai-toolkit/actions/workflows/publish.yml/badge.svg)](https://github.com/softspark/ai-toolkit/actions/workflows/publish.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Skills](https://img.shields.io/badge/skills-118-brightgreen)](app/skills/)
+[![Skills](https://img.shields.io/badge/skills-119-brightgreen)](app/skills/)
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2147%20passing-success)](tests/)
 
@@ -109,7 +109,7 @@ ai-toolkit install
 npx @softspark/ai-toolkit install
 ```
 
-**That's it.** Claude Code picks up 118 skills, 44 agents, quality hooks, and the safety constitution automatically.
+**That's it.** Claude Code picks up 119 skills, 44 agents, quality hooks, and the safety constitution automatically.
 
 Language knowledge skills (`rust-rules`, `kotlin-patterns`, ...) are scoped to the languages your registered projects use: once you have run `ai-toolkit install --local` in at least one project, the global install turns the other languages' skills off through `skillOverrides` in `~/.claude/settings.json` so their descriptions stop loading into every session. A new project in a new language turns its skills back on. `ai-toolkit install --language-skills all` keeps every language skill on and remembers that choice; `ai-toolkit doctor` shows the resulting context budget.
 
@@ -296,7 +296,7 @@ user-owned configuration remain preserved during updates.
 |-----------|-------|-------------|
 | `skills/` (task) | 32 | Slash commands: `/commit`, `/build`, `/deploy`, `/test`, `/mcp-builder`, ... |
 | `skills/` (hybrid) | 34 | Slash commands with agent knowledge base |
-| `skills/` (knowledge) | 52 | Domain knowledge auto-loaded by agents (includes 13 `<lang>-rules` skills) |
+| `skills/` (knowledge) | 53 | Domain knowledge auto-loaded by agents (includes 13 `<lang>-rules` skills) |
 | `agents/` | 44 | Specialized agents across 10 categories |
 | `hooks/` | 29 entries / 15 events + statusLine | Quality gates, injected-command and path safety, prompt governance, loop guard, session lifecycle |
 | `plugins/` | 3 packs | Opt-in packs that install files of their own (memory, enterprise, Dart LSP) |
@@ -312,7 +312,7 @@ user-owned configuration remain preserved during updates.
 ai-toolkit/
 ├── app/
 │   ├── agents/          # 44 agent definitions
-│   ├── skills/          # 118 skills (task / hybrid / knowledge)
+│   ├── skills/          # 119 skills (task / hybrid / knowledge)
 │   ├── rules/           # Source rules synced into Claude/editor rule files
 │   ├── hooks/           # Hook scripts (29 entries, 15 lifecycle events)
 │   ├── claude-app/      # Generated Chat/Cowork plugin rules, hooks, instructions
@@ -357,6 +357,8 @@ ai-toolkit/
 **Config inheritance** — Enterprise `extends` system with constitution immutability and enforcement constraints. See [Enterprise Config Guide](kb/reference/enterprise-config-guide.md).
 
 **Project settings** — a project overrides single values (file length, line length, gate modes) in `.ai-toolkit/config.json` and pins an exact toolkit version. `ai-toolkit config show` prints each value with its source, `ai-toolkit gate run` checks file and line length. See [Project Settings](kb/reference/project-settings.md).
+
+**Private names check** — `ai-toolkit private-names install` makes the Git hooks of a public repository refuse names of private projects and clients you listed once in `~/.softspark/ai-toolkit/private-names`. Existing hooks keep running. See [Private Names Check](kb/reference/private-names.md).
 
 **70 language rules** — 13 languages + common, 5 categories each. Auto-detected or explicit `--lang`. See [Language Rules](kb/reference/language-rules.md).
 
@@ -492,6 +494,7 @@ Jira completion and KB indexing as explicit project lifecycle outcomes.
 | Manifest Install | [kb/reference/manifest-install.md](kb/reference/manifest-install.md) |
 | Plugin Packs | [kb/reference/plugin-pack-conventions.md](kb/reference/plugin-pack-conventions.md) |
 | Project Settings | [kb/reference/project-settings.md](kb/reference/project-settings.md) |
+| Private Names Check | [kb/reference/private-names.md](kb/reference/private-names.md) |
 | Enterprise Config | [kb/reference/enterprise-config-guide.md](kb/reference/enterprise-config-guide.md) |
 | Distribution Model | [kb/reference/distribution-model.md](kb/reference/distribution-model.md) |
 | Ecosystem Comparison | [kb/reference/comparison.md](kb/reference/comparison.md) |

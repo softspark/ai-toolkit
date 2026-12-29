@@ -64,6 +64,12 @@ DESCRIPTIONS: dict[str, str] = {
         "comparisons, steps and values. "
         "Triggers: response style, verbosity, summary, explanation, report."
     ),
+    "private-names": (
+        "In a public repository use invented names, never those of private "
+        "projects, clients, people or hosts; check before commit and push, and "
+        "report a check without a list as not checked. "
+        "Triggers: public repository, client name, fixture, example."
+    ),
     "quality-gates": (
         "Plan work over an hour. Run the tests for a change once, and the full "
         "suite once at the end and before every release or merge to main; see a new "

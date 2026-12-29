@@ -89,6 +89,7 @@
 - [Model compatibility for skills and agents](kb/reference/model-compatibility.md)
 - [AI Toolkit - opencode Compatibility](kb/reference/opencode-compatibility.md)
 - [Plugin Pack Conventions](kb/reference/plugin-pack-conventions.md)
+- [Private Names Check](kb/reference/private-names.md)
 - [Project Settings](kb/reference/project-settings.md)
 - [Quick Wins Implementation Summary](kb/reference/quick-wins-implementation-summary.md)
 - [Skill Templates](kb/reference/skill-templates.md)

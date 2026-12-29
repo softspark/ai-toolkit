@@ -89,6 +89,7 @@
 - [Model compatibility for skills and agents](kb/reference/model-compatibility.md)
 - [AI Toolkit - opencode Compatibility](kb/reference/opencode-compatibility.md)
 - [Plugin Pack Conventions](kb/reference/plugin-pack-conventions.md)
+- [Private Names Check](kb/reference/private-names.md)
 - [Project Settings](kb/reference/project-settings.md)
 - [Quick Wins Implementation Summary](kb/reference/quick-wins-implementation-summary.md)
 - [Skill Templates](kb/reference/skill-templates.md)
@@ -191,6 +192,7 @@
 - **prd-to-plan**: Converts PRD into phased plan via tracer-bullet vertical slices. Triggers: PRD to plan, break down PRD, implementation plan, tracer bullets, phased plan.
 - **predict**: Analyzes diffs for regression risk and blast radius, generates risk-scored impact report. Triggers: PR review, code change risk, breaking change, blast radius, regression check.
 - **prepare-test-env**: Prepare or verify a QA environment: readiness, browser access, evidence, owned cleanup. Use for autonomous delivery or testing that needs a running app.
+- **private-names**: In a public repository use invented names, never those of private projects, clients, people or hosts; check before commit and push, and report a check without a list as not checked. Triggers: public repository, client name, fixture, example.
 - **prompt-caching-patterns**: Anthropic API prompt caching: TTL, breakpoints, stacking, invalidation, hit rate. Triggers: prompt caching, cache_control, cache breakpoint, cache TTL, hit rate.
 - **python-rules**: Python coding rules: style, patterns, security, testing. Triggers: .py, .pyi, pyproject.toml, requirements.txt, Pipfile, FastAPI, Django, Flask, pytest, SQLAlchemy, ruff, mypy.
 - **qa-session**: Interactive QA: user reports bugs conversationally, agent files GitHub issues. Triggers: QA session, report bug, file issue, conversational QA, bug intake.
@@ -10358,7 +10360,7 @@ title: "SOP: AI Toolkit Maintenance"
 category: procedures
 service: ai-toolkit
 tags: [sop, maintenance, agents, skills, install]
-version: "3.10.1"
+version: "3.10.2"
 created: "2026-03-23"
 last_updated: "2026-12-29"
 description: "Standard operating procedures for installing, maintaining, and evolving the ai-toolkit."
@@ -10910,8 +10912,8 @@ Order of a global uninstall:
 
 `uninstall --local` also removes:
 - `.softspark-toolkit.lock.json` and `.softspark-toolkit-extends.json`
-- the fallback `.git/hooks/pre-commit`. A `pre-commit.backup` is put back in its place.
-- the private-names block in `.git/hooks/pre-push`. The rest of that hook stays.
+- the fallback `.git/hooks/pre-commit`. A `pre-commit.backup` is put back in its place. In a hook of someone else only the toolkit block is removed.
+- the private-names blocks in `.git/hooks/pre-commit` and `pre-push`, and the `ai-toolkit.*` Git settings of the project. `uninstall --global` also removes the blocks from the directory of a global `core.hooksPath`.
 - `CLAUDE.md` and `.claude/settings.local.json` while they are unchanged from the template. Otherwise only the `@.claude/constitution.md` import is removed, and only when no project-owned constitution text remains.
 
 It then unregisters the project.
@@ -11373,7 +11375,7 @@ title: "SOP: Gate Before Main"
 category: procedures
 service: ai-toolkit
 tags: [pre-commit, pre-merge, quality-gate, shellcheck, bats, validation, secrets]
-version: "2.2.0"
+version: "2.3.0"
 created: "2026-09-02"
 last_updated: "2026-12-29"
 description: "The local gate to run once on the final state of a change, before it reaches main: staged-file and secret scan, ShellCheck, Python syntax, toolkit validation, the Bats suite, and the private-names check. No GitHub workflow tests pushes, so this gate is what keeps main green between releases."
@@ -11397,8 +11399,8 @@ branch without tagging: `npm run release -- X.Y.Z --gates-only`.
 - **While you work and for each commit on a branch:** the tests for what you
   changed, and check 1 below for secrets and large files. The fallback Git hook
   (`scripts/install_git_hooks.py`) scans every commit for conflict markers and
-  for the names in `.private-names`, and runs the linter and type check. It never
-  runs the test suite. The same script adds the names check to the pre-push hook.
+  for private names, and runs the linter and type check. It never runs the test
+  suite. The same script adds the names check to the pre-push hook.
 - **Before the change reaches `main`:** all six checks, once, on the final state.
   A commit made directly on `main` is such a state. Repeat them only after a fix.
 
@@ -11438,19 +11440,23 @@ npm run validate
 # 5. The suite. Run it ONCE -- see the single-run discipline below
 npm test
 
-# 6. No name of a private project or client in any file (list: .private-names)
+# 6. No name of a private project or client in any file (exit 3 = NOT CHECKED)
 python3 scripts/check_private_names.py
 ```
 
 A non-zero exit from any of them is a stop, not a warning to note and push past.
 
-Check 6 reads the names from `.private-names` in the root of the main checkout.
-Git ignores that file; `.private-names.example` describes the format. Without it
-the check passes and prints that there was nothing to check. It prints
-`file:line` and the line of the list, never the name. The pre-push hook repeats it
+Check 6 reads the names from the shared list `~/.softspark/ai-toolkit/private-names`
+and adds those of `.private-names` in the root of the main checkout, which git
+ignores. `.private-names.example` describes the format. Without any name it prints
+`NOT CHECKED` and exits with 3. That is not a pass: write a list, or report the check
+as not done. The hooks let such a commit or push through, so that a contributor
+without a list can work; the release gate does not. A finding is printed as
+`file:line` with the line of the list, never the name. The pre-push hook repeats it
 for every commit the remote does not have, which covers `git cherry-pick` and
 merges, for which git runs no pre-commit hook. Commit messages and branch names are
-not checked. Installing the hooks: `.github/CONTRIBUTING.md`.
+not checked. Installing the hooks: `.github/CONTRIBUTING.md`. All rules of the check:
+`kb/reference/private-names.md`.
 
 ## Single-run discipline
 
@@ -12678,7 +12684,7 @@ title: "SOP: Release Preparation"
 category: procedures
 service: ai-toolkit
 tags: [sop, release, version, publish, changelog, semver, provenance, sarif, ecosystem, shellcheck, local-gates]
-version: "2.0.8"
+version: "2.0.9"
 created: "2026-04-10"
 last_updated: "2026-12-29"
 description: "Release procedure for ai-toolkit under Local Release Gates, Publish-Only CI: ecosystem-sync drift check, version sync, changelog, artifact regeneration, then one command (npm run release -- X.Y.Z) that runs every gate on macOS and in Linux containers, tags, pushes and watches the publish-only workflow."
@@ -13003,7 +13009,7 @@ stops at the first failure and prints the tail of that gate's log.
 |---|---|
 | 1. Preconditions | Branch is `main`; tree clean; `git fetch` done and `origin/main` is an ancestor of `HEAD` (not behind, not diverged); `X.Y.Z` is semver; `vX.Y.Z` exists neither locally nor on `origin`; the version is not on npm yet |
 | 2. Version and notes | `package.json`, `manifest.json`, `app/.claude-plugin/plugin.json`, `package-lock.json` (both fields) say `X.Y.Z`; CHANGELOG `## vX.Y.Z`; README `What's New in vX.Y.Z`; `HEAD` subject `chore: release vX.Y.Z` |
-| 3. Gates (macOS host) | Required files; no name from `.private-names` in any file (without that list the gate passes and says so); `generate:all` changes no committed file; `ecosystem_doctor.py --offline --check`; `validate.py --strict`; `evaluate_skills.py`; `audit_skills.py --ci`; `audit_skills.py --sarif` (kept for step 7); `audit_skills.py --permissions` (logged for review); `shellcheck --severity=warning` on hooks, plugin hooks and the release script; registry-vs-generator drift; `publish.yml` still has `--provenance` and `id-token: write`; `npm test` with zero `not ok`; the gates left the tree unchanged |
+| 3. Gates (macOS host) | Required files; no private name in any file (without a list of names, or with an empty one, the run stops with exit code 3); `generate:all` changes no committed file; `ecosystem_doctor.py --offline --check`; `validate.py --strict`; `evaluate_skills.py`; `audit_skills.py --ci`; `audit_skills.py --sarif` (kept for step 7); `audit_skills.py --permissions` (logged for review); `shellcheck --severity=warning` on hooks, plugin hooks and the release script; registry-vs-generator drift; `publish.yml` still has `--provenance` and `id-token: write`; `npm test` with zero `not ok`; the gates left the tree unchanged |
 | 4. Linux | The repository (tracked files plus `.git`, copied in, never mounted) into throwaway containers: `ubuntu:24.04` runs the full bats suite as a non-root user; `python:3.11-slim` (the declared floor) runs `py_compile`, an import of every `scripts/` module, `test:py`, `lint:py` and `typecheck:py`; `python:3.13-slim` runs `py_compile` and the import check |
 | 5. Build and smoke | `npm pack` into the log directory; the tarball carries `NOTICE` and excludes the repository-only `AGENTS.md` and `scripts/release.sh`; stream it into a disposable, network-disabled container with no mounts and the tester user's default home; install into a scratch prefix, verify `ai-toolkit --version` reports `X.Y.Z` and `ai-toolkit help` runs; then `ai-toolkit install` and `ai-toolkit doctor`, which must end with `Errors: 0 \| Warnings: 0` |
 | 6. Tag and push | Lightweight tag `vX.Y.Z` on `HEAD` (the repository's existing format); asserts `vX.Y.Z^{commit}` is `HEAD` and its subject is `chore: release vX.Y.Z`; `git push origin main`; `git push origin refs/tags/vX.Y.Z` |
@@ -13102,6 +13108,7 @@ Fix the cause, amend or add to the release commit, run the script again. Do
 not skip a gate and do not tag by hand. Common failures:
 - Stale counts → `npm run generate:all`, commit
 - `generate-all` gate → a committed artefact was stale, commit the regenerated file
+- `private-names` says `NOT CHECKED` and the exit code is 3 → write the names, one per line, into `~/.softspark/ai-toolkit/private-names` or `.private-names`, then run the release again (`kb/reference/private-names.md`)
 - Broken symlink → `ai-toolkit doctor --fix`
 - `bats-linux` only → a bare `[[ ]]`, a root-only assumption or a macOS path; reproduce with `npm run release -- X.Y.Z --gates-only`
 
@@ -13529,7 +13536,7 @@ title: "AI Toolkit - Architecture Overview"
 category: reference
 service: ai-toolkit
 tags: [architecture, overview, design, structure]
-version: "1.16.2"
+version: "1.16.3"
 created: "2026-03-23"
 last_updated: "2026-12-29"
 description: "Architecture of ai-toolkit: install ownership, runtime adapters, skill tiers, and project integration."
@@ -13610,8 +13617,8 @@ ai-toolkit/
     generate_roo_modes.py    # Generates .roomodes
     generate_aider_conf.py   # Generates .aider.conf.yml
     generate_llms_txt.py     # Generates llms.txt
-    install_git_hooks.py     # Installs fallback pre-commit hook; in this repo also a pre-push check
-    check_private_names.py   # Refuses names from .private-names (repo only, not shipped)
+    install_git_hooks.py     # Fallback pre-commit hook and private-names blocks, next to existing hooks
+    check_private_names.py   # Refuses private names in a public repository
     plugin.py                # Plugin pack management (install, remove, list, status)
     claude_app.py            # Claude Chat/Desktop/Cowork plugin export + validation
     benchmark_ecosystem.py   # Generates ecosystem benchmark snapshot
@@ -13783,7 +13790,7 @@ provide background execution. See [the usage guide](../howto/autonomous-developm
 |------|-------|-----------|-------|
 | Task | `disable-model-invocation: true` | User via `/skill` only | 32 |
 | Hybrid | (neither) | User via `/skill` + agent knowledge | 34 |
-| Knowledge | `user-invocable: false` | Claude auto-loads | 52 |
+| Knowledge | `user-invocable: false` | Claude auto-loads | 53 |
 
 ## Multi-Agent Execution
 
@@ -14534,6 +14541,16 @@ to another destination. Codex IDE does not support plugins.
 `config validate` and `config check` also cover `.ai-toolkit/config.json` and its
 pinned toolkit version. `gate run` prints how many source files it checked and
 skipped; with `--json` each gate carries `checked` and `skipped`. See [Project Settings](project-settings.md).
+
+## Private Names
+
+| Command | Description |
+|---------|-------------|
+| `private-names check [--staged \| --outgoing <remote>]` | Look for listed private names in a public repository (exit 0=clean, 1=found, 2=could not run, 3=NOT CHECKED) |
+| `private-names install [dir]` | Add the check to the pre-commit and pre-push hooks, next to existing hooks |
+| `private-names remove [dir]` | Take the check out again |
+
+Lists, `core.hooksPath` and visibility: [Private Names Check](private-names.md).
 
 ## Native Tool-Output Filter
 
@@ -16764,7 +16781,7 @@ title: "Global Install Model"
 category: reference
 service: ai-toolkit
 tags: [install, global, claude, codex, plugins, local-setup]
-version: "3.8.2"
+version: "3.8.3"
 created: "2026-03-26"
 last_updated: "2026-12-29"
 description: "Reference description of Claude Code global install, Claude app plugin export, project-local editor setup, global Codex plugin layering, and command responsibilities in ai-toolkit."
@@ -16972,7 +16989,7 @@ These files still stay local to a repository as part of the core install model:
 - `.augment/rules/ai-toolkit-*.md`
 - `.agents/rules/*.md` and `.agents/workflows/*.md` (Google Antigravity; singular `.agent/` still read as fallback)
 - `.git/hooks/pre-commit` (fallback)
-- a marked block in `.git/hooks/pre-push`, only in a repository that carries `scripts/check_private_names.py`
+- a marked private-names block in `.git/hooks/pre-commit` and `pre-push`, only in ai-toolkit itself. Other projects turn it on with `ai-toolkit private-names install` ([Private Names Check](private-names.md))
 - project-specific documentation or safety overlays
 
 Whatever applies to every project is installed once, at user level, and never copied into a project. Claude Code loads `~/.claude/rules/` in every project and also loads `.claude/rules/` from parent directories, so a project copy of a common rule or of the constitution loaded twice, and once more for every registered parent directory, such as a workspace folder installed with `--local` above its projects. `install --local` therefore writes `.claude/rules/ai-toolkit-*.md` only for a common rule the global install does not provide (every one without a global install; `git-team` for a `strict` project under a `standard` global install), and `.claude/constitution.md` only for project-owned amendments or without a global install. It removes the managed copies an older install left, and the `@.claude/constitution.md` import from `CLAUDE.md` once nothing is left to import. The decision is made from the files present in `~/.claude/rules/`, so the next `update` converges every registered project. See [Language Rules](language-rules.md).
@@ -17295,7 +17312,7 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.29.0"
+version: "1.30.0"
 created: "2026-03-27"
 last_updated: "2026-12-29"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
@@ -17607,7 +17624,9 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
 The pre-commit hook blocks the commit on `1` and on any status it does not know, and prints `Pre-commit gate: conflict scan passed, quality check skipped.` instead of `Pre-commit checks passed.` on `3` or when `quality-check.sh` is not installed. Earlier versions called the advisory mode, whose pipeline (`checker | head -15 || true`) dropped the checker's status, so a crashed PHPStan still ended in "Pre-commit checks passed". A project's `.git/hooks/pre-commit` is a generated copy: run `ai-toolkit update` to refresh it.
 
-In a repository that carries `scripts/check_private_names.py` (ai-toolkit itself), the pre-commit fallback also refuses names from the git-ignored `.private-names`, and the installer adds the same check to `.git/hooks/pre-push` between two markers, in front of an existing hook. See `.github/CONTRIBUTING.md`.
+In front of a pre-commit hook of someone else the fallback is a block between two markers, and that hook still runs. A hook that cannot take the block, such as a Python script, is refused and stays as it is.
+
+**Private names.** `ai-toolkit private-names install` adds a second block to the pre-commit and pre-push hooks of any repository, in the directory of `core.hooksPath` when one is set. It refuses names from `~/.softspark/ai-toolkit/private-names` and `.private-names`. Without a list the hook prints `NOT CHECKED` and lets the commit or push through; this is not a pass. In ai-toolkit itself the fallback installer adds the block too, unless the hooks directory is shared. See [Private Names Check](private-names.md).
 
 ### Stop (session save) — `save-session.sh`
 
@@ -19976,7 +19995,7 @@ selection before choosing a model. Account access varies by provider and client.
 ## Runtime selection and API examples are different surfaces
 
 All 44 native Claude agents declare a tier alias (18 Opus, 25 Sonnet, one Haiku).
-Thirteen set effort (12 `high`, one `xhigh`). Of 118 skills, only `orchestrate`,
+Thirteen set effort (12 `high`, one `xhigh`). Of 119 skills, only `orchestrate`,
 `swarm` and `workflow` set a model, each using Opus. Skill effort declarations
 comprise 13 `low`, 76 `medium`, 26 `high`, one `xhigh` and two omitted. Use the
 configured role in delegation examples unless the user requests an override.
@@ -20698,6 +20717,143 @@ What survives from that work and applies to any pack:
 - `hooks/session-summary.sh` — summarizes session on Stop
 
 These are intentionally excluded from the default install until explicitly enabled via `ai-toolkit plugin install`.
+
+---
+
+## kb/reference/private-names.md
+
+---
+title: "Private Names Check"
+category: reference
+service: ai-toolkit
+tags: [private-names, public-repository, git-hooks, core-hookspath, visibility, exit-codes]
+version: "1.0.0"
+created: "2026-12-29"
+last_updated: "2026-12-29"
+description: "How ai-toolkit private-names keeps names of private projects, clients, people and hosts out of public repositories: the shared and the project list, exit codes, hooks next to other hooks and core.hooksPath, and how repository visibility is decided."
+---
+
+# Private Names Check
+
+`ai-toolkit private-names` looks for names you listed in the files and commits of
+a public repository, and refuses the commit or push that contains one. It ships
+with the first release after 6.10.0. Until a machine runs that release and a
+repository has the hooks, nothing there is protected by it.
+
+## Setup
+
+```bash
+mkdir -p ~/.softspark/ai-toolkit
+"${EDITOR:-vi}" ~/.softspark/ai-toolkit/private-names   # one name per line
+ai-toolkit private-names install                        # in each public repository
+ai-toolkit private-names check                          # all files, now
+```
+
+| Command | What it does |
+|---|---|
+| `private-names check` | Tracked files, and new ones git does not ignore |
+| `private-names check --staged` | What the next commit would contain |
+| `private-names check --outgoing <remote>` | All files of every commit of `HEAD` the remote does not have |
+| `private-names install [dir]` | Adds the check to the pre-commit and pre-push hooks |
+| `private-names remove [dir]` | Takes it out again; the lists stay |
+
+## Lists
+
+Two lists are read and joined, in this order:
+
+1. `~/.softspark/ai-toolkit/private-names`, the shared list for all repositories
+   of the user. `AI_TOOLKIT_HOME` moves it with the other toolkit data.
+2. `.private-names` in the repository root, for names that matter only there. A
+   linked worktree without one uses the list of the main checkout.
+
+The project list only adds names. It cannot remove a shared one, and an empty
+project list does not switch the shared list off. A name in both lists is reported
+once, with its line in the shared list. When either list is unreadable or has an
+invalid line, the check stops with exit code 2.
+
+Both lists use the format described in `.private-names.example` of this
+repository: one name per line, UTF-8, comments on their own lines starting with
+`#`, at least 3 letters or digits. Case and separators do not matter: `acme shop`
+also finds `acme-shop` and `AcmeShop`.
+
+Never commit a list. `install` adds `/.private-names` to `.git/info/exclude`.
+`ai-toolkit sync` does not export the shared list. `ai-toolkit uninstall` archives
+it with the rest of the toolkit data before it deletes the directory.
+
+## Exit codes
+
+| Code | Meaning | Hook | Release gate of this repository |
+|---|---|---|---|
+| 0 | Checked, no name found | continues | continues |
+| 1 | A name was found | blocks | stops with 1 |
+| 2 | The check could not run | blocks | stops with 1 |
+| 3 | `NOT CHECKED`: no names to look for, or a private repository | continues | stops with 3 |
+
+Code 3 lets a contributor without a list commit and push. It is not a pass: the
+output says `NOT CHECKED` and why. Report it that way.
+
+A finding is printed as `file:line` with the line of the list, never with the name.
+Change the text, not the list.
+
+## Hooks
+
+`install` works in the directory git really uses, `git rev-parse --git-path hooks`.
+That is `.git/hooks`, or the directory of `core.hooksPath`, which a global setting
+shares between all repositories. It never changes `core.hooksPath`.
+
+- The check is a block between two `ai-toolkit private-names` markers, right after
+  the first line of the hook. The hook that was there runs after it, with the same
+  arguments, input and exit code.
+- The block acts only where `git config ai-toolkit.privateNames` is `true`, which
+  `install` sets in the repository. In a shared directory the other repositories
+  notice nothing.
+- A hook that is not a shell script, is a symlink, is not executable or has Windows
+  line endings is refused: it stays as it is, the reason is printed and the exit
+  code is 1. The other hook still gets the check.
+- A tool that later rewrites the pre-push hook removes the block. The pre-commit
+  hook notices that and asks you to run `install` again. When both hooks are
+  rewritten, nothing notices.
+- The hooks run the check installed in `~/.softspark/ai-toolkit/scripts/`. Without
+  it they use the copy of a checkout of ai-toolkit, and elsewhere say `NOT CHECKED`.
+
+`ai-toolkit install --local` does not turn the check on in other projects. In
+ai-toolkit itself it does, unless the hooks directory is shared; it then prints the
+command to run.
+
+The fallback pre-commit hook of `install --local` follows the same idea. In front of
+a hook of someone else it is a block of its own. Up to 6.10.0 it renamed that hook to
+`pre-commit.backup`, and git no longer ran it. The installer now points such a file
+out and leaves it alone.
+
+`remove` deletes the blocks from `.git/hooks`. In a shared directory it only turns
+the check off for the repository, because others may use the block. `ai-toolkit
+uninstall` removes the blocks from the global `core.hooksPath` directory too.
+
+## Visibility
+
+Private names are allowed in a private repository, so the check does not run there.
+It decides in this order:
+
+1. `git config ai-toolkit.visibility public` means public, and nobody is asked.
+2. For each remote on github.com it asks `gh`. A push looks only at the remote it
+   goes to, the other checks at all of them. One public remote makes the
+   repository public.
+3. When no remote is public and one cannot be asked (another host, no `gh`, no
+   access, no remote), `git config ai-toolkit.visibility private` decides.
+4. Without that setting the repository is treated as public, and the output says
+   `visibility unknown (reason), treated as public`.
+
+`install` records `public` when GitHub says so, which saves the question at each
+commit. It never records `private`, because a repository can be made public later.
+Before you do that, set `ai-toolkit.visibility` to `public` and check the files. The
+history needs its own review: commits the remote already has are not checked again.
+
+## Limits
+
+- Commit messages, branch names, tags, UTF-16 and compressed files are not checked.
+- Only listed names are found. An entry written as one lowercase word (`acmeshop`)
+  does not find `acme-shop`.
+- `git commit --no-verify` and `git push --no-verify` skip the hooks.
 
 ---
 
