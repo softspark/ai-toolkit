@@ -48,8 +48,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   an assignment in a coprocess, in the background, in a pipeline or in `env cd dir` no longer
   counts for the commands after it, so it cannot lift a rule through `unless` either. This can
   ask or deny where a line was allowed before, for example
-  `if …; then B=feat; fi; git push origin $B`. A line with more than 64 open branches is
-  denied. What the rules still miss is listed in `kb/procedures/sop-project-guard-rules.md`.
+  `if …; then B=feat; fi; git push origin $B`, and after `x && cd dir; git commit` both
+  directories count. A line that could run in more than 256 ways, a loop that keeps changing
+  a value, and a separator in an array index are denied, not checked in part. What the rules
+  still miss is listed in `kb/procedures/sop-project-guard-rules.md`.
 - **A release no longer passes with a `doctor` warning.** The `smoke-install` gate now also
   runs `ai-toolkit install` and `ai-toolkit doctor` from the packed release candidate and
   fails unless doctor ends with `Errors: 0 | Warnings: 0`. Before, it only checked

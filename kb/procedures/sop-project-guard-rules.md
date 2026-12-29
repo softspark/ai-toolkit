@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.6.0"
+version: "1.7.0"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -124,10 +124,28 @@ earlier value: after `T=build; if …; then T=deploy; make $T` the target is
 a rule is enough: after an `if`, `case`, loop or function body, and after
 `x && T=…` or `x || T=…` once the chain has ended. No value at all is one of the
 possibilities, so `if …; then B=feat; fi; git push origin $B` counts as a push to
-any branch. The same holds for a `cd` in a branch, a loop, a function body or after
-`||`. What a `( … )`, `$( … )`, coprocess, `… &` or pipeline part assigns, or where
+any branch. After a `case` with a plain `*)` branch the earlier value is not counted.
+An array element set with an index that only the shell knows may be any element.
+
+The same holds for a `cd`: after `x && cd dir; git commit` both directories are
+checked, and so they are after `||`, a branch, a loop or a function body. Write
+`cd dir && git commit` or `cd dir || exit 1` to leave one.
+
+What a `( … )`, `$( … )`, coprocess, `… &` or pipeline part assigns, or where
 it goes with `cd`, does not reach the commands after it. For the last part of a
-pipeline and for `time …` both outcomes are checked, because bash and zsh differ.
+pipeline, for `time …` and for the start of a chain that ends in `&` both outcomes
+are checked, because bash and zsh differ.
+
+**A line that is too open is denied.** The guard does not check a part of the
+outcomes and pass the rest. It denies a command line, with the reason, when:
+
+- the values and directories left open allow more than 256 combinations;
+- a loop still changes a value or directory after 8 different results, as in
+  `for i in …; do T=${T}x; done`;
+- an array index holds an unquoted `;`, `|` or `&` (`a[; make deploy; ]=x`), which
+  `sh` reads as separate commands.
+
+Split such a line into several calls.
 
 ### Make variables
 
@@ -397,14 +415,10 @@ misses:
 - another program in the place of make: a changed `PATH`, a function or alias
   from the shell profile, or a sourced file that sets `MAKEFLAGS`;
 - code passed to an interpreter (`python3 -c "..."`) or downloaded and run;
-- a `cd` after `&&` that did not run: in `x && cd dir; make deploy` the guard takes
-  the `cd` as done. Write `x && cd dir && make deploy`;
 - what a function gets when it is called: its arguments (`f() { make $1; }; f deploy`)
   and variables set after its definition;
-- a value that a loop builds up over more than a few passes;
-- some combinations of values when the branches of one command line allow more than
-  64. Each value is then still checked, but not with every other one. A line that
-  would need more than 64 readings even so is denied;
+- all but the first directory in `for d in a b; do git -C $d commit; done`. With
+  `cd $d` in the loop every directory is checked;
 - forms only zsh has, such as `repeat 2 make deploy` or `noglob make deploy`;
 - names it cannot know before the command runs: output of most `$(...)`,
   variables set elsewhere, words from `read`, and brace lists (`make {a,b}`).
