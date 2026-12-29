@@ -11499,7 +11499,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.13.0"
+version: "1.13.1"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -11599,7 +11599,7 @@ was, as in the shell.
   script path, matched whether the script is started directly or through an
   interpreter, from any directory.
 - The other words must appear among the arguments in that order; other arguments
-  may stand between them. `make qa-all` matches `make -j4 build qa-all`.
+  may stand between them. `make ci-full` matches `make -j4 build ci-full`.
 - The word after `git` or `docker` must be the subcommand, and after
   `docker compose` the next one too: `docker compose build` does not match
   `docker compose exec app npm run build`. Options before the subcommand are

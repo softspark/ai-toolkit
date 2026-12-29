@@ -50,11 +50,11 @@ def places(tmp_path_factory: pytest.TempPathFactory) -> Places:
     """A main checkout on `main`, a worktree on `feat/x`, and an unrelated repository."""
     base = tmp_path_factory.mktemp("guards")
     home, main, worktree, other = (base / name for name in ("home", "main", "wt", "other"))
-    for directory in (home, main / "hetzner/devices", main / ".claude", other):
+    for directory in (home, main / "ops/stations", main / ".claude", other):
         directory.mkdir(parents=True)
     shutil.copy(EXAMPLE, main / ".claude/guards.json")
-    (main / "hetzner/deploy.py").write_text("", encoding="utf-8")
-    (main / "hetzner/devices/club.secrets").write_text("", encoding="utf-8")
+    (main / "ops/rollout.py").write_text("", encoding="utf-8")
+    (main / "ops/stations/north.token").write_text("", encoding="utf-8")
     (main / "fix.sql").write_text("UPDATE users SET active = true;\n", encoding="utf-8")
     (main / "report.sql").write_text("SELECT 1;\n", encoding="utf-8")
     for repository in (main, other):
@@ -112,43 +112,43 @@ ASK_IN_MAIN = [
     "git switch feat/y && git switch main && git commit -m x",
     "git commit -F - <<'EOF'\nfeat: don't stop (yet\nEOF",
     # owner's go
-    "make qa-all", "make flutter-e2e", "make flutter-e2e-booking", "make api-e2e API_TESTS=auth",
-    "make deploy", "make release VERSION=1.2.3", "make release-panel API=1.0.0",
-    "python3 hetzner/deploy.py prod", "./hetzner/deploy.py prod", "python3 -u hetzner/deploy.py prod",
-    "cd hetzner && python3 deploy.py prod", "cd hetzner && ./deploy.py", "uv run python hetzner/deploy.py",
+    "make ci-full", "make browser-tests", "make browser-tests-login", "make load-tests USERS=50",
+    "make deploy", "make release VERSION=1.2.3", "make release-docs VERSION=1.0.0",
+    "python3 ops/rollout.py prod", "./ops/rollout.py prod", "python3 -u ops/rollout.py prod",
+    "cd ops && python3 rollout.py prod", "cd ops && ./rollout.py", "uv run python ops/rollout.py",
     # the same commands, hidden
-    "cd /tmp && make -C {main} qa-all", "make -C . qa-all", "make -j4 build qa-all", "make build; make qa-all",
-    "make build;make qa-all", "true || make qa-all", "(make qa-all)", "{ make qa-all; }", "make qa-all &",
-    "make build\nmake qa-all", "make \\\n  qa-all", "YES=1 make deploy", "env YES=1 make deploy",
-    "sudo -u ci make deploy", "nohup make qa-all > out.log 2>&1 &", "timeout 600 make qa-all",
-    "time -p make qa-all", "bash -c 'make qa-all'", "bash -lc \"cd . && make qa-all\"",
-    "sh -c 'sh -c \"make qa-all\"'", "bash -c 'make $1' _ qa-all", "eval 'make qa-all'",
-    "eval \"make\" qa-all", "echo $(make qa-all)", "echo \"`make qa-all`\"", "echo \"$(make qa-all)\"",
-    "bash <<'EOF'\nmake qa-all\nEOF", "bash <<< 'make qa-all'", "echo 'make qa-all' | bash",
-    "cat <<EOF\n$(make qa-all)\nEOF", "T=qa-all; make $T", "T=qa-all && make \"${T}\"", "make $(echo qa-all)",
-    "CMD=(make qa-all); \"${CMD[@]}\"", "C='make qa-all'; $C", "for t in lint qa-all; do make $t; done",
-    "if true; then make qa-all; fi", "run() { make qa-all; }; run", "'make' \"qa-all\"", "ma\\ke qa-all",
-    "make qa-'all'", "/usr/bin/make qa-all", "echo qa-all | xargs make", "find . -name x -exec make qa-all \\;",
-    "diff <(make qa-all) /dev/null", "gmake qa-all", "! make qa-all", "docker compose exec -T app make qa-all",
-    "docker run --rm -v .:/app image sh -c 'make qa-all'", "env -S 'make qa-all'", "make $'qa-all'",
+    "cd /tmp && make -C {main} ci-full", "make -C . ci-full", "make -j4 build ci-full", "make build; make ci-full",
+    "make build;make ci-full", "true || make ci-full", "(make ci-full)", "{ make ci-full; }", "make ci-full &",
+    "make build\nmake ci-full", "make \\\n  ci-full", "YES=1 make deploy", "env YES=1 make deploy",
+    "sudo -u ci make deploy", "nohup make ci-full > out.log 2>&1 &", "timeout 600 make ci-full",
+    "time -p make ci-full", "bash -c 'make ci-full'", "bash -lc \"cd . && make ci-full\"",
+    "sh -c 'sh -c \"make ci-full\"'", "bash -c 'make $1' _ ci-full", "eval 'make ci-full'",
+    "eval \"make\" ci-full", "echo $(make ci-full)", "echo \"`make ci-full`\"", "echo \"$(make ci-full)\"",
+    "bash <<'EOF'\nmake ci-full\nEOF", "bash <<< 'make ci-full'", "echo 'make ci-full' | bash",
+    "cat <<EOF\n$(make ci-full)\nEOF", "T=ci-full; make $T", "T=ci-full && make \"${T}\"", "make $(echo ci-full)",
+    "CMD=(make ci-full); \"${CMD[@]}\"", "C='make ci-full'; $C", "for t in lint ci-full; do make $t; done",
+    "if true; then make ci-full; fi", "run() { make ci-full; }; run", "'make' \"ci-full\"", "ma\\ke ci-full",
+    "make ci-'full'", "/usr/bin/make ci-full", "echo ci-full | xargs make", "find . -name x -exec make ci-full \\;",
+    "diff <(make ci-full) /dev/null", "gmake ci-full", "! make ci-full", "docker compose exec -T app make ci-full",
+    "docker run --rm -v .:/app image sh -c 'make ci-full'", "env -S 'make ci-full'", "make $'ci-full'",
     "GIT_DIR={main}/.git git commit -m x", "cd / && git -C {main} commit -m x",
-    "git --git-dir={main}/.git commit -m x", "export T=qa-all; make $T", "make ${T:-qa-all}",
-    "$(which make) qa-all", "trap 'make qa-all' EXIT", "git -c alias.x=push x origin main",
-    "git -c alias.x='!make qa-all' x", "xargs -I{} make {} <<< qa-all",
-    "cat <<A <<B\nx\nA\ny\nB\nmake qa-all", "echo \"$(cat <<'EOF'\nit's\nEOF\n)\"; make qa-all",
+    "git --git-dir={main}/.git commit -m x", "export T=ci-full; make $T", "make ${T:-ci-full}",
+    "$(which make) ci-full", "trap 'make ci-full' EXIT", "git -c alias.x=push x origin main",
+    "git -c alias.x='!make ci-full' x", "xargs -I{} make {} <<< ci-full",
+    "cat <<A <<B\nx\nA\ny\nB\nmake ci-full", "echo \"$(cat <<'EOF'\nit's\nEOF\n)\"; make ci-full",
 ]
 
 ALLOWED_IN_MAIN = [
     "git status", "git push origin feat/y", "git push origin HEAD:feat/y", "git push origin feat/main-menu",
     "git push origin main:staging", "git push origin refs/tags/v1", "git fetch origin main", "git log main",
     "git log --grep commit", "git switch -c feat/z && git commit -m x", "git checkout feat/y && git commit -m x",
-    "make", "make qa", "make api-qa", "make api-e2e-load", "make deploy-dry", "make -C deploy build",
-    "make -f deploy build", "cat hetzner/deploy.py", "ruff check hetzner/deploy.py", "command -v make deploy",
+    "make", "make ci", "make docs-ci", "make load-tests-report", "make deploy-dry", "make -C deploy build",
+    "make -f deploy build", "cat ops/rollout.py", "ruff check ops/rollout.py", "command -v make deploy",
     # the same words as data
-    "echo make qa-all", "echo 'make qa-all' > notes.txt", "grep -rn 'make qa-all' kb", "grep 'a; make deploy' Makefile",
-    "rg 'git push origin main'", "git log --grep 'make deploy'", "cat <<'EOF' > notes.md\nmake qa-all\nEOF",
-    "cat <<'EOF'\n$(make qa-all)\nEOF", "ls # make qa-all", "printf '%s\\n' \"git commit on main\"",
-    "git switch feat/y && git commit -m 'docs: make qa-all; git push origin main'",
+    "echo make ci-full", "echo 'make ci-full' > notes.txt", "grep -rn 'make ci-full' kb", "grep 'a; make deploy' Makefile",
+    "rg 'git push origin main'", "git log --grep 'make deploy'", "cat <<'EOF' > notes.md\nmake ci-full\nEOF",
+    "cat <<'EOF'\n$(make ci-full)\nEOF", "ls # make ci-full", "printf '%s\\n' \"git commit on main\"",
+    "git switch feat/y && git commit -m 'docs: make ci-full; git push origin main'",
     "git switch feat/y && git commit -m \"$(cat <<'EOF'\nfeat: x\n\nDon't run (make deploy\nEOF\n)\"",
     "gh pr create --body 'run `make deploy` && git push origin main'", "echo $((1 + 2)) ${X:-y}",
     f"grep 'ssh {PROD} psql UPDATE' notes.md",
@@ -169,9 +169,9 @@ def test_allows_in_main_checkout(command: str, places: Places) -> None:
 # -- commands in a worktree, which is on branch feat/x -------------------------
 
 @pytest.mark.parametrize("command", [
-    "make deploy", "make release VERSION=1.0.0", "make release-tablet", "python3 hetzner/deploy.py prod",
-    "hetzner/deploy.py prod", "cd hetzner && python3 deploy.py", "bash -c 'YES=1 make deploy'",
-    "make -C {worktree} deploy", "cd /tmp && make -C {worktree} deploy", "python3 {main}/hetzner/deploy.py prod",
+    "make deploy", "make release VERSION=1.0.0", "make release-beta", "python3 ops/rollout.py prod",
+    "ops/rollout.py prod", "cd ops && python3 rollout.py", "bash -c 'YES=1 make deploy'",
+    "make -C {worktree} deploy", "cd /tmp && make -C {worktree} deploy", "python3 {main}/ops/rollout.py prod",
     "make lint && make deploy",
 ])
 def test_denies_deploy_and_release_from_a_worktree(command: str, places: Places) -> None:
@@ -185,7 +185,7 @@ def test_denies_deploy_and_release_from_a_worktree(command: str, places: Places)
     ("git push -u origin feat/x", "allow"),
     ("git push origin feat/x:main", "ask"),
     ("git push origin HEAD:main", "ask"),
-    ("make qa-all", "ask"),
+    ("make ci-full", "ask"),
     ("cd {main} && git commit -m x", "ask"),
     ("git -C {main} commit -m x", "ask"),
     ("cd {main} && make deploy", "ask"),
@@ -204,12 +204,12 @@ def test_branch_rules_leave_other_repositories_alone(places: Places) -> None:
 
 
 def test_rules_apply_when_the_command_enters_the_project(places: Places) -> None:
-    assert decision(bash(f"cd {places.main} && make qa-all", places.other, places)) == "ask"
-    assert decision(bash(f"make -C {places.main} qa-all", places.other, places)) == "ask"
+    assert decision(bash(f"cd {places.main} && make ci-full", places.other, places)) == "ask"
+    assert decision(bash(f"make -C {places.main} ci-full", places.other, places)) == "ask"
 
 
 def test_rules_apply_below_the_project_root(places: Places) -> None:
-    assert decision(bash("make -C .. qa-all", places.main / "hetzner", places)) == "ask"
+    assert decision(bash("make -C .. ci-full", places.main / "ops", places)) == "ask"
 
 
 # -- SQL on production ---------------------------------------------------------
@@ -256,22 +256,22 @@ def test_remote_commands_fail_closed_on_unknown_state(places: Places) -> None:
 # -- protected files -----------------------------------------------------------
 
 @pytest.mark.parametrize(("tool", "key", "path", "expected"), [
-    ("Write", "file_path", "{main}/hetzner/.env.secrets", "deny"),
-    ("Edit", "file_path", "{main}/hetzner/.env.secrets", "deny"),
-    ("MultiEdit", "file_path", "{main}/hetzner/devices/club.secrets", "deny"),
-    ("NotebookEdit", "notebook_path", "{main}/hetzner/.env.secrets", "deny"),
-    ("mcp__filesystem__write_file", "path", "{main}/hetzner/.env.secrets", "deny"),
-    ("mcp__filesystem__move_file", "destination", "{main}/hetzner/.env.secrets", "deny"),
-    ("Write", "file_path", "hetzner/.env.secrets", "deny"),
-    ("Write", "file_path", "{main}/kb/../hetzner/.env.secrets", "deny"),
-    ("Write", "file_path", "{main}/hetzner/.ENV.secrets", "deny"),
-    ("Write", "file_path", "{worktree}/hetzner/.env.secrets", "deny"),
-    ("Read", "file_path", "{main}/hetzner/.env.secrets", "allow"),
-    ("Grep", "path", "{main}/hetzner/.env.secrets", "allow"),
-    ("mcp__filesystem__read_text_file", "path", "{main}/hetzner/.env.secrets", "allow"),
-    ("Write", "file_path", "{main}/hetzner/.env.secrets.example", "allow"),
-    ("Write", "file_path", "{main}/hetzner/devices/club.env", "allow"),
-    ("Write", "file_path", "{main}/hetzner/devices/old/club.secrets", "allow"),
+    ("Write", "file_path", "{main}/ops/.env.vault", "deny"),
+    ("Edit", "file_path", "{main}/ops/.env.vault", "deny"),
+    ("MultiEdit", "file_path", "{main}/ops/stations/north.token", "deny"),
+    ("NotebookEdit", "notebook_path", "{main}/ops/.env.vault", "deny"),
+    ("mcp__filesystem__write_file", "path", "{main}/ops/.env.vault", "deny"),
+    ("mcp__filesystem__move_file", "destination", "{main}/ops/.env.vault", "deny"),
+    ("Write", "file_path", "ops/.env.vault", "deny"),
+    ("Write", "file_path", "{main}/kb/../ops/.env.vault", "deny"),
+    ("Write", "file_path", "{main}/ops/.ENV.vault", "deny"),
+    ("Write", "file_path", "{worktree}/ops/.env.vault", "deny"),
+    ("Read", "file_path", "{main}/ops/.env.vault", "allow"),
+    ("Grep", "path", "{main}/ops/.env.vault", "allow"),
+    ("mcp__filesystem__read_text_file", "path", "{main}/ops/.env.vault", "allow"),
+    ("Write", "file_path", "{main}/ops/.env.vault.example", "allow"),
+    ("Write", "file_path", "{main}/ops/stations/north.env", "allow"),
+    ("Write", "file_path", "{main}/ops/stations/old/north.token", "allow"),
 ])
 def test_file_tools_on_protected_files(tool: str, key: str, path: str, expected: str, places: Places) -> None:
     target = path.replace("{main}", str(places.main)).replace("{worktree}", str(places.worktree))
@@ -279,35 +279,35 @@ def test_file_tools_on_protected_files(tool: str, key: str, path: str, expected:
 
 
 def test_protected_files_are_checked_from_outside_the_project(places: Places) -> None:
-    target = str(places.main / "hetzner/.env.secrets")
+    target = str(places.main / "ops/.env.vault")
     assert decision(file_tool("Write", {"file_path": target}, places.other, places)) == "deny"
 
 
 def test_protected_file_behind_a_symlink_is_denied(places: Places, tmp_path: Path) -> None:
-    link = tmp_path / "devices"
-    link.symlink_to(places.main / "hetzner/devices")
-    result = file_tool("Write", {"file_path": str(link / "club.secrets")}, places.main, places)
+    link = tmp_path / "stations"
+    link.symlink_to(places.main / "ops/stations")
+    result = file_tool("Write", {"file_path": str(link / "north.token")}, places.main, places)
     assert decision(result) == "deny"
 
 
 @pytest.mark.parametrize("command", [
-    "echo A=1 > hetzner/.env.secrets", "echo A=1 >> hetzner/.env.secrets", "echo A=1 >| hetzner/.env.secrets",
-    "echo A=1 >hetzner/.env.secrets", "> hetzner/.env.secrets", "echo A=1 | tee -a hetzner/.env.secrets",
-    "cd hetzner && echo A=1 > .env.secrets", "cp /tmp/x hetzner/.env.secrets", "mv hetzner/.env.secrets /tmp/x",
-    "cp /tmp/club.secrets hetzner/devices/", "cp -t hetzner/devices /tmp/club.secrets",
-    "sed -i s/a/b/ hetzner/devices/club.secrets", "sed -i s/a/b/ hetzner/devices/*.secrets",
-    "sed -i s/a/b/ hetzner/devices/cl*", "perl -pi -e s/a/b/ hetzner/.env.secrets", "rm hetzner/.env.secrets",
-    "bash -c 'echo A > hetzner/.env.secrets'", "F=hetzner/.env.secrets; echo A > $F",
-    "curl -fsSLo hetzner/.env.secrets https://example.com", "git checkout -- hetzner/.env.secrets",
-    "(echo A) > hetzner/.env.secrets", "cat <<'EOF' > hetzner/.env.secrets\nA=1\nEOF",
+    "echo A=1 > ops/.env.vault", "echo A=1 >> ops/.env.vault", "echo A=1 >| ops/.env.vault",
+    "echo A=1 >ops/.env.vault", "> ops/.env.vault", "echo A=1 | tee -a ops/.env.vault",
+    "cd ops && echo A=1 > .env.vault", "cp /tmp/x ops/.env.vault", "mv ops/.env.vault /tmp/x",
+    "cp /tmp/north.token ops/stations/", "cp -t ops/stations /tmp/north.token",
+    "sed -i s/a/b/ ops/stations/north.token", "sed -i s/a/b/ ops/stations/*.token",
+    "sed -i s/a/b/ ops/stations/no*", "perl -pi -e s/a/b/ ops/.env.vault", "rm ops/.env.vault",
+    "bash -c 'echo A > ops/.env.vault'", "F=ops/.env.vault; echo A > $F",
+    "curl -fsSLo ops/.env.vault https://example.com", "git checkout -- ops/.env.vault",
+    "(echo A) > ops/.env.vault", "cat <<'EOF' > ops/.env.vault\nA=1\nEOF",
 ])
 def test_shell_writes_to_protected_files_are_denied(command: str, places: Places) -> None:
     assert decision(bash(command, places.main, places)) == "deny"
 
 
 @pytest.mark.parametrize("command", [
-    "cat hetzner/.env.secrets", "grep KEY hetzner/.env.secrets", "cp hetzner/.env.secrets /tmp/x",
-    "sed -n 1p hetzner/.env.secrets", "echo 'x > hetzner/.env.secrets'", "ls hetzner/devices/*.secrets 2>/dev/null",
+    "cat ops/.env.vault", "grep KEY ops/.env.vault", "cp ops/.env.vault /tmp/x",
+    "sed -n 1p ops/.env.vault", "echo 'x > ops/.env.vault'", "ls ops/stations/*.token 2>/dev/null",
 ])
 def test_shell_reads_of_protected_files_are_allowed(command: str, places: Places) -> None:
     assert decision(bash(command, places.main, places)) == "allow"
@@ -335,40 +335,40 @@ def test_shell_reads_of_protected_files_are_allowed(command: str, places: Places
 ])
 def test_ask_becomes_deny_when_nobody_can_answer(session: dict[str, str], payload: dict[str, object],
                                                  places: Places) -> None:
-    result = bash("make qa-all", places.main, places, session, **payload)
+    result = bash("make ci-full", places.main, places, session, **payload)
     assert decision(result) == "deny"
-    assert "za zgodą właściciela" in result.stderr
+    assert "Pełne testy trwają długo" in result.stderr
     assert "nobody can answer" in result.stderr
 
 
 def test_ask_reaches_the_owner_of_a_dispatch_session(places: Places) -> None:
-    result = bash("make qa-all", places.main, places, DISPATCH, permission_mode="bypassPermissions")
+    result = bash("make ci-full", places.main, places, DISPATCH, permission_mode="bypassPermissions")
     assert decision(result) == "ask"
     reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
-    assert reason.endswith("(project rule 'qa-all')")
+    assert reason.endswith("(project rule 'ci-full')")
     assert decision(bash("make deploy", places.worktree, places, DISPATCH)) == "deny"
 
 
 def test_ask_prompts_even_when_permissions_are_bypassed(places: Places) -> None:
-    result = bash("make qa-all", places.main, places, permission_mode="bypassPermissions")
+    result = bash("make ci-full", places.main, places, permission_mode="bypassPermissions")
     assert decision(result) == "ask"
 
 
 def test_ask_shows_the_rule_message(places: Places) -> None:
-    result = bash("git commit -m x && git push origin main && make qa-all", places.main, places)
+    result = bash("git commit -m x && git push origin main && make ci-full", places.main, places)
     reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
-    assert "tylko na wyraźną prośbę w tej turze" in reason
-    assert "qa-all" in reason
+    assert "Gałąź main zmieniamy dopiero po potwierdzeniu" in reason
+    assert "ci-full" in reason
 
 
 def test_deny_wins_over_ask(places: Places) -> None:
-    result = bash("make qa-all && make deploy", places.worktree, places)
+    result = bash("make ci-full && make deploy", places.worktree, places)
     assert decision(result) == "deny"
     assert "git worktree" in result.stderr
 
 
 def test_built_in_destructive_check_still_wins(places: Places) -> None:
-    result = bash("make qa-all && git reset --hard", places.main, places)
+    result = bash("make ci-full && git reset --hard", places.main, places)
     assert decision(result) == "deny"
     assert "destructive" in result.stderr
 

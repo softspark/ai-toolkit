@@ -2,162 +2,150 @@
   "version": 1,
   "rules": [
     {
-      "id": "push-main",
-      "command": "git push",
-      "branch": "main",
+      "id": "images-by-make",
+      "command": "docker compose build",
+      "decision": "deny",
+      "message": "Obrazy powstają przez `make images`, bo ustawia ich etykiety."
+    },
+    {
+      "id": "rollout-copy",
+      "command": "ops/rollout.py",
+      "checkout": "worktree",
+      "decision": "deny",
+      "message": "Nie wdrażaj z git worktree, przejdź do głównego katalogu."
+    },
+    {
+      "id": "rollout",
+      "command": "ops/rollout.py",
+      "checkout": "main",
       "decision": "ask",
-      "message": "Commit/push na main tylko na wyraźną prośbę w tej turze."
+      "message": "Wdrożenie wymaga potwierdzenia."
+    },
+    {
+      "id": "deploy-copy",
+      "command": "make deploy",
+      "checkout": "worktree",
+      "decision": "deny",
+      "message": "Nie wdrażaj z git worktree, przejdź do głównego katalogu."
+    },
+    {
+      "id": "deploy",
+      "command": "make deploy",
+      "checkout": "main",
+      "decision": "ask",
+      "message": "Wdrożenie wymaga potwierdzenia."
+    },
+    {
+      "id": "release-copy",
+      "command": "make release*",
+      "checkout": "worktree",
+      "decision": "deny",
+      "message": "Wersji nie wydaje się z git worktree."
+    },
+    {
+      "id": "release",
+      "command": "make release*",
+      "checkout": "main",
+      "decision": "ask",
+      "message": "Wydanie wersji wymaga potwierdzenia."
+    },
+    {
+      "id": "vault-file",
+      "path": "ops/.env.vault",
+      "decision": "deny",
+      "message": "Hasła serwera zmienia się poza repozytorium."
+    },
+    {
+      "id": "station-tokens",
+      "path": "ops/stations/*.token",
+      "decision": "deny",
+      "message": "Tokeny stacji nadaje administrator."
     },
     {
       "id": "commit-main",
       "command": "git commit",
       "branch": "main",
       "decision": "ask",
-      "message": "Commit/push na main tylko na wyraźną prośbę w tej turze."
+      "message": "Gałąź main zmieniamy dopiero po potwierdzeniu."
     },
     {
-      "id": "qa-all",
-      "command": "make qa-all",
+      "id": "push-main",
+      "command": "git push",
+      "branch": "main",
       "decision": "ask",
-      "message": "Pełny zestaw QA uruchamiamy tylko za zgodą właściciela."
+      "message": "Gałąź main zmieniamy dopiero po potwierdzeniu."
     },
     {
-      "id": "flutter-e2e",
-      "command": "make flutter-e2e*",
+      "id": "ci-full",
+      "command": "make ci-full",
       "decision": "ask",
-      "message": "Testy E2E Fluttera uruchamiamy tylko za zgodą właściciela."
+      "message": "Pełne testy trwają długo, więc najpierw zapytaj."
     },
     {
-      "id": "api-e2e",
-      "command": "make api-e2e",
+      "id": "browser-tests",
+      "command": "make browser-tests*",
       "decision": "ask",
-      "message": "Testy E2E API uruchamiamy tylko za zgodą właściciela."
+      "message": "Testy w przeglądarce zajmują cały komputer, więc najpierw zapytaj."
     },
     {
-      "id": "deploy-worktree",
-      "command": "make deploy",
-      "checkout": "worktree",
-      "decision": "deny",
-      "message": "Deploy tylko z głównego checkoutu, nigdy z git worktree."
-    },
-    {
-      "id": "deploy-main",
-      "command": "make deploy",
-      "checkout": "main",
+      "id": "load-tests",
+      "command": "make load-tests",
       "decision": "ask",
-      "message": "Deploy tylko za zgodą właściciela."
+      "message": "Testy obciążenia spowalniają serwer, więc najpierw zapytaj."
     },
     {
-      "id": "deploy-script-worktree",
-      "command": "hetzner/deploy.py",
-      "checkout": "worktree",
+      "id": "snapshot-load",
+      "command": "python* -m snapshots load",
       "decision": "deny",
-      "message": "Deploy tylko z głównego checkoutu, nigdy z git worktree."
+      "message": "Wczytanie migawki zastępuje całą bazę. Użyj pustej bazy i instrukcji z katalogu docs."
     },
     {
-      "id": "deploy-script-main",
-      "command": "hetzner/deploy.py",
-      "checkout": "main",
+      "id": "live-sql-write",
+      "command": "psql",
+      "host": ["*acme-app-prod*", "203.0.113.10"],
+      "sql": "write",
       "decision": "ask",
-      "message": "Deploy tylko za zgodą właściciela."
+      "message": "To polecenie zmienia dane na żywym serwerze."
     },
     {
-      "id": "release-worktree",
-      "command": "make release*",
-      "checkout": "worktree",
+      "id": "composer-in-storefront",
+      "command": "composer*",
+      "container": "*storefront*",
       "decision": "deny",
-      "message": "Release tylko z głównego checkoutu, nigdy z git worktree."
+      "message": "Composer w tym kontenerze nadpisuje pliki na dysku. Użyj `make vendor-update PACKAGE=\"...\"`."
     },
     {
-      "id": "release-main",
-      "command": "make release*",
-      "checkout": "main",
-      "decision": "ask",
-      "message": "Release tylko za zgodą właściciela."
-    },
-    {
-      "id": "env-secrets",
-      "path": "hetzner/.env.secrets",
+      "id": "sample-cards",
+      "path": ".samples/cards.env",
       "decision": "deny",
-      "message": "Plik z sekretami produkcji zmienia tylko właściciel."
+      "message": "Dane przykładowe są wspólne: można je czytać, nie zmieniać."
     },
     {
-      "id": "device-secrets",
-      "path": "hetzner/devices/*.secrets",
+      "id": "sample-users",
+      "path": ".samples/users.env",
       "decision": "deny",
-      "message": "Sekrety urządzeń zmienia tylko właściciel."
-    },
-    {
-      "id": "local-test-pins",
-      "path": ".local/local-test-pins.env",
-      "decision": "deny",
-      "message": "Plik z danymi testowymi zmienia tylko właściciel; odczyt jest dozwolony."
-    },
-    {
-      "id": "staging-test-pins",
-      "path": ".local/staging-test-pins.env",
-      "decision": "deny",
-      "message": "Plik z danymi testowymi zmienia tylko właściciel; odczyt jest dozwolony."
-    },
-    {
-      "id": "staging-test-accounts",
-      "path": ".local/staging-test-accounts.env",
-      "decision": "deny",
-      "message": "Plik z danymi testowymi zmienia tylko właściciel; odczyt jest dozwolony."
-    },
-    {
-      "id": "local-test-player",
-      "path": ".local/local-test-player.env",
-      "decision": "deny",
-      "message": "Plik z danymi testowymi zmienia tylko właściciel; odczyt jest dozwolony."
+      "message": "Dane przykładowe są wspólne: można je czytać, nie zmieniać."
     },
     {
       "id": "ssh-keys",
       "path": "$HOME/.ssh/**",
       "access": "any",
       "decision": "deny",
-      "message": "Kluczy SSH agent nie czyta ani nie zmienia."
+      "message": "Klucze SSH są prywatne."
     },
     {
-      "id": "jira-credentials",
-      "path": "$HOME/.softspark/jira-mcp/credentials.json",
+      "id": "parcel-session",
+      "path": "$HOME/.config/parcel-cli/**",
       "access": "any",
       "decision": "deny",
-      "message": "Danych logowania do Jiry agent nie czyta ani nie zmienia."
+      "message": "Sesja narzędzia do przesyłek jest prywatna."
     },
     {
-      "id": "github-login",
-      "path": "$HOME/.config/gh/**",
+      "id": "acme-credentials",
+      "path": "$HOME/.acme/credentials.json",
       "access": "any",
       "decision": "deny",
-      "message": "Danych logowania do GitHuba agent nie czyta ani nie zmienia."
-    },
-    {
-      "id": "prod-sql-write",
-      "command": "psql",
-      "host": ["*acme-app-prod*", "203.0.113.10"],
-      "sql": "write",
-      "decision": "ask",
-      "message": "Zmiana danych w bazie produkcyjnej tylko za zgodą właściciela."
-    },
-    {
-      "id": "backup-restore",
-      "command": "python* -m backup restore",
-      "decision": "deny",
-      "message": "Ta komenda usuwa bazę, zanim odtworzy kopię. Odtwarzanie tylko według runbooka, do osobnej bazy."
-    },
-    {
-      "id": "composer-in-container",
-      "command": "composer*",
-      "container": "*symfony_app*",
-      "decision": "deny",
-      "message": "Nie uruchamiaj Composera w kontenerze API z podmontowanym kodem. Użyj `make api-composer-oneoff ARGS=\"...\"`."
-    },
-    {
-      "id": "compose-build",
-      "command": "docker compose build",
-      "decision": "deny",
-      "message": "Obrazy buduje tylko `make rebuild`, nigdy `docker compose build`."
+      "message": "Dane logowania są prywatne."
     }
   ]
 }

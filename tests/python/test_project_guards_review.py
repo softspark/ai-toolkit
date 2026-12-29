@@ -58,7 +58,7 @@ def test_detached_head_is_not_on_main(places: Places, tmp_path: Path) -> None:
 @pytest.mark.parametrize("attended", [{}, {"CLAUDE_CODE_SESSION_ATTENDED": ""}, {"CLAUDE_CODE_SESSION_ATTENDED": "0"}])
 def test_session_must_say_that_a_person_attends(attended: dict[str, str], places: Places) -> None:
     session = {"CLAUDE_CODE_ENTRYPOINT": "cli", **attended}
-    assert decision(bash("make qa-all", places.main, places, session)) == "deny"
+    assert decision(bash("make ci-full", places.main, places, session)) == "deny"
 
 
 @pytest.mark.parametrize("contains", ["a{99999999999999999999}", "(" * 5000 + ")" * 5000])
@@ -85,10 +85,10 @@ def test_duplicate_json_key_is_an_error(text: str, key: str, project: Path, plac
 # -- rules are found from outside the project ------------------------------------
 
 @pytest.mark.parametrize("command", [
-    "echo x > {main}/hetzner/.env.secrets", "echo x >{main}/hetzner/.env.secrets",
-    "echo x > ../main/hetzner/.env.secrets", "echo x > '{main}/hetzner/.env.secrets'",
-    "cp club.secrets {main}/hetzner/devices", "tee {main}/hetzner/.env.secrets",
-    "dd if=/dev/null of={main}/hetzner/.env.secrets", "python3 {main}/hetzner/deploy.py prod",
+    "echo x > {main}/ops/.env.vault", "echo x >{main}/ops/.env.vault",
+    "echo x > ../main/ops/.env.vault", "echo x > '{main}/ops/.env.vault'",
+    "cp north.token {main}/ops/stations", "tee {main}/ops/.env.vault",
+    "dd if=/dev/null of={main}/ops/.env.vault", "python3 {main}/ops/rollout.py prod",
 ])
 def test_commands_outside_the_project_find_its_rules(command: str, places: Places) -> None:
     result = bash(command.replace("{main}", str(places.main)), places.other, places)
@@ -108,7 +108,7 @@ def test_paths_with_spaces_and_bare_directories_find_the_rules(tmp_path: Path, p
 
 
 def test_relative_edit_target_finds_the_rules(places: Places) -> None:
-    result = file_tool("Write", {"file_path": "main/hetzner/.env.secrets"}, places.main.parent, places)
+    result = file_tool("Write", {"file_path": "main/ops/.env.vault"}, places.main.parent, places)
     assert decision(result) == "deny"
 
 
@@ -196,7 +196,7 @@ def test_push_to_a_name_the_shell_fills_in(command: str, expected: str, places: 
 
 
 def test_directories_inside_a_container_are_not_looked_up_here(places: Places) -> None:
-    command = "docker exec app sh -c 'cd /srv/none/hetzner && python3 deploy.py prod'"
+    command = "docker exec app sh -c 'cd /srv/none/ops && python3 rollout.py prod'"
     assert decision(bash(command, places.main, places)) == "ask"
 
 
@@ -250,11 +250,11 @@ def test_git_aliases(aliases: dict[str, str], command: str, expected: str, proje
 # -- attached options ------------------------------------------------------------
 
 @pytest.mark.parametrize("command", [
-    "curl -ohetzner/.env.secrets https://example.com/a", "curl -fsSLohetzner/.env.secrets https://example.com/a",
-    "wget -Ohetzner/.env.secrets https://example.com/a", "wget -qO hetzner/.env.secrets https://example.com/a",
-    "curl --output=hetzner/.env.secrets https://example.com/a", "sort -ohetzner/.env.secrets fix.sql",
-    "curl --output hetzner/.env.secrets https://example.com/a", "cd hetzner && curl -fO https://example.com/.env.secrets",
-    "cd hetzner && wget -q https://example.com/.env.secrets",
+    "curl -oops/.env.vault https://example.com/a", "curl -fsSLoops/.env.vault https://example.com/a",
+    "wget -Oops/.env.vault https://example.com/a", "wget -qO ops/.env.vault https://example.com/a",
+    "curl --output=ops/.env.vault https://example.com/a", "sort -oops/.env.vault fix.sql",
+    "curl --output ops/.env.vault https://example.com/a", "cd ops && curl -fO https://example.com/.env.vault",
+    "cd ops && wget -q https://example.com/.env.vault",
 ])
 def test_attached_output_options_are_writes(command: str, places: Places) -> None:
     assert decision(bash(command, places.main, places)) == "deny"
@@ -271,26 +271,26 @@ def test_env_split_string_forms(command: str, places: Places) -> None:
 # -- shell reader ----------------------------------------------------------------
 
 @pytest.mark.parametrize("command", [
-    "ls # don't stop\nmake qa-all", "ls -la # it's \"fine\nmake qa-all", "x=1 # don't\nmake qa-all",
-    "cat <<$EOF\nbody\n$EOF\nmake qa-all", "EOF=x; cat <<$EOF\nbody\n$EOF\nmake qa-all",
-    "cat <<'E F'\nbody\nE F\nmake qa-all", "cat <<E\\OF\nit's\nEOF\nmake qa-all",
-    "echo $(( $(make qa-all) + 1 ))", "echo \"$(( 1 + `make qa-all` ))\"", "echo $(( (1 + 2) * 3 )); make qa-all",
-    "echo $((make qa-all) | cat)",
-    "ref=refs/heads/main; git push origin \"${ref#refs/heads/}\"", "f=qa-all.txt; make ${f%.txt}",
-    "f=a/b/qa-all; make ${f##*/}", "f=qa-all.tar.gz; make ${f%%.*}", "T=; make ${T:-qa-all}",
-    "T=x; make ${T:+qa-all}", "A=(lint qa-all); make ${A[1]}",
-    "echo 'make qa-all' | cat - | sh", "echo 'make qa-all' | cat | sh", "cat - <<< 'make qa-all' | bash",
-    "printf '%s%s' 'make ' 'qa-all' | sh", "printf 'make %s\\n' lint qa-all | sh", "printf 'make qa-all\\n' | sh",
-    "echo -e 'ls\\nmake qa-all' | sh", "make qa-all#x; make qa-all",
+    "ls # don't stop\nmake ci-full", "ls -la # it's \"fine\nmake ci-full", "x=1 # don't\nmake ci-full",
+    "cat <<$EOF\nbody\n$EOF\nmake ci-full", "EOF=x; cat <<$EOF\nbody\n$EOF\nmake ci-full",
+    "cat <<'E F'\nbody\nE F\nmake ci-full", "cat <<E\\OF\nit's\nEOF\nmake ci-full",
+    "echo $(( $(make ci-full) + 1 ))", "echo \"$(( 1 + `make ci-full` ))\"", "echo $(( (1 + 2) * 3 )); make ci-full",
+    "echo $((make ci-full) | cat)",
+    "ref=refs/heads/main; git push origin \"${ref#refs/heads/}\"", "f=ci-full.txt; make ${f%.txt}",
+    "f=a/b/ci-full; make ${f##*/}", "f=ci-full.tar.gz; make ${f%%.*}", "T=; make ${T:-ci-full}",
+    "T=x; make ${T:+ci-full}", "A=(lint ci-full); make ${A[1]}",
+    "echo 'make ci-full' | cat - | sh", "echo 'make ci-full' | cat | sh", "cat - <<< 'make ci-full' | bash",
+    "printf '%s%s' 'make ' 'ci-full' | sh", "printf 'make %s\\n' lint ci-full | sh", "printf 'make ci-full\\n' | sh",
+    "echo -e 'ls\\nmake ci-full' | sh", "make ci-full#x; make ci-full",
 ])
 def test_plain_scripts_are_read_like_the_shell_reads_them(command: str, places: Places) -> None:
     assert decision(bash(command, places.main, places)) == "ask"
 
 
 @pytest.mark.parametrize("command", [
-    "ls # make qa-all; make deploy", "make lint # then make qa-all", "cmd='make qa-all'; echo ${cmd#make }",
-    "T=qa-all; make ${T#qa-}", "T=qa-all.txt; make $T", "make qa-all#x", "echo $((2 * (3 + 4)))",
-    "printf '%s\\n' 'make qa-all'", "cat <<$EOF\nmake qa-all\n$EOF",
+    "ls # make ci-full; make deploy", "make lint # then make ci-full", "cmd='make ci-full'; echo ${cmd#make }",
+    "T=ci-full; make ${T#ci-}", "T=ci-full.txt; make $T", "make ci-full#x", "echo $((2 * (3 + 4)))",
+    "printf '%s\\n' 'make ci-full'", "cat <<$EOF\nmake ci-full\n$EOF",
 ])
 def test_comments_and_changed_values_are_not_commands(command: str, places: Places) -> None:
     result = bash(command, places.main, places)
@@ -360,7 +360,7 @@ def test_both_production_addresses_are_covered(host: str, places: Places) -> Non
     ("-l", "allow"),
 ])
 def test_sql_from_arguments(arguments: str, expected: str, places: Places) -> None:
-    inner = f"docker compose exec -T symfony_database psql {arguments}"
+    inner = f"docker compose exec -T orders_db psql {arguments}"
     assert decision(bash(f"ssh {PROD} <<'EOF'\n{inner}\nEOF", places.main, places)) == expected
 
 
@@ -380,21 +380,21 @@ def test_sql_from_stdin(command: str, expected: str, places: Places) -> None:
 # -- The example's other hard rules ----------------------------------------------------
 
 @pytest.mark.parametrize("command", [
-    # restoring a backup drops the database
-    "python3 -m backup restore", "python -m backup restore latest", "python3 -u -m backup restore --yes",
-    "docker compose exec backup_database python3 -m backup restore",
-    "docker compose -f docker-compose.prod.yml exec -T backup_database sh -c 'python3 -m backup restore x'",
-    f"ssh {PROD} 'cd /opt/acme-app && docker compose exec -T backup_database python3 -m backup restore x'",
-    # Composer in the API container with mounted code
-    "docker compose exec symfony_app composer install", "docker compose exec -T symfony_app composer update x/y",
-    "docker-compose exec symfony_app composer install", "docker exec -it acme-app-symfony_app-1 composer install",
-    "docker compose -f a.yml --profile device exec -u www-data symfony_app sh -c 'cd /app && composer install'",
-    "docker compose exec symfony_app php /usr/bin/composer.phar install", "$(DC) exec symfony_app composer install",
-    "$DC exec -T symfony_app composer install", "DC='docker compose -f a.yml'; $DC exec symfony_app composer install",
-    "docker compose run --rm symfony_app composer install",
+    # loading a snapshot replaces the database
+    "python3 -m snapshots load", "python -m snapshots load latest", "python3 -u -m snapshots load --yes",
+    "docker compose exec snapshot_job python3 -m snapshots load",
+    "docker compose -f compose.live.yml exec -T snapshot_job sh -c 'python3 -m snapshots load x'",
+    f"ssh {PROD} 'cd /srv/acme-app && docker compose exec -T snapshot_job python3 -m snapshots load x'",
+    # Composer in the web container
+    "docker compose exec storefront composer install", "docker compose exec -T storefront composer update x/y",
+    "docker-compose exec storefront composer install", "docker exec -it acme-app-storefront-1 composer install",
+    "docker compose -f a.yml --profile tools exec -u www-data storefront sh -c 'cd /app && composer install'",
+    "docker compose exec storefront php /usr/bin/composer.phar install", "$(DC) exec storefront composer install",
+    "$DC exec -T storefront composer install", "DC='docker compose -f a.yml'; $DC exec storefront composer install",
+    "docker compose run --rm storefront composer install",
     # images
-    "docker compose build", "docker compose build symfony_app", "docker compose -f a.yml --profile device build --no-cache",
-    "docker-compose build", "cd hetzner && docker compose build",
+    "docker compose build", "docker compose build storefront", "docker compose -f a.yml --profile tools build --no-cache",
+    "docker-compose build", "cd ops && docker compose build",
 ])
 def test_other_hard_rules_of_the_example(command: str, places: Places) -> None:
     for cwd in (places.main, places.worktree):
@@ -402,10 +402,10 @@ def test_other_hard_rules_of_the_example(command: str, places: Places) -> None:
 
 
 @pytest.mark.parametrize("command", [
-    "python3 -m backup list", "docker compose exec backup_database python3 -m backup verify", "grep -rn 'backup restore' kb",
-    "make api-composer-oneoff ARGS='update x/y'", "composer validate", "docker compose exec symfony_app cat composer.json",
-    "docker compose exec symfony_app php bin/console cache:clear", "docker compose exec symfony_http composer",
-    "make rebuild", "docker compose up -d", "docker compose exec node npm run build", "docker compose run --rm node build",
+    "python3 -m snapshots list", "docker compose exec snapshot_job python3 -m snapshots verify", "grep -rn 'snapshots load' kb",
+    "make vendor-update PACKAGE=x/y", "composer validate", "docker compose exec storefront cat composer.json",
+    "docker compose exec storefront php tasks.php clear", "docker compose exec edge_proxy composer",
+    "make images", "docker compose up -d", "docker compose exec node npm run build", "docker compose run --rm node build",
     "docker build -t x .", "docker compose logs build", "docker compose config",
 ])
 def test_neighbours_of_the_hard_rules_are_allowed(command: str, places: Places) -> None:
@@ -414,8 +414,8 @@ def test_neighbours_of_the_hard_rules_are_allowed(command: str, places: Places) 
 
 
 def test_hard_rules_name_the_right_way(places: Places) -> None:
-    for command, advice in (("docker compose exec symfony_app composer install", "make api-composer-oneoff"),
-                            ("docker compose build", "make rebuild")):
+    for command, advice in (("docker compose exec storefront composer install", "make vendor-update"),
+                            ("docker compose build", "make images")):
         assert advice in bash(command, places.main, places).stderr
 
 
