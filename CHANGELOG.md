@@ -23,17 +23,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **A project can override single toolkit values in `.ai-toolkit/config.json`.** File and
   line length, the mode of each quality gate (`off`, `warn`, `block`), PHPStan memory and the
   loop guard are settings now, so a project no longer needs its own copy of a gate to change
-  a number. A value looser than the default needs a written reason, and `guard-config.sh`
-  refuses agent edits to the file. Guards, the constitution and security checks cannot be
-  overridden. `ai-toolkit config show` prints each value with its source. Without the file
-  nothing changes. See `kb/reference/project-settings.md`.
+  a number. A value looser than the default needs a written reason of at least 20 characters
+  and 3 words. `guard-config.sh` refuses agent edits to the file, through links and MCP tools
+  too, and a shell command that writes it needs the owner's yes. Guards, the constitution and
+  security checks cannot be overridden. `ai-toolkit config show` prints each value with its
+  source. Without the file every value is the default. See `kb/reference/project-settings.md`.
 - **A project can pin an exact toolkit version.** With `"toolkit": "X.Y.Z"` in that file
   `install --local`, `config check` and `gate run` fail under any other version, `update`
-  skips the project, and the session start warns. One machine has one global toolkit, so its
-  projects have to pin the same version. Releases up to 6.10.0 ignore the file.
+  skips the project, and the session start and the end of a turn warn. One machine has one
+  global toolkit, so its projects have to pin the same version. Releases up to 6.10.0 ignore the file.
 - **New command `ai-toolkit gate run` for file size and line length.** It works the same
-  locally, in a Makefile and in CI. At the end of a turn Claude Code runs it on the files
-  edited in the session. Both gates are off until a project turns them on.
+  locally, in a Makefile and in CI, and says how many files it checked and skipped. At the
+  end of a turn Claude Code runs it on the files edited in the session. Both gates are off until a project turns them on.
 - **The constitution forbids giving away data in messages** (Article I, point 4). An error, a
   refusal or an API error carries no personal data, also masked, and does not tell whether
   an account exists or what role it has. The security rule says how to answer and test it.
@@ -45,6 +46,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **`guard-config.sh` also covers MCP tools that write files.** Linter and formatter configs
+  were protected from Edit, Write and MultiEdit only. MCP tools that read stay free.
+- **An invalid `AI_TOOLKIT_LOOP_WINDOW` or `AI_TOOLKIT_LOOP_THRESHOLD` counts as not set.** A
+  value outside 2 to 100, `1` included, now gives the project's value or the default. Text
+  as the threshold used to switch the loop guard off with a shell error.
 - **19 skill descriptions are shorter, so the skill listing fits its budget again.** With
   `paid-ads`, a fresh install of 6.10.0 listed 86 skills at about 4,021 tokens against a
   budget of 4,000, and `ai-toolkit doctor` warned that entries get cut off. The listing is
@@ -57,10 +63,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **`extends` with a version gets that version.** `@scope/config@1.0.0` or `@^2.0.0` used
   whatever version was cached first. An exact version now comes from its own cache entry or
-  from npm and is never replaced by another one; a range or tag asks npm on each install and
-  uses the cache only offline, with a warning. Without a version the newest cached one is
+  from npm and is never replaced by another one; a range or tag asks npm on each install.
+  Offline it uses only the version npm last chose for the same range, and the warning names
+  that version. Without a record it is an error, so a range needs one install online after
+  this upgrade. Without a version the newest cached one is
   chosen by number, so 10.0.0 comes after 9.0.0. The offline fallback also works for git
   sources that contain folders.
+- **A failed `--refresh-base` keeps the cached git base.** The old clone was deleted before
+  the new one was fetched, so without a network the project had no base at all. The new clone
+  now replaces it only when its config can be read.
 - **`config validate` names fields that do nothing.** `agents` and `overrides` in
   `.softspark-toolkit.json` were checked and merged, but `install` never acted on them. The
   guide said otherwise and is corrected.

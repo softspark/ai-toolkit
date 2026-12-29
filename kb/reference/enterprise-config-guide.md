@@ -104,6 +104,7 @@ Same fields as project config, plus:
 
 An exact npm version comes from the cache once it was fetched. A range or a tag
 asks npm on every install, because only npm knows which version it means now.
+`@v1.0.0` is the exact version 1.0.0.
 Without a version the newest cached one is used until `--refresh-base`.
 
 ---
@@ -301,8 +302,18 @@ GitHub Actions example:
 When npm/git is unavailable:
 
 1. Checks cache (`~/.softspark/ai-toolkit/config-cache/`)
-2. If cached version found → uses with warning. An exact version is never replaced by another one
-3. If not cached → error with instructions
+2. If a cached version fits → uses it with a warning that names the version:
+   - exact version: only that one
+   - range or tag: the version npm last chose for the same range on this machine. Another cached version is never used, because it may be outside the range
+   - no version given: the newest cached one
+   - git: the last clone
+3. If none fits → error with instructions
+
+Releases up to 6.10.0 did not record which version a range got. After an upgrade a
+range therefore needs one install online before it works offline.
+
+`--refresh-base` replaces a cached git base only after the new clone is complete
+and its config can be read. If that fails, the cached one stays.
 
 ```bash
 # Force refresh when back online:

@@ -415,6 +415,12 @@ rule file:
 Reading the settings, and file-tool edits of their other keys (`model`,
 `permissions`, project hooks), stay free.
 
+A third built-in `ask` (`guard-toolkit-settings`) covers shell commands that write,
+move or delete `.ai-toolkit/config.json`, which sets the gates of the project. File
+tools cannot change that file at all: `guard-config.sh` denies it. Reading it stays
+free. [Project Settings](../reference/project-settings.md#who-may-change-the-file)
+lists the routes that neither of them sees.
+
 ## Who answers an `ask`
 
 | Session | Result of `ask` |

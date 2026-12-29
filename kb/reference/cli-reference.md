@@ -188,7 +188,8 @@ to another destination. Codex IDE does not support plugins.
 | `gate run [fileSize] [lineLength]` | File size and line length gates (`--changed`, `--json`; exit 0=pass, 1=fail, 2=unusable settings) |
 
 `config validate` and `config check` also cover `.ai-toolkit/config.json` and its
-pinned toolkit version. See [Project Settings](project-settings.md).
+pinned toolkit version. `gate run` prints how many source files it checked and
+skipped; with `--json` each gate carries `checked` and `skipped`. See [Project Settings](project-settings.md).
 
 ## Native Tool-Output Filter
 

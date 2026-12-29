@@ -25,7 +25,10 @@ changed from outside. `.ai-toolkit/config.json` now overrides single values.
 - **A closed registry.** Only listed keys can be overridden. Guards, the constitution
   and security checks are absent, so no wording in the file can reach them.
 - **A reason for each looser value, and no agent edits.** An agent that may raise a
-  limit can pass any gate. `guard-config.sh` refuses the file as it does linter files.
+  limit can pass any gate. `guard-config.sh` refuses the file as it does linter files,
+  and shell commands that write it need the owner's yes.
+- **A wrong version warns at the end of a turn and the size gates still run.** An
+  outdated machine must not be a way around them. `gate run` in CI fails instead.
 - **Hooks fall back to the defaults on an invalid file, commands fail.** A typo should
   not stop a session, and CI should not pass on it.
 - **New gates are off by default.** An upgrade changes nothing for a project

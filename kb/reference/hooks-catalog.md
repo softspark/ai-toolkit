@@ -195,6 +195,7 @@ A project can add its own `deny` and `ask` rules to `guard-destructive.sh` and `
 | `ask` rule matches, nobody can answer | Blocked (exit 2) |
 | An existing rule file or a guard script would be changed, moved or deleted | Built-in `ask` rule `guard-files`, in every project |
 | A change to the hooks or `disableAllHooks` in Claude Code's settings | Built-in `ask` rule `guard-settings`, in every project ([what counts](../procedures/sop-project-guard-rules.md#4-the-rules-protect-themselves)) |
+| A shell command writes, moves or deletes `.ai-toolkit/config.json` | Built-in `ask` rule `guard-toolkit-settings`, in every project ([open routes](project-settings.md#who-may-change-the-file)) |
 | Rule file invalid, or `python3` missing | Commands and file edits blocked (exit 2); editing the rule file with a file tool asks |
 
 A session counts as interactive only when the event is `PreToolUse`, `CLAUDE_CODE_ENTRYPOINT` is `cli`, `claude-vscode` or `claude-desktop`, `CLAUDE_CODE_SESSION_ATTENDED` is `1`, and neither `CI` nor `dontAsk` mode says otherwise. A Dispatch session is recognized by `DISPATCH_SESSION_ID` ([contract](../procedures/sop-project-guard-rules.md#contract-with-softspark-dispatch)). Claude Code documents no such marker, so anything unknown is treated as headless.
@@ -290,7 +291,7 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | Script | `~/.softspark/ai-toolkit/hooks/quality-check.sh` |
 | Fires | After every agent response in those editors, through Claude's quality gate (`--php-only`), and from the git pre-commit fallback (`--blocking`) |
 
-**No separate Claude Code Stop handler.** Claude Code's Stop event runs `quality-gate.sh`, which already runs the shared checkers (ruff, `npx tsc --noEmit`, `dart analyze`, `go vet`). Releases up to 5.4.2 also wired this script there in the background, running shared checkers twice. The gate now delegates `quality-check.sh --php-only` for Composer projects, preserving advisory PHPStan without repeating the other checkers. Python and TypeScript retain their existing precedence over PHP; PHP-only mode never falls back to Dart or Go. `ai-toolkit update` removes the old Stop entry from `~/.claude/settings.json`, with or without its `_source` tag.
+**No separate Claude Code Stop handler.** Claude Code's Stop event runs `quality-gate.sh`, which already runs the shared checkers (ruff, `npx tsc --noEmit`, `dart analyze`, `go vet`). Releases up to 5.4.2 also wired this script there in the background, running shared checkers twice. The gate now delegates `quality-check.sh --php-only` for Composer projects, preserving advisory PHPStan without repeating the other checkers. Python and TypeScript retain their existing precedence over PHP unless the project sets `gates.phpstan.mode` to `block`: PHPStan then runs next to them. PHP-only mode never falls back to Dart or Go. `ai-toolkit update` removes the old Stop entry from `~/.claude/settings.json`, with or without its `_source` tag.
 
 The delegated PHP pass runs synchronously on both `Stop` and `TaskCompleted`: it adds PHPStan's runtime to the hook, but findings still do not block completion. It keeps Makefile target preference and the PHPStan memory setting. Minimal profile, disabling `quality-gate`, or disabling `quality-check` skips the delegated pass. This works in a standard global installation without requiring a git pre-commit hook.
 
@@ -311,7 +312,7 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | `1` | The checker exited non-zero, or (PHPStan) printed a worker crash such as `Child process error` even with exit 0 | `[ai-toolkit] <tool>: FAILED (exit N)` |
 | `3` | Nothing ran: no supported project, tool missing or not executable, TypeScript not installed in the project, ruff not configured (no `ruff.toml`, `.ruff.toml` or `[tool.ruff]`), profile `minimal`, or hook listed in `AI_TOOLKIT_DISABLED_HOOKS` | `[ai-toolkit] <tool>: skipped (reason)` |
 
-`gates.<name>.mode` in the project's `.ai-toolkit/config.json` applies here too: `off` ends with `3`, and `warn` prints the failure and ends with `0`. For PHPStan, whose default is `warn`, only `off` changes a commit.
+`gates.<name>.mode` in the project's `.ai-toolkit/config.json` applies here too: `off` ends with `3`, and `warn` prints the failure and ends with `0`. For PHPStan, whose default is `warn`, only `off` changes a commit. With `block` in a Python or TypeScript project both checkers run: a failure of either one ends with `1`, else a skip of either one with `3`.
 
 The pre-commit hook blocks the commit on `1` and on any status it does not know, and prints `Pre-commit gate: conflict scan passed, quality check skipped.` instead of `Pre-commit checks passed.` on `3` or when `quality-check.sh` is not installed. Earlier versions called the advisory mode, whose pipeline (`checker | head -15 || true`) dropped the checker's status, so a crashed PHPStan still ended in "Pre-commit checks passed". A project's `.git/hooks/pre-commit` is a generated copy: run `ai-toolkit update` to refresh it.
 
@@ -360,7 +361,7 @@ In repositories with a test cohesion map, the gate first runs the tests mapped t
 
 PHPStan is an advisory exception: the gate delegates `quality-check.sh --php-only` before its blocking checks. PHP findings are shown without blocking; the shared checkers still run once.
 
-**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version or an invalid file is reported as `PROJECT SETTINGS`. Without the file nothing changes. See [Project Settings](project-settings.md).
+**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version or an invalid file is reported as `PROJECT SETTINGS`. The size gates also run under a wrong version; an invalid file means the defaults, so they are off. Without the file nothing changes. See [Project Settings](project-settings.md).
 
 Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
@@ -460,13 +461,13 @@ edit-state cleanup still run.
 | Field | Value |
 |-------|-------|
 | Event | `PreToolUse` |
-| Matcher | `Edit\|Write\|MultiEdit` |
+| Matcher | `Edit\|Write\|MultiEdit` and MCP tools with a writing verb in the name (`mcp__.*(write\|edit\|create\|move\|...).*`) |
 | Script | `~/.softspark/ai-toolkit/hooks/guard-config.sh` |
 | Fires | Before any file write/edit operation |
 
 **Action:** Always blocks (exit 2) edits to protected linter and formatter configuration: ESLint, Prettier, TypeScript, Stylelint, Biome, `ruff.toml`, and Ruff sections in `pyproject.toml`. Prompt text and acknowledgment phrases do not bypass the guard. A user who explicitly authorizes a protected edit must deliberately remove the guard for that operation.
 
-It also blocks edits to `.ai-toolkit/config.json`, which sets the project's gates and toolkit version. Only the owner changes that file. See [Project Settings](project-settings.md).
+It also blocks edits to `.ai-toolkit/config.json`, which sets the project's gates and toolkit version. Only the owner changes that file. The real path counts, so a link, `..` or a path relative to the session's folder does not get around it. See [Project Settings](project-settings.md#who-may-change-the-file) for the routes that stay open.
 
 ### SessionStart — `mcp-health.sh`
 
@@ -579,7 +580,7 @@ First-match-wins per file. Built-in runners: `bats`, `pytest`, `vitest`, `jest`.
 
 **Action:** Advisory only, never blocks. Hashes a `tool|identity` signature of each action (command for Bash; file path + new content for edits) and keeps the last `AI_TOOLKIT_LOOP_WINDOW` (default 6) hashes per session. When the same signature repeats `AI_TOOLKIT_LOOP_THRESHOLD` times (default 3) it emits a `PostToolUse` `additionalContext` advisory telling Claude to reassess instead of retrying. Catches successful-but-identical loops that the `/repeat` circuit breaker (which only counts failures) does not. Edits track content, so normal iterative editing of one file does not trip it. Only short hashes are stored — never raw payloads.
 
-**Tunables:** `AI_TOOLKIT_LOOP_WINDOW`, `AI_TOOLKIT_LOOP_THRESHOLD`, else `loopGuard.window` and `loopGuard.threshold` in `.ai-toolkit/config.json`. Skipped when `TOOLKIT_HOOK_PROFILE=minimal`; honours `AI_TOOLKIT_DISABLED_HOOKS`.
+**Tunables:** `AI_TOOLKIT_LOOP_WINDOW`, `AI_TOOLKIT_LOOP_THRESHOLD`, else `loopGuard.window` and `loopGuard.threshold` in `.ai-toolkit/config.json`. A variable that is not a number from 2 to 100 counts as not set. Skipped when `TOOLKIT_HOOK_PROFILE=minimal`; honours `AI_TOOLKIT_DISABLED_HOOKS`.
 
 The Claude registration runs it with `AI_TOOLKIT_HOOK_FORMAT=json`, because the
 plain-text advisory is silent without `AI_TOOLKIT_HOOK_VERBOSE=1`. From the

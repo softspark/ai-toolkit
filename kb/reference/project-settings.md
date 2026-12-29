@@ -3,7 +3,7 @@ title: "Project Settings"
 category: reference
 service: ai-toolkit
 tags: [configuration, project-settings, gates, version-pin, thresholds, ci]
-version: "1.0.0"
+version: "1.1.0"
 created: "2026-12-29"
 last_updated: "2026-12-29"
 description: "How a project overrides single toolkit values in .ai-toolkit/config.json, pins an exact toolkit version, runs the file size and line length gates, and sees the effective values with their source."
@@ -13,7 +13,8 @@ description: "How a project overrides single toolkit values in .ai-toolkit/confi
 
 A project uses the gates, skills and agents of the toolkit and overrides single
 values in `.ai-toolkit/config.json`. Commit the file. Without it every value is
-the toolkit default and all hooks behave as before.
+the toolkit default. The one thing hooks do without it is refuse an agent that
+creates it.
 
 ```json
 {
@@ -37,9 +38,9 @@ the toolkit default and all hooks behave as before.
 | Key | Meaning |
 |-----|---------|
 | `version` | Format of the file, always `1` |
-| `toolkit` | The one toolkit version this project works with. Optional. Ranges are refused |
+| `toolkit` | The one toolkit version this project works with, written `6.11.0`. Optional. Ranges and `v6.11.0` are refused |
 | `settings` | The overridden values. Keys outside the table below are an error |
-| `reasons` | Why a value is looser than the default, at least 20 characters. Required for each such value |
+| `reasons` | Why a value is looser than the default, at least 20 visible characters and 3 words separated by spaces. Required for each such value |
 
 The file is read from the working directory up to the git root. The nearest one
 counts and files are not merged. A file in the home directory is ignored.
@@ -59,7 +60,7 @@ counts and files are not merged. A file in the home directory is ignored.
 | `gates.typescript.mode` | `block` | `tsc --noEmit` | `warn`, `off` |
 | `gates.dart.mode` | `block` | `dart analyze` | `warn`, `off` |
 | `gates.go.mode` | `block` | `go vet ./...` | `warn`, `off` |
-| `gates.phpstan.mode` | `warn` | PHPStan at the end of a turn. A commit is blocked unless the mode is `off` | `off` |
+| `gates.phpstan.mode` | `warn` | PHPStan at the end of a turn. A commit is blocked unless the mode is `off`. In a project that also has Python or TypeScript, PHPStan runs only with `block` | `off` |
 | `phpstan.memory` | `1G` | `--memory-limit` for PHPStan run on the host | |
 | `loopGuard.window` | `6` | Recent actions the loop guard compares | lower |
 | `loopGuard.threshold` | `3` | Identical actions before it warns | higher |
@@ -69,7 +70,8 @@ A mode is `off`, `warn` (reported, never blocks) or `block`.
 **Precedence:** toolkit default, then the project file, then the environment.
 Three settings have a variable, which wins on that machine:
 `AI_TOOLKIT_PHPSTAN_MEMORY`, `AI_TOOLKIT_LOOP_WINDOW` and
-`AI_TOOLKIT_LOOP_THRESHOLD`. `TOOLKIT_HOOK_PROFILE` and
+`AI_TOOLKIT_LOOP_THRESHOLD`. For the two loop guard variables a value outside 2 to
+100 counts as not set. `TOOLKIT_HOOK_PROFILE` and
 `AI_TOOLKIT_DISABLED_HOOKS` still decide which hooks run at all.
 
 The registry is `SETTINGS` in `scripts/project_settings.py`. A new setting is one
@@ -90,10 +92,31 @@ The file holds data only: no key takes a command.
 
 ## Who may change the file
 
-`guard-config.sh` refuses edits to `.ai-toolkit/config.json` through the Edit,
-Write and MultiEdit tools. The agent proposes a change and the owner makes it.
-Like the protection of linter files, this does not cover shell commands. A
-project that wants those covered too adds a `path` rule to `.claude/guards.json`.
+The agent proposes a change and the owner makes it. Two hooks see to that in
+Claude Code:
+
+| Route | Result |
+|-------|--------|
+| Edit, Write and MultiEdit | Denied by `guard-config.sh` |
+| MCP tools whose name says they write (`write`, `edit`, `create`, `move`, `replace`, `delete` and the like) | Denied by `guard-config.sh`. Tools that read stay free |
+| Shell commands that write, move or delete the file (`>`, `sed -i`, `tee`, `cp`, `mv`, `rm`, `git checkout --`) | The built-in [`ask`](../procedures/sop-project-guard-rules.md#4-the-rules-protect-themselves) `guard-toolkit-settings`. Where nobody can answer it is a denial |
+
+`guard-config.sh` compares the real path: `..`, another letter case, a link or a
+hard link to the file and a path relative to the session's folder count as well.
+
+These routes stay open, so review a change to the file like any other code:
+
+- a program the shell starts: `python3 -c`, a script, `make`, `npm run`;
+- in the shell, a link with another name, or a path the guard cannot read from the
+  command, such as a variable set earlier;
+- Git commands that name a folder or no file: `git checkout .`,
+  `git checkout main -- .ai-toolkit`, `git pull`, `git merge`, `git apply`;
+- an MCP tool with another name, one that runs commands, or one that names the
+  file under an unusual key;
+- moving or deleting a folder above `.ai-toolkit` with a file tool;
+- other editors. Gemini CLI, Augment and Devin check their edit tools and shell
+  commands. Codex and opencode check shell commands only, so `apply_patch` in Codex
+  can change the file. In the remaining editors nothing guards it.
 
 ## Commands
 
@@ -102,7 +125,7 @@ project that wants those covered too adds a `path` rule to `.claude/guards.json`
 | `ai-toolkit config show [--json]` | Every setting: value, source, default, and the reason when loosened. Exit 2 when the file is unusable |
 | `ai-toolkit config get <key>` | One effective value, for scripts and skills. Exit 2 when the file is invalid |
 | `ai-toolkit config check`, `config validate` | Also check this file and the pin. Exit 1 on a problem |
-| `ai-toolkit gate run [fileSize] [lineLength] [--changed] [--json]` | Runs the size gates. Exit 0 passed, 1 a blocking gate failed, 2 unusable settings, wrong version or bad usage |
+| `ai-toolkit gate run [fileSize] [lineLength] [--changed] [--json]` | Runs the size gates and says how many source files it checked and skipped. Exit 0 passed, 1 a blocking gate failed, 2 unusable settings, wrong version or bad usage |
 
 `gate run` checks tracked and new files; `--changed` takes only those that differ
 from `HEAD`. It covers hand-written source files. Generated files, `vendor`,
@@ -123,11 +146,15 @@ projects on the same machine have to pin the same version.
 | `gate run`, `config check`, `config validate` | Error |
 | `install --local`, `update --local` | Error before anything is written |
 | `ai-toolkit update` | That project is skipped and named, the others are updated |
-| Session start and the end of a turn | Warning. The settings that this version knows still apply |
+| Session start and the end of a turn | Warning. The settings apply, the size gates included |
 
 To upgrade, install the new version, change `toolkit` in each project, then run
 `ai-toolkit update`. The other order also works: projects still on the old pin
 are skipped until the next `update`.
+
+A version this file cannot hold, such as `v6.11.0` or `^6.0.0`, makes the file
+invalid. `ai-toolkit update` then reports that project as failed, updates the
+others and ends with exit 1.
 
 In CI, take the same version without a global install:
 
@@ -141,8 +168,8 @@ Releases up to 6.10.0 do not know the file and ignore it, the pin included.
 ## When the file is invalid
 
 Commands fail and list every problem. Hooks use the toolkit defaults for all
-settings and say so, at session start and at the end of a turn. A half-valid file
-is never applied in part.
+settings and say so, at session start and at the end of a turn. The size gates are
+off by default, so they do not run then. A half-valid file is never applied in part.
 
 ## Overriding more than a value
 

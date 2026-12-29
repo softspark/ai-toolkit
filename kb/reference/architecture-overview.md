@@ -344,7 +344,7 @@ Agents (code-reviewer, debugger, devops-implementer, ...)
 | PreSkillShellCommand | Before an injected skill command | `guard-destructive.sh` | Block destructive inline shell with fail-closed handling |
 | PreToolUse | Before Bash | `guard-destructive.sh` | Block destructive commands; apply the project's `.claude/guards.json` rules |
 | PreToolUse | Before file ops (Bash, Read, Edit, Write, MultiEdit, Glob, Grep, NotebookEdit, mcp\_filesystem) | `guard-path.sh` | Block wrong-user path hallucination; apply the project's path rules |
-| PreToolUse | Before Edit/Write/MultiEdit | `guard-config.sh` | Always block protected config edits and `.ai-toolkit/config.json`; remove the hook deliberately when a change is authorized |
+| PreToolUse | Before Edit/Write/MultiEdit and writing MCP tools | `guard-config.sh` | Always block protected config edits and `.ai-toolkit/config.json`; remove the hook deliberately when a change is authorized |
 | PreToolUse | Before Bash (git commit) | `commit-quality.sh` | Advisory Conventional Commits format check |
 | UserPromptSubmit | Before user prompt execution | `user-prompt-submit.sh` | Ask for a KB search when the prompt needs one |
 | UserPromptSubmit | Before user prompt execution | `track-usage.sh` | Record skill invocations to stats.json |
