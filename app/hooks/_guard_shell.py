@@ -26,11 +26,14 @@ UNKNOWN = "$(...)"
 UNCERTAIN = -1
 WORD_END = frozenset(" \t\n;|&<>()")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9@*]")
-ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=")
+# `a[0]=1 make` starts make as well.
+ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(\[[^]\s]*\])?\+?=")
 REDIRECT = re.compile(r"(?:[0-9]+|&)?(?:<<<|<<-|<<|<&|<>|>>|>\||>&|<(?!\()|>(?!\())")
 # Anything the shell may still change: expansions, globs, brace lists, substitutions.
 EXPANDS = re.compile(r"[$`{*?\[(]")
 RESERVED = frozenset("if then else elif do while until ! { } done fi esac function coproc".split())
+# A command, with its assignments, may still follow these.
+BEFORE_COMMAND = RESERVED | {"time", "-p", "--"}
 CLOSERS = frozenset({"}", "done", "fi", "esac"})
 CONDITIONS = frozenset({"if", "elif", "while", "until", "!"})
 # After these words it is open whether the commands before them ran.
@@ -366,7 +369,14 @@ class ShellReader:
     def _argument(self, command: Simple) -> None:
         start = self.pos
         assignment = ASSIGNMENT.match(self.text, self.pos)
-        if assignment and not command.words:
+        # An array after a keyword is read as commands by _simple, which finds what it holds.
+        if assignment and (not command.words or (BEFORE_COMMAND.issuperset(command.words)
+                                                 and not self.text.startswith("(", assignment.end()))):
+            if assignment.group(2):
+                # One element says nothing certain about the array, only its substitutions run.
+                self._word()
+                command.literal = False
+                return
             self.pos = assignment.end()
             if self.text.startswith("(", self.pos):
                 self.pos += 1
@@ -450,7 +460,9 @@ class ShellReader:
 
     def _finish(self, command: Simple, outputs: list[Output]) -> None:
         flow = self.state.flow
+        after_keyword = False
         while command.words and command.words[0] in RESERVED:
+            after_keyword = True
             word = command.words.pop(0)
             if word == "{":
                 self.groups += 1
@@ -464,6 +476,9 @@ class ShellReader:
             if word in CONDITIONS:
                 # `set -e` does not stop the script when a condition fails.
                 flow.chained = True
+            if word == "!":
+                # `! cd x && make` runs make only when the `cd` failed.
+                flow.after_or = True
         # A group may be a function body, which runs later, elsewhere or never.
         if self.groups:
             command.literal = False
@@ -473,7 +488,9 @@ class ShellReader:
             self.state.variables[words[1]] = words[3:]
             return
         if not words:
-            self.state.variables.update(command.assignments)
+            # After a keyword it may not have run, so an earlier value stays the known one.
+            if not after_keyword:
+                self.state.variables.update(command.assignments)
             if not command.writes and not command.reads:
                 return
         cwd = self.state.cwd

@@ -48,6 +48,9 @@ WRAPPERS: dict[str, str] = {
 }
 # These start the program with the environment and arguments as written.
 TRANSPARENT = frozenset("env time nohup nice timeout gtimeout command".split())
+DECLARATIONS = frozenset("export declare typeset local readonly".split())
+# These change the shell that reads the line, not a process of their own.
+SHELL_CHANGES = DECLARATIONS | {"cd", "pushd", "popd", "set"}
 WRAPPER_POSITIONALS = {"timeout": 1, "gtimeout": 1, "flock": 1}
 RUNNERS = frozenset({"uv", "poetry", "pipenv", "pdm", "rye", "hatch"})
 CONTAINER_TOOLS = frozenset("docker podman nerdctl docker-compose kubectl oc".split())
@@ -244,6 +247,8 @@ class CommandResolver:
         # Per git directory: every branch a switch in this line may have left.
         self._switched: dict[str, list[str | None]] = {}
         self._doubtful = False
+        # GIT_DIR in front of the command being read, until it is applied.
+        self._git_dir = ""
         # Assignments before the command being read, None when they may be incomplete.
         self._environment: list[tuple[str, str]] | None = None
 
@@ -259,9 +264,7 @@ class CommandResolver:
         self._read(command.reads, False, state)
         if not command.words:
             return
-        if command.assignments.get("GIT_DIR"):
-            state = state.copy()
-            state.cwd = os.path.join(state.cwd, command.assignments["GIT_DIR"][0])
+        self._git_dir = (command.assignments.get("GIT_DIR") or [""])[0]
         # Below the first level the text came through eval, a shell or a substitution.
         # GIT_DIR moves `cwd` for git only, make does not follow it.
         certain = (depth == 0 and command.literal and not self._doubtful
@@ -300,29 +303,43 @@ class CommandResolver:
             # The string may be followed by more words: env -S "make" deploy
             split = split_string(argv)
             if split:
-                self._nested(" ".join([split[0], *map(shlex.quote, split[1:])]), stdin, state.copy(), depth)
+                self._nested(" ".join([split[0], *map(shlex.quote, split[1:])]), stdin, self._in_git_dir(state).copy(), depth)
                 return [], state
         rest = argv[start + WRAPPER_POSITIONALS.get(program, 0):]
         # `env -u X`, `-i` and `-S` change more than the assignments show.
         if program not in TRANSPARENT or (program == "env" and start != 1):
             self._environment = None
-        while rest and VARIABLE.match(rest[0]):
+        # env takes any word with `=` in it, also `a.b=1` and `X+=1`.
+        while rest and (VARIABLE.match(rest[0]) or (program == "env" and "=" in rest[0])):
             if self._environment is not None:
                 name, _, value = rest[0].partition("=")
                 self._environment.append((name, value))
             rest = rest[1:]
+        if rest[:1] in (["cd"], ["pushd"], ["popd"]) and program not in ("time", "command", "builtin"):
+            # `env cd dir` moves at most a process of its own.
+            self._environment = None
         if program == "xargs" and rest:
             rest = rest + stdin.text.split()
         return rest, state
 
+    def _in_git_dir(self, state: State) -> State:
+        """Where a program with GIT_DIR in front of it works."""
+        if self._git_dir:
+            state = state.copy()
+            state.cwd, self._git_dir = os.path.join(state.cwd, self._git_dir), ""
+        return state
+
     # -- programs ------------------------------------------------------------
 
     def _dispatch(self, program: str, argv: list[str], stdin: Output, state: State, depth: int) -> None:
+        # Only a program gets GIT_DIR; `GIT_DIR=x cd dir` still moves the shell itself.
+        if program not in SHELL_CHANGES:
+            state = self._in_git_dir(state)
         if program in ("cd", "pushd", "popd"):
             self._change_directory(program, argv, state)
         elif program == "set":
             self._set(argv, state)
-        elif program in ("export", "declare", "typeset", "local", "readonly"):
+        elif program in DECLARATIONS:
             for word in filter(VARIABLE.match, argv[1:]):
                 name, _, value = word.partition("=")
                 state.variables[name] = [value]
