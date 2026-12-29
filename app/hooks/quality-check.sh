@@ -13,8 +13,8 @@
 #               checker output and always exits 0: it must not block Claude from
 #               returning a response. The checker's status is dropped on purpose.
 #   --php-only  PHP pass delegated by quality-gate, advisory unless --blocking is
-#               given too. Retains the normal Python/TypeScript precedence but
-#               never falls back to Dart/Go.
+#               given too. Python/TypeScript come first unless the project sets
+#               gates.phpstan.mode to block. Never falls back to Dart/Go.
 #   --blocking  Gate, for the git pre-commit hook. Exit codes:
 #                 0  the checker ran and passed
 #                 1  the checker failed or crashed (its name and exit code are printed)
@@ -54,13 +54,21 @@ source "$(dirname "$0")/_profile-check.sh"
 # shellcheck source=_project-settings.sh
 source "$(dirname "$0")/_project-settings.sh"
 
+load_project_settings || true
+
+has_python() { [ -f pyproject.toml ] || [ -f setup.py ]; }
+has_typescript() { [ -f package.json ] && [ -f tsconfig.json ]; }
+
+# One checker runs per project, and Python or TypeScript comes before PHP. A
+# project that sets PHPStan to "block" asked for it by name, so it runs as well.
+is_phpstan_required() {
+    [ -f composer.json ] && [ "$(project_setting gates.phpstan.mode warn)" = "block" ]
+}
+
 # The gate already owns Python/TypeScript checks. Preserve their precedence
 # over PHP, including bare Python projects that did not configure Ruff.
-if [ "$PHP_ONLY" -eq 1 ]; then
-    if [ -f pyproject.toml ] || [ -f setup.py ] || \
-       { [ -f package.json ] && [ -f tsconfig.json ]; }; then
-        exit 0
-    fi
+if [ "$PHP_ONLY" -eq 1 ] && { has_python || has_typescript; } && ! is_phpstan_required; then
+    exit 0
 fi
 
 # PHPStan prints these when a parallel worker dies (memory limit, fatal error).
@@ -168,13 +176,7 @@ run_checker() {
     exit 0
 }
 
-if load_project_settings && [ "$BLOCKING" -eq 1 ]; then
-    for problem in "$PROJECT_SETTINGS_WRONG_VERSION" "$PROJECT_SETTINGS_INVALID"; do
-        [ -z "$problem" ] || say "$problem"
-    done
-fi
-
-if [ -f pyproject.toml ] || [ -f setup.py ]; then
+check_python() {
     # Gate only on what the project configured: a bare pyproject.toml says
     # nothing about ruff, and `ruff check .` under whatever config the machine
     # resolves would block commits on findings the project never signed up for
@@ -184,20 +186,64 @@ if [ -f pyproject.toml ] || [ -f setup.py ]; then
         exit 3
     fi
     run_checker gates.ruff.mode "ruff" "" ruff check .
-elif [ -f package.json ] && [ -f tsconfig.json ]; then
+}
+
+check_typescript() {
     if ! has_local_tsc; then
         say "tsc: skipped (not installed in this project: no node_modules/.bin/tsc)"
         [ "$BLOCKING" -eq 1 ] && exit 3
         exit 0
     fi
     run_checker gates.typescript.mode "tsc" "" npx tsc --noEmit
-elif [ -f composer.json ] && { PHPSTAN_TARGET="$(phpstan_make_target)" || [ -f vendor/bin/phpstan ]; }; then
-    if [ -n "$PHPSTAN_TARGET" ]; then
-        run_checker gates.phpstan.mode "PHPStan (make $PHPSTAN_TARGET)" "$PHPSTAN_CRASH_RE" make -s "$PHPSTAN_TARGET"
+}
+
+has_phpstan() { [ -f composer.json ] && { phpstan_make_target >/dev/null || [ -f vendor/bin/phpstan ]; }; }
+
+check_php() {
+    local target
+    if target="$(phpstan_make_target)"; then
+        run_checker gates.phpstan.mode "PHPStan (make $target)" "$PHPSTAN_CRASH_RE" make -s "$target"
     else
         run_checker gates.phpstan.mode "PHPStan" "$PHPSTAN_CRASH_RE" \
             vendor/bin/phpstan analyse "--memory-limit=${AI_TOOLKIT_PHPSTAN_MEMORY:-$(project_setting phpstan.memory 1G)}"
     fi
+}
+
+check_main() {
+    if has_python; then check_python; else check_typescript; fi
+}
+
+# The project's own checker and PHPStan. A failure of either one counts before a
+# skip, and a skip of either one before a pass.
+check_main_and_php() {
+    local main php
+    (check_main)
+    main=$?
+    (check_php)
+    php=$?
+    case "$main$php" in
+        00) exit 0 ;;
+        03|30|33) exit 3 ;;
+        *) exit 1 ;;
+    esac
+}
+
+if [ "$BLOCKING" -eq 1 ]; then
+    for problem in "$PROJECT_SETTINGS_WRONG_VERSION" "$PROJECT_SETTINGS_INVALID"; do
+        [ -z "$problem" ] || say "$problem"
+    done
+fi
+
+if has_python || has_typescript; then
+    if [ "$PHP_ONLY" -eq 1 ]; then
+        check_php
+    elif is_phpstan_required; then
+        check_main_and_php
+    else
+        check_main
+    fi
+elif has_phpstan; then
+    check_php
 elif [ "$PHP_ONLY" -eq 0 ] && [ -f pubspec.yaml ]; then
     run_checker gates.dart.mode "dart analyze" "" dart analyze
 elif [ "$PHP_ONLY" -eq 0 ] && [ -f go.mod ]; then

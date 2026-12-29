@@ -277,6 +277,54 @@ assert {"key", "value", "source", "default", "loosened", "reason", "description"
     tail -1 "$TEST_TMP/args.log" | grep -q -- "--memory-limit=2G"
 }
 
+@test "quality-gate: PHPStan set to block runs next to tsc and ruff" {
+    local marker
+    mkdir -p vendor/bin node_modules/.bin
+    touch composer.json package.json ruff.toml
+    stub phpstan 1
+    cp "$TEST_TMP/bin/phpstan" vendor/bin/phpstan
+    stub npx 0
+    stub ruff 0
+    cp "$TEST_TMP/bin/npx" node_modules/.bin/tsc
+    for marker in tsconfig.json setup.py; do
+        rm -f tsconfig.json setup.py "$TEST_TMP/args.log"
+        touch "$marker"
+        configure '{"version":1,"settings":{"gates.phpstan.mode":"warn"}}'
+        stop_gate
+        [ "$status" -eq 0 ]
+        run grep -q analyse "$TEST_TMP/args.log"
+        [ "$status" -eq 1 ]
+        configure '{"version":1,"settings":{"gates.phpstan.mode":"block"}}'
+        stop_gate
+        [ "$status" -eq 2 ] || { echo "not blocked: $marker"; return 1; }
+        grep -q "PHPStan found errors" "$TEST_TMP/stderr"
+    done
+}
+
+@test "quality-check --blocking: PHPStan set to block runs next to tsc and ruff" {
+    mkdir -p vendor/bin
+    touch composer.json setup.py ruff.toml
+    configure '{"version":1,"settings":{"gates.phpstan.mode":"block"}}'
+    commit_check() { PATH="$TEST_TMP/bin:$PATH" run bash "$HOOKS_DIR/quality-check.sh" --blocking; }
+    tools() { stub ruff "$1"; stub phpstan "$2"; cp "$TEST_TMP/bin/phpstan" vendor/bin/phpstan; }
+
+    tools 0 1; commit_check
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"ruff: passed"*"PHPStan: FAILED"* ]]
+    tools 1 0; commit_check
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"ruff: FAILED"*"PHPStan: passed"* ]]
+    tools 0 0; commit_check
+    [ "$status" -eq 0 ]
+    # The one that did not run is a skip, never a pass.
+    rm vendor/bin/phpstan; commit_check
+    [ "$status" -eq 3 ]
+    [[ "$output" == *"ruff: passed"*"PHPStan: skipped"* ]]
+    tools 0 1; rm .ai-toolkit/config.json; commit_check
+    [ "$status" -eq 0 ]
+    [[ "$output" != *PHPStan* ]]
+}
+
 @test "quality-gate: an invalid file keeps the default gates and says so" {
     stub ruff 1
     touch ruff.toml setup.py
