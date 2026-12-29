@@ -20816,6 +20816,8 @@ It also denies:
   the project's root. Keys that say which project a call belongs to, for example
   `projectPath` or `repo_path`, do not count here;
 - any path with a line break, in every project, because such a path cannot be checked.
+  Several lines under `source`, `target`, `from` or `to` count as text, unless the tool
+  moves, copies, renames or deletes.
 
 These routes stay open, so review a change to the file like any other code:
 
