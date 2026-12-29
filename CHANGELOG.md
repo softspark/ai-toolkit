@@ -56,7 +56,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `kb/procedures/sop-project-guard-rules.md`.
 - **The guards decide on a very long command in seconds.** Before, bash needed 8 seconds for
   20,000 lines and minutes for 100,000, long enough for an editor to stop the hook. A shell
-  command of more than 1,000,000 bytes is denied, in projects without rules too.
+  command of more than 1,000,000 bytes is denied, in projects without rules too. The limit
+  counts the command only, so other tools can still send larger files.
+- **Commands with thousands of file names are checked quickly.** `guard-path.sh` started
+  several processes for each path below `/home` or `/Users`: 9 to 24 seconds for 2,000 paths.
+  It now takes 0.1 seconds, and 0.3 to 0.5 for 20,000. `guard-destructive.sh` looked up the
+  same directories for every file and read files whose content nothing used.
 - **A release no longer passes with a `doctor` warning.** The `smoke-install` gate now also
   runs `ai-toolkit install` and `ai-toolkit doctor` from the packed release candidate and
   fails unless doctor ends with `Errors: 0 | Warnings: 0`. Before, it only checked

@@ -11486,7 +11486,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.9.0"
+version: "1.10.0"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -11640,8 +11640,11 @@ are checked, because bash and zsh differ.
 outcomes and pass the rest. It denies a command line, with the reason, when:
 
 - the values and directories left open allow more than 256 combinations;
-- the check takes longer than 3 seconds, so it ends before an editor stops the hook;
-- the tool call is longer than 1,000,000 bytes. This holds in every project;
+- the check takes longer than 3 seconds, so it ends before an editor stops the hook.
+  Thousands of file names are fine; on a slow mounted disk a pipe that starts with
+  about 1,000 existing files (`grep x <files> | head`) can reach the limit;
+- the command is longer than 1,000,000 bytes, line ends included. This holds in every
+  project. Only the command counts, so a file tool may write a larger file;
 - a loop still changes the directory after four different results. Use a
   subshell in the loop: `(cd "$d" && …)`;
 - a directory or the text for `eval` or `bash -c` holds an unknown value;
@@ -11919,16 +11922,10 @@ misses:
 - another program in the place of make: a changed `PATH`, a function or alias
   from the shell profile, or a sourced file that sets `MAKEFLAGS`;
 - code passed to an interpreter (`python3 -c "..."`) or downloaded and run;
-- what a function gets when it is called: its arguments (`f() { make $1; }; f deploy`)
-  and variables set after its definition;
-- all but the first directory in `for d in a b; do git -C $d commit; done`. With
-  `(cd "$d" && git commit)` in the loop every directory is checked;
-- forms only zsh has, such as `repeat 2 make deploy` or `noglob make deploy`;
-- names it cannot know before the command runs: output of most `$(...)`,
-  variables set elsewhere, words from `read`, and brace lists (`make {a,b}`).
-  In `git push origin "$(...)"` the output is taken to be the current branch;
-- values built with `${x/a/b}`, `${x:1:2}`, `${x^^}`, `${!x}` or arithmetic, and
-  `printf` number and width formats. `${x#a}`, `${x%a}` and `${x:-a}` are read;
+- names it cannot know before the command runs: the output of most `$(...)` and
+  variables set elsewhere. In `git push origin "$(...)"` the output is taken to be the
+  current branch;
+- `printf` number and width formats, and arithmetic. `${x#a}`, `${x%a}` and `${x:-a}` are read;
 - a branch moved without `git switch` or `git checkout` (`git branch -M main`,
   `git symbolic-ref`), and push settings given inline (`git -c remote.x.push=…`);
 - a `cd` whose directory an unseen program creates in the same command line; the
@@ -11947,6 +11944,50 @@ misses:
 
 Keep server-side protection (branch protection, deploy credentials) for what
 must hold against more than a mistake.
+
+### Known ways past a rule
+
+The shell runs `make release` in each of these lines and a rule for it stays silent.
+They fall into four classes:
+
+1. **A value the guard leaves as it is written.** It is compared as text, not taken as
+   unknown: function arguments (`f() { make $1; }; f release`), variables set after a
+   function's definition, `set -- release; make $1`, `${T/x/r}`, `${T:1}`, `${T^^}`,
+   `${!T}`, brace lists (`make {build,release}`), `read T <<< release; make $T`, and
+   `mapfile` with `"${C[@]}"`.
+2. **A known value that is out of date.** A builtin writes the variable and the guard
+   keeps the earlier value: `T=build; printf -v T release; make $T`, the same with
+   `read T`. In bash also `readonly T=release; T=build; make $T` on separate lines, where the
+   second assignment fails.
+3. **Single constructs.** A changed `IFS` (`IFS=,; C=make,release; $C`), forms only zsh
+   has (`repeat 2 make release`, `noglob make release`), all but the first directory in
+   `for d in a b; do git -C $d commit; done` (with `(cd "$d" && git commit)` in the loop
+   every directory is checked), and a runner whose own subcommand is an unknown value
+   (`C[1]='run make release'; uv ${C[1]}`): `uv run` and the like are recognised
+   by their literal words.
+4. **What the command line does not show.** Scripts, makefiles, code for an interpreter,
+   aliases and functions from the shell profile.
+
+### Questions that were not needed
+
+A redirection may fail, and then a block does not run: after
+`{ cd other; } <input && git commit` the guard still counts the first repository,
+although `&&` proves that the `cd` ran. It may ask or deny there, but it lets nothing
+through. Write `cd other && git commit <input`.
+
+### What ends a check that takes too long
+
+A thread ends the check after 3 seconds. It cannot interrupt one long operation inside
+Python itself, such as a single regular expression search, because that holds the
+interpreter lock. Then only the editor's limit for hooks remains: 600 seconds in Claude
+Code, where `onFailure: "block"` in `app/hooks.json` turns the timeout into a refusal.
+Other editors have their own limits and may run the command.
+
+Commands of ordinary shape do not get there, because the guard reads them in linear
+time and stops at 1,000,000 bytes. Of 180 extreme inputs of 900 KB (one construct
+repeated to the end) one did: `psql -c` with hundreds of thousands of unclosed `/*`,
+and only with an `sql` rule. The other way is a `contains` pattern that backtracks
+without end, such as `(a+)+$`, so keep these patterns simple.
 
 ## Related
 
