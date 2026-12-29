@@ -19,6 +19,7 @@ import subprocess
 from dataclasses import dataclass
 
 from _guard_args import after_options, option_values, positionals, read_files, removed_files, written_files
+from _guard_make import DOUBTFUL, certain_variables
 from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple, State, TooDeep
 
 GIT_TIMEOUT_SECONDS = 5
@@ -45,6 +46,8 @@ WRAPPERS: dict[str, str] = {
     "caffeinate": "-t -w",
     "watch": "-n --interval",
 }
+# These start the program with the environment and arguments as written.
+TRANSPARENT = frozenset("env time nohup nice timeout gtimeout command".split())
 WRAPPER_POSITIONALS = {"timeout": 1, "gtimeout": 1, "flock": 1}
 RUNNERS = frozenset({"uv", "poetry", "pipenv", "pdm", "rye", "hatch"})
 CONTAINER_TOOLS = frozenset("docker podman nerdctl docker-compose kubectl oc".split())
@@ -84,6 +87,8 @@ class Segment:
     # False when stdin is only known in part.
     stdin_known: bool = True
     container: str | None = None
+    # Every value a make call gives each variable; None when that is not certain.
+    variables: dict[str, set[str]] | None = None
 
 
 def existing_directory(path: str) -> str:
@@ -238,8 +243,12 @@ class CommandResolver:
         self._created: set[str] = set()
         # Per git directory: every branch a switch in this line may have left.
         self._switched: dict[str, list[str | None]] = {}
+        self._doubtful = False
+        # Assignments before the command being read, None when they may be incomplete.
+        self._environment: list[tuple[str, str]] | None = None
 
     def read(self, text: str) -> None:
+        self._doubtful = DOUBTFUL.search(text) is not None
         ShellReader(text, State(self._cwd), self._handle).run()
 
     # -- wrappers ------------------------------------------------------------
@@ -253,6 +262,9 @@ class CommandResolver:
         if command.assignments.get("GIT_DIR"):
             state = state.copy()
             state.cwd = os.path.join(state.cwd, command.assignments["GIT_DIR"][0])
+        # Below the first level the text came through eval, a shell or a substitution.
+        certain = depth == 0 and command.literal and not self._doubtful
+        self._environment = list(command.environment) if certain else None
         self._resolve(command.words, command.stdin, state, depth)
 
     def _nested(self, text: str, stdin: Output, state: State, depth: int) -> None:
@@ -262,6 +274,7 @@ class CommandResolver:
         while argv:
             program = os.path.basename(argv[0])
             if program in RUNNERS and "run" in argv[1:3]:
+                self._environment = None
                 argv = argv[argv.index("run"):]
                 argv = argv[after_options(argv, "--with --project --directory --python -p"):]
             elif program in WRAPPERS:
@@ -288,7 +301,13 @@ class CommandResolver:
                 self._nested(" ".join([split[0], *map(shlex.quote, split[1:])]), stdin, state.copy(), depth)
                 return [], state
         rest = argv[start + WRAPPER_POSITIONALS.get(program, 0):]
+        # `env -u X`, `-i` and `-S` change more than the assignments show.
+        if program not in TRANSPARENT or (program == "env" and start != 1):
+            self._environment = None
         while rest and VARIABLE.match(rest[0]):
+            if self._environment is not None:
+                name, _, value = rest[0].partition("=")
+                self._environment.append((name, value))
             rest = rest[1:]
         if program == "xargs" and rest:
             rest = rest + stdin.text.split()
@@ -372,6 +391,7 @@ class CommandResolver:
             for text in option_values(argv, "-c -s -g --command", ("-c", "--command")):
                 self._nested(text, stdin, state.copy(), depth)
         elif program == "find":
+            self._environment = None
             # `{}` is some path below the starting directory.
             below = next((word for word in argv[1:2] if not word.startswith("-")), ".")
             for index, word in enumerate(argv):
@@ -410,6 +430,7 @@ class CommandResolver:
 
     def _container(self, argv: list[str], stdin: Output, state: State, depth: int) -> None:
         program = os.path.basename(argv[0])
+        self._environment = None
         self._files(program, argv, state)
         inner = argv[after_options(argv, CONTAINER_OPTIONS):]
         # Options before the subcommand are left out, so it has a fixed place.
@@ -435,7 +456,15 @@ class CommandResolver:
         for directory in option_values(argv, MAKE_OPTIONS, ("-C", "--directory")):
             state.cwd = os.path.join(state.cwd, directory)
         targets = [word for word in positionals(argv, MAKE_OPTIONS) if not VARIABLE.match(word)]
-        self._emit(["make", *targets], stdin, state)
+        self._emit(["make", *targets], stdin, state, self._make_variables(argv, state))
+
+    def _make_variables(self, argv: list[str], state: State) -> dict[str, set[str]] | None:
+        if self._environment is None:
+            return None
+        ambient = {name: {value} for name, value in os.environ.items()}
+        for name, values in state.variables.items():
+            ambient.setdefault(name, set()).add(" ".join(values))
+        return certain_variables(argv, self._environment, ambient)
 
     # -- git -----------------------------------------------------------------
 
@@ -531,10 +560,11 @@ class CommandResolver:
 
     # -- results -------------------------------------------------------------
 
-    def _emit(self, argv: list[str], stdin: Output, state: State) -> None:
+    def _emit(self, argv: list[str], stdin: Output, state: State,
+              variables: dict[str, set[str]] | None = None) -> None:
         if argv:
             self.segments.append(Segment(tuple(argv), state.cwd, state.host, stdin.text, self._branches(state),
-                                         stdin.exact, state.container))
+                                         stdin.exact, state.container, variables))
 
     def _write(self, target: str, state: State) -> None:
         if state.host is not None or not target:

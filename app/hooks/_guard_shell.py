@@ -27,6 +27,8 @@ WORD_END = frozenset(" \t\n;|&<>()")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9@*]")
 ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=")
 REDIRECT = re.compile(r"(?:[0-9]+|&)?(?:<<<|<<-|<<|<&|<>|>>|>\||>&|<(?!\()|>(?!\())")
+# Anything the shell may still change: expansions, globs, brace lists, substitutions.
+EXPANDS = re.compile(r"[$`{*?\[(]")
 RESERVED = frozenset("if then else elif do while until ! { } done fi esac function coproc".split())
 CLOSERS = frozenset({"}", "done", "fi", "esac"})
 CONDITIONS = frozenset({"if", "elif", "while", "until", "!"})
@@ -123,6 +125,10 @@ class Simple:
     writes: list[str] = field(default_factory=list)
     reads: list[str] = field(default_factory=list)
     stdin: Output = field(default_factory=Output)
+    # Every assignment before the command in order, repeated names included.
+    environment: list[tuple[str, str]] = field(default_factory=list)
+    # False when the shell may still change a word or an assignment.
+    literal: bool = True
 
 
 Handler = Callable[[Simple, State, int], None]
@@ -350,6 +356,7 @@ class ShellReader:
         self._finish(command, outputs)
 
     def _argument(self, command: Simple) -> None:
+        start = self.pos
         assignment = ASSIGNMENT.match(self.text, self.pos)
         if assignment and not command.words:
             self.pos = assignment.end()
@@ -359,8 +366,13 @@ class ShellReader:
             else:
                 values = [" ".join(self._word())]
             command.assignments[assignment.group(1)] = values
-            return
-        command.words.extend(self._word())
+            command.environment.append((assignment.group(1), " ".join(values)))
+            if assignment.group().endswith("+="):
+                command.literal = False
+        else:
+            command.words.extend(self._word())
+        if EXPANDS.search(self.text, start, self.pos):
+            command.literal = False
 
     def _array(self) -> list[str]:
         values: list[str] = []

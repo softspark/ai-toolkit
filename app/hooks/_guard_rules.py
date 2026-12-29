@@ -29,7 +29,11 @@ CONDITIONS = ("branch", "checkout", "host", "container", "contains", "sql")
 LISTS = ("host", "container")
 CONTAINER_PROGRAMS = ("docker", "podman", "nerdctl")
 ACCESSES = ("write", "any")
-KNOWN_KEYS = frozenset({*REQUIRED, *CONDITIONS, "command", "path", "access"})
+KNOWN_KEYS = frozenset({*REQUIRED, *CONDITIONS, "command", "path", "access", "unless"})
+NOT_TEXT = (*LISTS, "unless")
+# Plain names and values only: make expands `$`, and spaces hide a second assignment.
+MAKE_VARIABLE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+MAKE_VALUE = re.compile(r"[A-Za-z0-9_.,:/@%+-]+")
 # A path rule may name files in the user's home directory, never a fixed user.
 HOME_PREFIX = "$HOME/"
 GUARD_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -50,6 +54,8 @@ class Rule:
     container: tuple[str, ...] = ()
     contains: str = ""
     sql: str = ""
+    # Make variables and the only values that lift the rule.
+    unless: dict[str, str] = field(default_factory=dict)
 
 
 # Built in: the rules would mean little if they could be edited away.
@@ -71,11 +77,24 @@ def _is_text(value: object) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _unless_errors(entry: dict[str, Any], label: str) -> list[str]:
+    if "unless" not in entry:
+        return []
+    if str(entry.get("command", "")).split()[:1] != ["make"]:
+        return [f"{label}: 'unless' works only with the command 'make'"]
+    wanted = entry["unless"]
+    if (isinstance(wanted, dict) and wanted
+            and all(MAKE_VARIABLE.fullmatch(name) and isinstance(value, str) and MAKE_VALUE.fullmatch(value)
+                    for name, value in wanted.items())):
+        return []
+    return [f"{label}: 'unless' must be an object of make variables, each with one plain, non-empty string value"]
+
+
 def _rule_errors(entry: object, label: str) -> list[str]:
     if not isinstance(entry, dict):
         return [f"{label}: must be an object"]
     errors = [f"{label}: unknown key '{key}'" for key in entry if key not in KNOWN_KEYS]
-    errors += [f"{label}: '{key}' must be a non-empty string" for key in sorted(KNOWN_KEYS.difference(LISTS))
+    errors += [f"{label}: '{key}' must be a non-empty string" for key in sorted(KNOWN_KEYS.difference(NOT_TEXT))
                if (key in entry or key in REQUIRED) and not _is_text(entry.get(key))]
     for key in LISTS:
         value = entry.get(key, "*")
@@ -87,6 +106,7 @@ def _rule_errors(entry: object, label: str) -> list[str]:
         errors += [f"{label}: '{key}' works only with 'command'" for key in CONDITIONS if key in entry]
     elif "access" in entry:
         errors.append(f"{label}: 'access' works only with 'path'")
+    errors += _unless_errors(entry, label)
     if errors:
         return errors
     if entry["decision"] not in DECISIONS:
@@ -308,8 +328,15 @@ def _any_matches(names: tuple[str, ...], patterns: tuple[str, ...]) -> bool:
     return any(name and fnmatch.fnmatchcase(name, pattern.lower()) for name in names for pattern in patterns)
 
 
+def _is_lifted(rule: Rule, segment: Segment) -> bool:
+    """True only when every `unless` variable has its value for certain."""
+    given = segment.variables
+    return bool(rule.unless) and given is not None and all(
+        given.get(name) == {value} for name, value in rule.unless.items())
+
+
 def command_matches(rule: Rule, root: str, segment: Segment) -> bool:
-    if not _argv_matches(rule.command, segment):
+    if not _argv_matches(rule.command, segment) or _is_lifted(rule, segment):
         return False
     if rule.host:
         host = (segment.host or "").lower()

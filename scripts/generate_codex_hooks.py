@@ -162,6 +162,7 @@ HELPER_ASSETS = frozenset(
         "_codex-hook-dedup.py",
         "_guard_args.py",
         "_guard_commands.py",
+        "_guard_make.py",
         "_guard_rules.py",
         "_guard_shell.py",
         "_guard_sql.py",
