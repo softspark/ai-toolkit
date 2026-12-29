@@ -1,7 +1,8 @@
 # Names of private projects and clients that must never reach this public repository.
 #
-# Copy this file to .private-names in the root of the main checkout and write the
-# real names there. Git ignores .private-names: never commit it, never paste it
+# Copy this file to ~/.softspark/ai-toolkit/private-names (all your repositories) or to
+# .private-names in the root of the main checkout (adds names for this one), and write
+# the real names there. Git ignores .private-names: never commit it, never paste it
 # into an issue, a pull request or a log. Linked worktrees use the same list.
 #
 # Format: one name per line, UTF-8. Empty lines and lines starting with # are skipped.

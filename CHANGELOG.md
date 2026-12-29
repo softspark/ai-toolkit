@@ -40,14 +40,25 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **The constitution forbids giving away data in messages** (Article I, point 4). An error, a
   refusal or an API error carries no personal data, also masked, and does not tell whether
   an account exists or what role it has. The security rule says how to answer and test it.
-- **A check keeps names of private projects out of this repository.** For contributors only,
-  not in the npm package: `scripts/check_private_names.py` reads the names from the
-  git-ignored `.private-names` and runs in the pre-commit hook, in the pre-push hook for
-  every outgoing commit, and as a release gate. An existing pre-push hook is kept, and one
-  that cannot be extended safely is not changed. Format: `.private-names.example`.
+- **`ai-toolkit private-names` keeps names of private projects out of public repositories.**
+  You list the names once in `~/.softspark/ai-toolkit/private-names`; a git-ignored
+  `.private-names` adds names for one repository. `private-names install` puts the check into
+  the pre-commit and pre-push hooks, in front of existing ones and in the directory of
+  `core.hooksPath` when one is set. The push check reads every outgoing commit. Without a list
+  the result is `NOT CHECKED` with exit code 3: hooks let the commit through, and the release of
+  this repository stops. A private repository is not checked, and one of unknown visibility is
+  treated as public. The command does nothing until you install it in a repository.
+  See `kb/reference/private-names.md`.
+- **New always-on rule `private-names`.** In a public repository the agent uses invented names,
+  runs the check before a commit and a push, and reports a check without a list as not checked.
 
 ### Changed
 
+- **The fallback pre-commit hook no longer sets your own hook aside.** `install --local` used to
+  rename a foreign `pre-commit` to `pre-commit.backup`, and git stopped running it. The fallback
+  is now a block in front of that hook, and both run. A hook that is not a shell script stays
+  as it is, without the fallback. A `pre-commit.backup` from an earlier version is not touched:
+  the installer tells you how to get it back.
 - **`guard-config.sh` also covers MCP tools that write files.** Linter and formatter configs
   were protected from Edit, Write and MultiEdit only. MCP tools that read stay free.
 - **An invalid `AI_TOOLKIT_LOOP_WINDOW` or `AI_TOOLKIT_LOOP_THRESHOLD` counts as not set.** A

@@ -3,7 +3,7 @@ title: "Global Install Model"
 category: reference
 service: ai-toolkit
 tags: [install, global, claude, codex, plugins, local-setup]
-version: "3.8.2"
+version: "3.8.3"
 created: "2026-03-26"
 last_updated: "2026-12-29"
 description: "Reference description of Claude Code global install, Claude app plugin export, project-local editor setup, global Codex plugin layering, and command responsibilities in ai-toolkit."
@@ -211,7 +211,7 @@ These files still stay local to a repository as part of the core install model:
 - `.augment/rules/ai-toolkit-*.md`
 - `.agents/rules/*.md` and `.agents/workflows/*.md` (Google Antigravity; singular `.agent/` still read as fallback)
 - `.git/hooks/pre-commit` (fallback)
-- a marked block in `.git/hooks/pre-push`, only in a repository that carries `scripts/check_private_names.py`
+- a marked private-names block in `.git/hooks/pre-commit` and `pre-push`, only in ai-toolkit itself. Other projects turn it on with `ai-toolkit private-names install` ([Private Names Check](private-names.md))
 - project-specific documentation or safety overlays
 
 Whatever applies to every project is installed once, at user level, and never copied into a project. Claude Code loads `~/.claude/rules/` in every project and also loads `.claude/rules/` from parent directories, so a project copy of a common rule or of the constitution loaded twice, and once more for every registered parent directory, such as a workspace folder installed with `--local` above its projects. `install --local` therefore writes `.claude/rules/ai-toolkit-*.md` only for a common rule the global install does not provide (every one without a global install; `git-team` for a `strict` project under a `standard` global install), and `.claude/constitution.md` only for project-owned amendments or without a global install. It removes the managed copies an older install left, and the `@.claude/constitution.md` import from `CLAUDE.md` once nothing is left to import. The decision is made from the files present in `~/.claude/rules/`, so the next `update` converges every registered project. See [Language Rules](language-rules.md).

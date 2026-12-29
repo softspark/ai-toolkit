@@ -49,6 +49,7 @@ Stale counts = broken user trust. This is non-negotiable.
 # Compile:  ai-toolkit compile-slm       (compile toolkit for SLMs: --budget, --model-size, --persona, --dry-run)
 # Config:   ai-toolkit config validate|diff|init|create-base|check  (config inheritance)
 # Settings: ai-toolkit config show|get, ai-toolkit gate run  (per-project values and version pin in .ai-toolkit/config.json)
+# Private names: ai-toolkit private-names check|install|remove  (exit 3 = NOT CHECKED, never a pass; kb/reference/private-names.md)
 # Projects: ai-toolkit projects           (list/prune/remove registered local projects)
 # Codex:   ai-toolkit codex-md            (print the Codex instruction core; install --editors codex writes it to $CODEX_HOME/AGENTS.md)
 # Adopt:   ai-toolkit adopt-agents-md     (move a project's CLAUDE.md instructions into AGENTS.md)

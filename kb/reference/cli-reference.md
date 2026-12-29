@@ -191,6 +191,16 @@ to another destination. Codex IDE does not support plugins.
 pinned toolkit version. `gate run` prints how many source files it checked and
 skipped; with `--json` each gate carries `checked` and `skipped`. See [Project Settings](project-settings.md).
 
+## Private Names
+
+| Command | Description |
+|---------|-------------|
+| `private-names check [--staged \| --outgoing <remote>]` | Look for listed private names in a public repository (exit 0=clean, 1=found, 2=could not run, 3=NOT CHECKED) |
+| `private-names install [dir]` | Add the check to the pre-commit and pre-push hooks, next to existing hooks |
+| `private-names remove [dir]` | Take the check out again |
+
+Lists, `core.hooksPath` and visibility: [Private Names Check](private-names.md).
+
 ## Native Tool-Output Filter
 
 | Command | Description |

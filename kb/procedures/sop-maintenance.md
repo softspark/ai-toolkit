@@ -3,7 +3,7 @@ title: "SOP: AI Toolkit Maintenance"
 category: procedures
 service: ai-toolkit
 tags: [sop, maintenance, agents, skills, install]
-version: "3.10.1"
+version: "3.10.2"
 created: "2026-03-23"
 last_updated: "2026-12-29"
 description: "Standard operating procedures for installing, maintaining, and evolving the ai-toolkit."
@@ -555,8 +555,8 @@ Order of a global uninstall:
 
 `uninstall --local` also removes:
 - `.softspark-toolkit.lock.json` and `.softspark-toolkit-extends.json`
-- the fallback `.git/hooks/pre-commit`. A `pre-commit.backup` is put back in its place.
-- the private-names block in `.git/hooks/pre-push`. The rest of that hook stays.
+- the fallback `.git/hooks/pre-commit`. A `pre-commit.backup` is put back in its place. In a hook of someone else only the toolkit block is removed.
+- the private-names blocks in `.git/hooks/pre-commit` and `pre-push`, and the `ai-toolkit.*` Git settings of the project. `uninstall --global` also removes the blocks from the directory of a global `core.hooksPath`.
 - `CLAUDE.md` and `.claude/settings.local.json` while they are unchanged from the template. Otherwise only the `@.claude/constitution.md` import is removed, and only when no project-owned constitution text remains.
 
 It then unregisters the project.

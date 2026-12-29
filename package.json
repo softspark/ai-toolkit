@@ -1,7 +1,7 @@
 {
   "name": "@softspark/ai-toolkit",
   "version": "6.10.0",
-  "description": "AI coding toolkit: 118 skills, 44 agents, 13 developer-tool integrations, autonomous software delivery, Claude Chat/Cowork export, safety constitution, SARIF audit, and signed npm provenance.",
+  "description": "AI coding toolkit: 119 skills, 44 agents, 13 developer-tool integrations, autonomous software delivery, Claude Chat/Cowork export, safety constitution, SARIF audit, and signed npm provenance.",
   "keywords": [
     "claude",
     "claude-code",
@@ -94,7 +94,6 @@
     "!scripts/**/__pycache__",
     "!scripts/**/*.pyc",
     "!scripts/release.sh",
-    "!scripts/check_private_names.py",
     "kb/**/*.md",
     "benchmarks/",
     "!benchmarks/**/__pycache__",

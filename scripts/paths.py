@@ -44,6 +44,7 @@ STATE_FILE = TOOLKIT_DATA_DIR / "state.json"
 PROJECTS_FILE = TOOLKIT_DATA_DIR / "projects.json"
 STATS_FILE = TOOLKIT_DATA_DIR / "stats.json"
 GOVERNANCE_LOG = TOOLKIT_DATA_DIR / "governance.log"
+PRIVATE_NAMES_FILE = TOOLKIT_DATA_DIR / "private-names"
 VERSION_CHECK_FILE = TOOLKIT_DATA_DIR / "version-check.json"
 
 # Per-project config filenames

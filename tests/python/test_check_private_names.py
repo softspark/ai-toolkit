@@ -23,6 +23,16 @@ UNINSTALLER = ROOT / "scripts/uninstall.py"
 ENVIRONMENT = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
 
 
+@pytest.fixture(autouse=True)
+def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the shared list and the git configuration of the machine out of the tests."""
+    home = tmp_path / "user-home"
+    home.mkdir()
+    monkeypatch.setitem(ENVIRONMENT, "HOME", str(home))
+    for name in ("AI_TOOLKIT_HOME", "SOFTSPARK_HOME", "XDG_CONFIG_HOME"):
+        monkeypatch.delitem(ENVIRONMENT, name, raising=False)
+
+
 def execute(cwd: Path, *command: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(command, cwd=cwd, env=ENVIRONMENT, capture_output=True, text=True, check=False)
 
@@ -74,17 +84,18 @@ def test_a_clean_repository_passes(repo: Path, arguments: tuple[str, ...]) -> No
 
 
 @pytest.mark.parametrize("arguments", [(), ("--staged",)])
-def test_a_missing_list_passes_and_says_so(repo: Path, arguments: tuple[str, ...]) -> None:
+def test_a_missing_list_is_not_checked_and_not_a_pass(repo: Path, arguments: tuple[str, ...]) -> None:
     result = check(repo, *arguments)
-    assert result.returncode == 0
-    assert "nothing to check, there is no .private-names file" in result.stdout
+    assert result.returncode == 3
+    assert "NOT CHECKED" in result.stderr
+    assert "OK" not in result.stdout + result.stderr
 
 
-def test_a_list_without_names_passes_and_says_so(repo: Path) -> None:
+def test_a_list_without_names_is_not_checked(repo: Path) -> None:
     write_list(repo, "# nothing yet\n\n")
     result = check(repo)
-    assert result.returncode == 0
-    assert "nothing to check" in result.stdout
+    assert result.returncode == 3
+    assert "NOT CHECKED" in result.stderr
 
 
 @pytest.mark.parametrize("text", [
@@ -230,13 +241,18 @@ def test_this_repository_ignores_the_list_and_ships_the_example() -> None:
     patterns = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert patterns.index("/.private-names*") < patterns.index("!/.private-names.example")
     assert (ROOT / ".private-names.example").is_file()
-    assert '"!scripts/check_private_names.py"' in (ROOT / "package.json").read_text(encoding="utf-8")
+    assert "check_private_names.py" not in (ROOT / "package.json").read_text(encoding="utf-8")
+
+
+def copy_check(target: Path) -> None:
+    for name in ("check_private_names.py", "paths.py"):
+        shutil.copy(ROOT / "scripts" / name, target)
 
 
 def commit_with_hook(repo: Path, home: Path) -> subprocess.CompletedProcess[str]:
     home.mkdir()
     (repo / "scripts").mkdir()
-    shutil.copy(SCRIPT, repo / "scripts")
+    copy_check(repo / "scripts")
     shutil.copy(ROOT / ".private-names.example", repo)
     installed = execute(repo, sys.executable, str(INSTALLER), str(repo))
     assert installed.returncode == 0, installed.stderr
@@ -252,10 +268,10 @@ def test_the_pre_commit_hook_refuses_a_name(repo: Path) -> None:
     assert "notes.md:1: matches" in result.stdout + result.stderr
 
 
-def test_the_pre_commit_hook_passes_without_a_list(repo: Path) -> None:
+def test_the_pre_commit_hook_without_a_list_lets_the_commit_through_as_not_checked(repo: Path) -> None:
     result = commit_with_hook(repo, repo.parent / "home")
     assert result.returncode == 0, result.stderr
-    assert "nothing to check" in result.stdout + result.stderr
+    assert "NOT CHECKED" in result.stdout + result.stderr
 
 
 def test_the_pre_commit_hook_checks_a_linked_worktree(repo: Path) -> None:
@@ -285,7 +301,7 @@ exit 0
 def pushable(repo: Path) -> Path:
     """A repository with the check, a list and a bare remote that has its first commit."""
     (repo / "scripts").mkdir()
-    shutil.copy(SCRIPT, repo / "scripts")
+    copy_check(repo / "scripts")
     shutil.copy(ROOT / ".private-names.example", repo)
     git(repo, "add", ".")
     git(repo, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "check")
@@ -329,6 +345,15 @@ def test_pre_push_without_a_hook_creates_one_that_checks(pushable: Path) -> None
     assert refused.returncode != 0
     assert "notes.md:1: matches .private-names line 3" in refused.stderr
     assert "zebra" not in refused.stderr.lower()
+
+
+def test_pre_push_without_a_list_lets_the_push_through_as_not_checked(pushable: Path) -> None:
+    assert install(pushable).returncode == 0
+    (pushable / ".private-names").unlink()
+    commit(pushable, "clean\n")
+    result = push(pushable)
+    assert result.returncode == 0, result.stderr
+    assert "NOT CHECKED" in result.stderr
 
 
 def test_pre_push_checks_every_outgoing_commit_not_only_the_last(pushable: Path) -> None:
@@ -410,7 +435,7 @@ def test_installing_again_changes_nothing_and_refreshes_an_old_block(pushable: P
     assert again.returncode == 0
     assert "Unchanged: .git/hooks/pre-push" in again.stdout
     assert pre_push(pushable).read_bytes() == first
-    write_hook(pushable, first.replace(b"AITK_REFS=$(cat)\n", b"old line\n"))
+    write_hook(pushable, first.replace(b"AITK_REFS=$(cat)\n", b"AITK_REFS=\n"))
     assert install(pushable).returncode == 0
     assert pre_push(pushable).read_bytes() == first
 

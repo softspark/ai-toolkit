@@ -50,7 +50,7 @@ from codex_skill_adapter import (
     skill_surface_owners,
 )
 from injection import strip_all_sections, strip_section, trim_trailing_blanks
-from install_git_hooks import PRE_PUSH_SHEBANG, HookRefusal, split_pre_push
+from install_git_hooks import NAMES_KEY, HookRefusal, disable_names_check, git_value, without_toolkit
 from install_steps.hooks import SKILL_LISTING_BUDGET_DEFAULT, TOOLKIT_ENV_VARS
 from install_steps.skill_scope import STATE_MANAGED_KEY
 from minimum_version_ownership import (
@@ -1558,29 +1558,61 @@ def _registered_projects(data_dir: Path | None, target: Path) -> list[Path]:
 # Project-local files outside .claude/
 # ---------------------------------------------------------------------------
 
-PRE_COMMIT_MARKER = "ai-toolkit fallback pre-commit hook"
+GIT_HOOKS = ("pre-commit", "pre-push")
 GENERATED_PROJECT_FILES = (".softspark-toolkit.lock.json", ".softspark-toolkit-extends.json")
 _CONSTITUTION_IMPORT_LINES = ("## Project Constitution", "@.claude/constitution.md")
 
 
-def _pre_commit_hook(target: Path) -> Path | None:
-    hook = target / ".git" / "hooks" / "pre-commit"
-    return hook if _has_marker(hook, PRE_COMMIT_MARKER, lines=3) else None
+def _git_hook_updates(hooks_dir: Path) -> list[tuple[Path, str | None]]:
+    """Hooks with a toolkit part, and their text without it (``None`` when nothing else is left)."""
+    updates: list[tuple[Path, str | None]] = []
+    for name in GIT_HOOKS:
+        hook = hooks_dir / name
+        if hook.is_symlink() or not hook.is_file():
+            continue
+        try:
+            text = hook.read_bytes().decode("utf-8")
+            rest = without_toolkit(text)
+        except (HookRefusal, UnicodeDecodeError):
+            continue
+        if rest != text:
+            updates.append((hook, rest))
+    return updates
 
 
-def _pre_push_update(target: Path) -> tuple[Path, str | None] | None:
-    """The pre-push hook without the toolkit block, ``None`` as text when nothing else is in it."""
-    hook = target / ".git" / "hooks" / "pre-push"
-    if hook.is_symlink() or not hook.is_file():
+def _shared_hooks_dir(target: Path, scope: str) -> Path | None:
+    """The user's global ``core.hooksPath``, where the private-names check may have a block."""
+    if scope not in {"global", "both"} or target.resolve() != Path.home().resolve():
         return None
-    try:
-        parts = split_pre_push(hook.read_bytes().decode("utf-8"))
-    except (HookRefusal, UnicodeDecodeError):
-        return None
-    if parts is None:
-        return None
-    text = "".join(parts)
-    return hook, None if text == PRE_PUSH_SHEBANG else text
+    value = git_value(target, "config", "--global", "--get", "--type=path", "core.hooksPath")
+    path = Path(value)
+    return path.resolve() if value and path.is_absolute() and path.is_dir() else None
+
+
+def _discover_git_hooks(hooks_dir: Path, shown: str) -> list[tuple[str, str]]:
+    return [(f"Installed: {shown}/{hook.name} ({'toolkit only' if rest is None else 'toolkit block'})", "git-hook")
+            for hook, rest in _git_hook_updates(hooks_dir)]
+
+
+def _remove_git_hooks(hooks_dir: Path, shown: str, trusted_root: Path) -> None:
+    for hook, rest in _git_hook_updates(hooks_dir):
+        name = f"{shown}/{hook.name}"
+        if rest is not None:
+            _atomic_write_text(hook, rest, trusted_root)
+            print(f"  Stripped: {name} (toolkit block; the rest is kept)")
+            continue
+        _safe_unlink(hook, trusted_root)
+        backup = hook.with_name("pre-commit.backup")
+        if hook.name == "pre-commit" and backup.is_file() and not backup.is_symlink():
+            with _open_mutation_parent(hook, trusted_root) as (parent_fd, _):
+                os.rename(backup.name, hook.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+            print(f"  Restored: {name} from pre-commit.backup")
+        else:
+            print(f"  Removed: {name} (toolkit only)")
+
+
+def _names_check_enabled(target: Path) -> bool:
+    return (target / ".git").is_dir() and bool(git_value(target, "config", "--local", "--get", NAMES_KEY))
 
 
 def _without_constitution_import(text: str) -> str:
@@ -1651,10 +1683,9 @@ def _discover_project_files(target: Path) -> list[tuple[str, str]]:
         path = target / name
         if path.is_file() and not path.is_symlink():
             found.append((f"Generated: {name}", "project-file"))
-    if _pre_commit_hook(target) is not None:
-        found.append(("Installed: .git/hooks/pre-commit (toolkit fallback)", "pre-commit"))
-    if _pre_push_update(target) is not None:
-        found.append(("Installed: .git/hooks/pre-push (private-names block)", "pre-push"))
+    found.extend(_discover_git_hooks(target / ".git" / "hooks", ".git/hooks"))
+    if _names_check_enabled(target):
+        found.append((f"Git config: {NAMES_KEY}", "git-config"))
     update = _project_claude_md_update(target)
     if update is not None:
         what = "toolkit content only" if update[1] is None else "toolkit imports"
@@ -1672,25 +1703,10 @@ def _remove_project_files(target: Path) -> None:
         if path.is_file() and not path.is_symlink():
             _safe_unlink(path, target)
             print(f"  Removed: {name}")
-    hook = _pre_commit_hook(target)
-    if hook is not None:
-        _safe_unlink(hook, target)
-        backup = hook.with_name("pre-commit.backup")
-        if backup.is_file() and not backup.is_symlink():
-            with _open_mutation_parent(hook, target) as (parent_fd, _):
-                os.rename(backup.name, hook.name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
-            print("  Restored: .git/hooks/pre-commit from pre-commit.backup")
-        else:
-            print("  Removed: .git/hooks/pre-commit (toolkit fallback)")
-    pre_push = _pre_push_update(target)
-    if pre_push is not None:
-        path, text = pre_push
-        if text is None:
-            _safe_unlink(path, target)
-            print("  Removed: .git/hooks/pre-push (private-names block only)")
-        else:
-            _atomic_write_text(path, text, target)
-            print("  Stripped: .git/hooks/pre-push (private-names block; the rest is kept)")
+    _remove_git_hooks(target / ".git" / "hooks", ".git/hooks", target)
+    if _names_check_enabled(target):
+        disable_names_check(target)
+        print(f"  Removed: {NAMES_KEY} from .git/config")
     update = _project_claude_md_update(target)
     if update is not None:
         path, text = update
@@ -1877,9 +1893,14 @@ def _transaction_specs(
             hooks_dir / "pre-commit",
             hooks_dir / "pre-commit.backup",
             hooks_dir / "pre-push",
+            target / ".git" / "config",
             *(target / name for name in GENERATED_PROJECT_FILES),
         ):
             add(path, False, target)
+    shared_hooks = _shared_hooks_dir(target, scope)
+    if shared_hooks is not None:
+        for name in GIT_HOOKS:
+            add(shared_hooks / name, False, shared_hooks)
     for config_root in _opencode_config_roots(target, scope):
         root = config_root if config_root is not None else target / ".opencode"
         add(root / "skills", True, target)
@@ -2411,6 +2432,9 @@ def _plan(target: Path, scope: str) -> _Plan:
     warnings.extend(plugin_warnings)
     if scope in {"local", "both"}:
         components.extend(_discover_project_files(target))
+    shared_hooks = _shared_hooks_dir(target, scope)
+    if shared_hooks is not None:
+        components.extend(_discover_git_hooks(shared_hooks, str(shared_hooks)))
     recovery_root = data_dir / "sessions" if data_dir is not None else None
     recovery_components = (
         _discover_recovery(recovery_root) if recovery_root is not None else []
@@ -2456,6 +2480,9 @@ def _execute(plan: _Plan) -> None:
         _remove_mcp_templates(target, plan.data_dir)
         if plan.scope in {"local", "both"}:
             _remove_project_files(target)
+        shared_hooks = _shared_hooks_dir(target, plan.scope)
+        if shared_hooks is not None:
+            _remove_git_hooks(shared_hooks, str(shared_hooks), shared_hooks)
         if plan.recovery_root is not None and plan.recovery_components:
             # The recovery API preflights its complete tree before the first
             # unlink. A later I/O fault can still leave recovery partially

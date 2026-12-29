@@ -4,7 +4,7 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.29.0"
+version: "1.30.0"
 created: "2026-03-27"
 last_updated: "2026-12-29"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
@@ -316,7 +316,9 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
 The pre-commit hook blocks the commit on `1` and on any status it does not know, and prints `Pre-commit gate: conflict scan passed, quality check skipped.` instead of `Pre-commit checks passed.` on `3` or when `quality-check.sh` is not installed. Earlier versions called the advisory mode, whose pipeline (`checker | head -15 || true`) dropped the checker's status, so a crashed PHPStan still ended in "Pre-commit checks passed". A project's `.git/hooks/pre-commit` is a generated copy: run `ai-toolkit update` to refresh it.
 
-In a repository that carries `scripts/check_private_names.py` (ai-toolkit itself), the pre-commit fallback also refuses names from the git-ignored `.private-names`, and the installer adds the same check to `.git/hooks/pre-push` between two markers, in front of an existing hook. See `.github/CONTRIBUTING.md`.
+In front of a pre-commit hook of someone else the fallback is a block between two markers, and that hook still runs. A hook that cannot take the block, such as a Python script, is refused and stays as it is.
+
+**Private names.** `ai-toolkit private-names install` adds a second block to the pre-commit and pre-push hooks of any repository, in the directory of `core.hooksPath` when one is set. It refuses names from `~/.softspark/ai-toolkit/private-names` and `.private-names`. Without a list the hook prints `NOT CHECKED` and lets the commit or push through; this is not a pass. In ai-toolkit itself the fallback installer adds the block too, unless the hooks directory is shared. See [Private Names Check](private-names.md).
 
 ### Stop (session save) — `save-session.sh`
 

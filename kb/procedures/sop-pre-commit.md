@@ -3,7 +3,7 @@ title: "SOP: Gate Before Main"
 category: procedures
 service: ai-toolkit
 tags: [pre-commit, pre-merge, quality-gate, shellcheck, bats, validation, secrets]
-version: "2.2.0"
+version: "2.3.0"
 created: "2026-09-02"
 last_updated: "2026-12-29"
 description: "The local gate to run once on the final state of a change, before it reaches main: staged-file and secret scan, ShellCheck, Python syntax, toolkit validation, the Bats suite, and the private-names check. No GitHub workflow tests pushes, so this gate is what keeps main green between releases."
@@ -27,8 +27,8 @@ branch without tagging: `npm run release -- X.Y.Z --gates-only`.
 - **While you work and for each commit on a branch:** the tests for what you
   changed, and check 1 below for secrets and large files. The fallback Git hook
   (`scripts/install_git_hooks.py`) scans every commit for conflict markers and
-  for the names in `.private-names`, and runs the linter and type check. It never
-  runs the test suite. The same script adds the names check to the pre-push hook.
+  for private names, and runs the linter and type check. It never runs the test
+  suite. The same script adds the names check to the pre-push hook.
 - **Before the change reaches `main`:** all six checks, once, on the final state.
   A commit made directly on `main` is such a state. Repeat them only after a fix.
 
@@ -68,19 +68,23 @@ npm run validate
 # 5. The suite. Run it ONCE -- see the single-run discipline below
 npm test
 
-# 6. No name of a private project or client in any file (list: .private-names)
+# 6. No name of a private project or client in any file (exit 3 = NOT CHECKED)
 python3 scripts/check_private_names.py
 ```
 
 A non-zero exit from any of them is a stop, not a warning to note and push past.
 
-Check 6 reads the names from `.private-names` in the root of the main checkout.
-Git ignores that file; `.private-names.example` describes the format. Without it
-the check passes and prints that there was nothing to check. It prints
-`file:line` and the line of the list, never the name. The pre-push hook repeats it
+Check 6 reads the names from the shared list `~/.softspark/ai-toolkit/private-names`
+and adds those of `.private-names` in the root of the main checkout, which git
+ignores. `.private-names.example` describes the format. Without any name it prints
+`NOT CHECKED` and exits with 3. That is not a pass: write a list, or report the check
+as not done. The hooks let such a commit or push through, so that a contributor
+without a list can work; the release gate does not. A finding is printed as
+`file:line` with the line of the list, never the name. The pre-push hook repeats it
 for every commit the remote does not have, which covers `git cherry-pick` and
 merges, for which git runs no pre-commit hook. Commit messages and branch names are
-not checked. Installing the hooks: `.github/CONTRIBUTING.md`.
+not checked. Installing the hooks: `.github/CONTRIBUTING.md`. All rules of the check:
+`kb/reference/private-names.md`.
 
 ## Single-run discipline
 

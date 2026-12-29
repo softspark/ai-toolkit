@@ -3,7 +3,7 @@ title: "AI Toolkit - Architecture Overview"
 category: reference
 service: ai-toolkit
 tags: [architecture, overview, design, structure]
-version: "1.16.2"
+version: "1.16.3"
 created: "2026-03-23"
 last_updated: "2026-12-29"
 description: "Architecture of ai-toolkit: install ownership, runtime adapters, skill tiers, and project integration."
@@ -84,8 +84,8 @@ ai-toolkit/
     generate_roo_modes.py    # Generates .roomodes
     generate_aider_conf.py   # Generates .aider.conf.yml
     generate_llms_txt.py     # Generates llms.txt
-    install_git_hooks.py     # Installs fallback pre-commit hook; in this repo also a pre-push check
-    check_private_names.py   # Refuses names from .private-names (repo only, not shipped)
+    install_git_hooks.py     # Fallback pre-commit hook and private-names blocks, next to existing hooks
+    check_private_names.py   # Refuses private names in a public repository
     plugin.py                # Plugin pack management (install, remove, list, status)
     claude_app.py            # Claude Chat/Desktop/Cowork plugin export + validation
     benchmark_ecosystem.py   # Generates ecosystem benchmark snapshot
@@ -257,7 +257,7 @@ provide background execution. See [the usage guide](../howto/autonomous-developm
 |------|-------|-----------|-------|
 | Task | `disable-model-invocation: true` | User via `/skill` only | 32 |
 | Hybrid | (neither) | User via `/skill` + agent knowledge | 34 |
-| Knowledge | `user-invocable: false` | Claude auto-loads | 52 |
+| Knowledge | `user-invocable: false` | Claude auto-loads | 53 |
 
 ## Multi-Agent Execution
 

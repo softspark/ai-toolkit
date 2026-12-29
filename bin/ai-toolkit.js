@@ -99,6 +99,7 @@ const COMMANDS = {
   mcp: 'Manage MCP templates and install native editor MCP configs',
   config: 'Manage config inheritance and project settings (validate, diff, init, create-base, check, show, get)',
   gate: 'Run the file size and line length gates (run [--changed] [--json]; limits in .ai-toolkit/config.json)',
+  'private-names': 'Keep private names out of public repositories (check, install, remove; hooks for the current repository)',
   projects: 'List and manage registered projects (--prune, remove <path>)',
   plugin: 'Manage plugin packs (install, remove, update, clean, list, status)',
   sync: 'Sync config to/from GitHub Gist (--export, --push, --pull, --import)',
@@ -802,6 +803,20 @@ function handleUpdate(args) {
   }
 }
 
+/**
+ * Handle `ai-toolkit private-names [check|install|remove]` -- the check itself
+ * keeps its exit codes, 3 (NOT CHECKED) included.
+ * @param {string[]} args
+ */
+function handlePrivateNames(args) {
+  const flags = { install: '--private-names', remove: '--remove-private-names' };
+  if (flags[args[0]]) {
+    run(scriptPath('install_git_hooks.py'), [flags[args[0]], ...args.slice(1)]);
+    return;
+  }
+  run(scriptPath('check_private_names.py'), args[0] === 'check' ? args.slice(1) : args);
+}
+
 /** @type {Record<string, (args: string[]) => void>} */
 const SPECIAL_HANDLERS = {
   'status':       handleStatus,
@@ -812,6 +827,7 @@ const SPECIAL_HANDLERS = {
   'sync':         handleSync,
   'mcp':          handleMcp,
   'config':       handleConfig,
+  'private-names': handlePrivateNames,
   'projects':     (args) => run(scriptPath('projects_cli.py'), args),
   'plugin':       (args) => run(scriptPath('plugin.py'), args),
   'remove-rule':  handleRemoveRule,

@@ -125,10 +125,11 @@ def _copy_hook_scripts(claude_dir: Path, hooks_scripts_dir: Path) -> None:
         print("  Removed: .claude/hooks (legacy symlink)")
 
 
-# Python helpers that hooks invoke at runtime. Kept narrow on purpose — only
-# scripts that a deployed hook actually executes belong here.
+# Python helpers that hooks invoke at runtime, git hooks included. Kept narrow on
+# purpose — only scripts that a deployed hook actually executes belong here.
 HOOK_RUNTIME_SCRIPTS: tuple[str, ...] = (
     "antigravity_harness.py",
+    "check_private_names.py",
     "claude_antigravity_capability.py",
     "claude_codex_capability.py",
     "paths.py",

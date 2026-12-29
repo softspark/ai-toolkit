@@ -13,6 +13,8 @@
 #                                          git preconditions, no tag
 #
 # Procedure and rationale: kb/procedures/sop-release.md
+# Exit codes: 1 a gate or a step failed, 3 there is no list of private names to
+# check against (kb/reference/private-names.md).
 # Not shipped: package.json "files" excludes this file.
 
 set -euo pipefail
@@ -31,6 +33,8 @@ readonly WAIT_SECONDS=30
 # and v5.0.1 both took about 5); 20 x 30 s leaves margin.
 readonly NPM_WAIT_ATTEMPTS=20
 readonly RELEASE_TEST_JOBS="${AI_TOOLKIT_RELEASE_TEST_JOBS-4}"
+# A run that could not look for private names is neither a pass nor a failed gate.
+readonly EXIT_NAMES_NOT_CHECKED=3
 readonly DOCKER_RESOURCE_ARGS=(--cpus 1 --memory 3g --memory-swap 3g --pids-limit 512)
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -151,6 +155,30 @@ check_version_and_notes() {
 # Step 3: local gates (macOS host)
 # ---------------------------------------------------------------------------
 
+run_private_names_gate() {
+    local log="$LOG_DIR/private-names.log" status=0
+    printf '  %-36s' private-names
+    python3 scripts/check_private_names.py >"$log" 2>&1 || status=$?
+    case "$status" in
+        0)
+            printf 'ok\n'
+            sed 's/^/  /' "$log"
+            ;;
+        3)
+            printf 'NOT CHECKED\n'
+            cat "$log" >&2
+            printf 'release: private names were not checked: %s\n' \
+                'fix what the message above names, then run the release again' >&2
+            exit "$EXIT_NAMES_NOT_CHECKED"
+            ;;
+        *)
+            printf 'FAIL\n'
+            tail -n 40 "$log" >&2
+            die "gate 'private-names' failed; full log: $log"
+            ;;
+    esac
+}
+
 gate_required_files() {
     local f
     for f in LICENSE NOTICE CHANGELOG.md SECURITY.md CODE_OF_CONDUCT.md \
@@ -231,9 +259,7 @@ run_host_gates() {
     local before
     before="$(tree_fingerprint)"
     run_gate required-files gate_required_files
-    run_gate private-names python3 scripts/check_private_names.py
-    # Without a list the gate passes; say so instead of a bare "ok".
-    sed 's/^/  /' "$LOG_DIR/private-names.log"
+    run_private_names_gate
     run_gate generate-all gate_generate_all
     run_gate ecosystem-doctor python3 scripts/ecosystem_doctor.py --offline --check
     run_gate validate-strict python3 scripts/validate.py --strict

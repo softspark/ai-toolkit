@@ -3,27 +3,39 @@
 # Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
 # Source: https://github.com/softspark/ai-toolkit
 
-"""Refuse names of private projects and clients in this public repository.
+"""Refuse names of private projects and clients in a public repository.
 
-The names come from ``.private-names`` in the repository root, a file git
-ignores; ``.private-names.example`` describes the format. A linked worktree
-without its own list uses the one in the main checkout. Without a list there is
-nothing to check and the script passes, saying so.
+The names come from two lists, joined in this order:
+
+1. the shared list of the user, ``~/.softspark/ai-toolkit/private-names``;
+2. ``.private-names`` in the repository root, a file git ignores. A linked
+   worktree without its own list uses the one in the main checkout.
+
+The second list only adds names. Format of both: one name per line, UTF-8; empty
+lines and lines starting with # are skipped. Case and the separators between words
+do not matter, so ``acme shop`` also finds ``acme-shop`` and ``AcmeShop``.
+
+Without any name there is nothing to look for. The result is then NOT CHECKED,
+with its own exit code, never a pass. The same goes for a private repository,
+where such names are allowed. GitHub is asked through ``gh`` whether it is private;
+``git config ai-toolkit.visibility private`` answers for a host that cannot be
+asked. A repository whose visibility is unknown is treated as public.
 
 File contents and file paths are checked. The output never shows a name: it
 gives ``file:line`` and the line of the list that matched, and a name inside a
 path is masked. Text is read as UTF-8, so a name in a UTF-16 or compressed file
-is not found.
+is not found. Commit messages and branch names are not checked.
 
 Usage:
     check_private_names.py                    tracked files, and new ones git does not ignore
     check_private_names.py --staged           what the next commit would contain
+    check_private_names.py --outgoing REMOTE  every commit of HEAD that REMOTE does not have yet
     check_private_names.py --pre-push REMOTE  every commit REMOTE does not have yet;
                                               reads the ref lines git gives a pre-push hook
 
-Exit codes: 0 nothing found or nothing to check, 1 a name was found,
-2 the list or the repository could not be read.
-Repository tooling, not shipped: package.json "files" excludes this file.
+Exit codes: 0 checked and nothing found, 1 a name was found, 2 the check could not
+run, 3 NOT CHECKED (no names to look for, or a private repository).
+Installed by ``ai-toolkit private-names install``; see kb/reference/private-names.md.
 """
 from __future__ import annotations
 
@@ -37,12 +49,23 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from paths import PRIVATE_NAMES_FILE
+
+FOUND = 1
+FAILED = 2
+NOT_CHECKED = 3
+SHARED_LIST = "shared private-names"
 LIST_NAME = ".private-names"
 MASK = "[private name]"
 GITLINK_MODE = "160000"
 MIN_NAME_LENGTH = 3
 # Between two words of a name: a line break with indentation, a quote or comment mark, " - ".
 SEPARATOR = r"[\W_]{0,8}"
+VISIBILITY_KEY = "ai-toolkit.visibility"
+GITHUB_TIMEOUT_SECONDS = 10
+GITHUB_URL = re.compile(
+    r"(?:https?://(?:[^@/]+@)?github\.com/|ssh://git@(?:ssh\.)?github\.com(?::\d+)?/|git@github\.com:)"
+    r"([\w.-]+/[\w.-]+?)(?:\.git)?/?")
 
 
 class CheckError(Exception):
@@ -51,8 +74,14 @@ class CheckError(Exception):
 
 @dataclass(frozen=True)
 class Name:
-    list_line: int
+    origin: str  # list and line, for messages
     pattern: re.Pattern[str]
+
+
+@dataclass(frozen=True)
+class Visibility:
+    public: bool
+    note: str  # why, never with the URL or the name of the repository
 
 
 @dataclass(frozen=True)
@@ -72,6 +101,60 @@ def git(root: Path, *arguments: str, stdin: bytes = b"") -> bytes:
     if result.returncode != 0:
         raise CheckError(f"git {arguments[0]} failed: {result.stderr.decode('utf-8', 'replace').strip()}")
     return result.stdout
+
+
+def git_config(root: Path, key: str) -> str:
+    """The value of a setting, empty when it is not set."""
+    result = subprocess.run(["git", "-C", str(root), "config", "--get", key], capture_output=True, check=False)
+    return result.stdout.decode("utf-8", "replace").strip()
+
+
+def remote_urls(root: Path, remote: str | None) -> list[str]:
+    """Where a push to ``remote``, or to any remote, would go."""
+    known = git(root, "remote").decode("utf-8", "replace").split()
+    if remote is not None and remote not in known:
+        return [remote]  # git passes the URL when the push names no remote
+    urls: list[str] = []
+    for name in known if remote is None else [remote]:
+        urls += git(root, "remote", "get-url", "--push", "--all", name).decode("utf-8", "replace").splitlines()
+    return urls
+
+
+def ask_github(url: str) -> tuple[bool | None, str]:
+    """Whether the repository is private, or None and the reason why that is unknown."""
+    match = GITHUB_URL.fullmatch(url)
+    if not match:
+        return None, "a remote is not on github.com"
+    command = ["gh", "api", "--hostname", "github.com", f"repos/{match[1]}", "--jq", ".private"]
+    try:
+        result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
+                                timeout=GITHUB_TIMEOUT_SECONDS)
+    except OSError:
+        return None, "the GitHub CLI (gh) is not installed"
+    except subprocess.TimeoutExpired:
+        return None, "GitHub did not answer in time"
+    answer = {"true": True, "false": False}.get(result.stdout.strip()) if result.returncode == 0 else None
+    return answer, "" if answer is not None else "gh could not read the repository"
+
+
+def find_visibility(root: Path, remote: str | None) -> Visibility:
+    """Private only when the host, or without its answer the setting, says so for every remote."""
+    setting = git_config(root, VISIBILITY_KEY)
+    if setting not in ("", "private", "public"):
+        raise CheckError(f"git config {VISIBILITY_KEY} must be private or public")
+    if setting == "public":
+        return Visibility(True, "")
+    unknown = "" if (urls := remote_urls(root, remote)) else "there is no remote"
+    for url in dict.fromkeys(urls):
+        private, reason = ask_github(url)
+        if private is False:
+            return Visibility(True, "")
+        unknown = unknown or reason
+    if not unknown:
+        return Visibility(False, "GitHub says it is private")
+    if setting == "private":
+        return Visibility(False, f"git config {VISIBILITY_KEY} says it is private")
+    return Visibility(True, f"visibility unknown ({unknown}), treated as public")
 
 
 def find_list(root: Path) -> Path | None:
@@ -98,7 +181,7 @@ def split_words(entry: str) -> list[str]:
     return words
 
 
-def parse_names(text: str) -> list[Name]:
+def parse_names(text: str, label: str) -> list[Name]:
     """One name per line. Case and the separators between words do not matter."""
     names = []
     for number, line in enumerate(unicodedata.normalize("NFC", text).splitlines(), 1):
@@ -106,12 +189,28 @@ def parse_names(text: str) -> list[Name]:
         if not entry or entry.startswith("#"):
             continue
         if re.search(r"\s#", entry):
-            raise CheckError(f"{LIST_NAME} line {number}: a comment needs its own line, starting with #")
+            raise CheckError(f"{label} line {number}: a comment needs its own line, starting with #")
         words = split_words(entry)
         if sum(map(len, words)) < MIN_NAME_LENGTH:
-            raise CheckError(f"{LIST_NAME} line {number}: a name needs at least {MIN_NAME_LENGTH} letters or digits")
-        names.append(Name(number, re.compile(SEPARATOR.join(map(re.escape, words)), re.IGNORECASE)))
+            raise CheckError(f"{label} line {number}: a name needs at least {MIN_NAME_LENGTH} letters or digits")
+        names.append(Name(f"{label} line {number}", re.compile(SEPARATOR.join(map(re.escape, words)), re.IGNORECASE)))
     return names
+
+
+def load_names(root: Path) -> list[Name]:
+    """The shared list, then what the list of the project adds to it."""
+    names: dict[str, Name] = {}
+    shared = PRIVATE_NAMES_FILE if os.path.lexists(PRIVATE_NAMES_FILE) else None
+    for label, source in ((SHARED_LIST, shared), (LIST_NAME, find_list(root))):
+        if source is None:
+            continue
+        try:
+            text = source.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError) as error:
+            raise CheckError(f"cannot read {label}: {type(error).__name__}") from error
+        for name in parse_names(text, label):
+            names.setdefault(name.pattern.pattern.casefold(), name)
+    return list(names.values())
 
 
 def mask(path: str, names: list[Name]) -> str:
@@ -212,30 +311,42 @@ def findings(source: Source, names: list[Name]) -> list[str]:
     shown = mask(source.path, names)
     if source.commit:
         shown = f"commit {source.commit[:10]} {shown}"
-    found = [f"{shown}: the path matches {LIST_NAME} line {name.list_line}"
+    found = [f"{shown}: the path matches {name.origin}"
              for name in names if name.pattern.search(source.path)]
     text = unicodedata.normalize("NFC", source.content.decode("utf-8", "replace"))
-    hits = {(text.count("\n", 0, match.start()) + 1, name.list_line)
-            for name in names for match in name.pattern.finditer(text)}
-    found += [f"{shown}:{line}: matches {LIST_NAME} line {list_line}" for line, list_line in sorted(hits)]
+    hits = {(text.count("\n", 0, match.start()) + 1, number)
+            for number, name in enumerate(names) for match in name.pattern.finditer(text)}
+    found += [f"{shown}:{line}: matches {names[number].origin}" for line, number in sorted(hits)]
     return found
 
 
-def run(staged: bool, remote: str | None) -> int:
+def outgoing_ref_line(root: Path, remote: str) -> str:
+    """What git would give a pre-push hook for a new branch at HEAD."""
+    if remote not in git(root, "remote").decode("utf-8", "replace").split():
+        raise CheckError("--outgoing needs the name of a remote")
+    head = git(root, "rev-parse", "HEAD").decode("ascii").strip()
+    return f"HEAD {head} HEAD {'0' * len(head)}\n"
+
+
+def not_checked(reason: str) -> int:
+    print(f"private-names: NOT CHECKED: {reason}.", file=sys.stderr)
+    return NOT_CHECKED
+
+
+def run(staged: bool, remote: str | None, outgoing: bool) -> int:
     root = Path(os.fsdecode(git(Path.cwd(), "rev-parse", "--show-toplevel").rstrip(b"\n")))
-    source = find_list(root)
-    if source is None:
-        print(f"private-names: nothing to check, there is no {LIST_NAME} file (format: {LIST_NAME}.example)")
-        return 0
-    try:
-        names = parse_names(source.read_text(encoding="utf-8-sig"))
-    except (OSError, UnicodeDecodeError) as error:
-        raise CheckError(f"cannot read {LIST_NAME}: {type(error).__name__}") from error
+    names = load_names(root)
     if not names:
-        print(f"private-names: nothing to check, {LIST_NAME} has no names")
-        return 0
+        return not_checked("there is no list of names, or it is empty. Write one name per line into"
+                           f" ~/.softspark/ai-toolkit/private-names (all repositories) or {LIST_NAME} (this one)")
+    ref_lines = ""
     if remote is not None:
-        files = pushed(root, remote, sys.stdin.read())
+        ref_lines = outgoing_ref_line(root, remote) if outgoing else sys.stdin.read()
+    visibility = find_visibility(root, remote)
+    if not visibility.public:
+        return not_checked(f"private names are allowed in this repository, {visibility.note}")
+    if remote is not None:
+        files = pushed(root, remote, ref_lines)
     else:
         files = index(root) if staged else working_tree(root, names)
     checked = 0
@@ -245,27 +356,30 @@ def run(staged: bool, remote: str | None) -> int:
         found += findings(file, names)
     if found:
         print("\n".join(found), file=sys.stderr)
-        print(f"private-names: {len(found)} found. This repository is public: use an invented name"
-              " such as acme-app.", file=sys.stderr)
-        return 1
-    print(f"private-names: OK, {checked} files, {len(names)} names on the list")
+        print(f"private-names: {len(found)} found. {visibility.note or 'This repository is public'}: change the text"
+              " to an invented name such as acme-app, not the list.", file=sys.stderr)
+        return FOUND
+    print(f"private-names: OK, {checked} files, {len(names)} names on the list"
+          + (f"; {visibility.note}" if visibility.note else ""))
     return 0
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Refuse names of private projects in this public repository.")
+    parser = argparse.ArgumentParser(description="Refuse names of private projects in a public repository. Exit codes: 0 nothing found,"
+                    " 1 a name was found, 2 the check could not run, 3 not checked.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--staged", action="store_true", help="check what the next commit would contain")
+    mode.add_argument("--outgoing", metavar="REMOTE", help="check every commit of HEAD that REMOTE does not have")
     mode.add_argument("--pre-push", metavar="REMOTE",
                       help="check every commit REMOTE does not have; reads pre-push ref lines from stdin")
     arguments = parser.parse_args()
     try:
-        return run(arguments.staged, arguments.pre_push)
+        return run(arguments.staged, arguments.outgoing or arguments.pre_push, arguments.outgoing is not None)
     except CheckError as error:
         print(f"private-names: the check could not run: {error}", file=sys.stderr)
     except OSError as error:  # without the file name, which could hold a private name
         print(f"private-names: the check could not run: {error.strerror}", file=sys.stderr)
-    return 2
+    return FAILED
 
 
 if __name__ == "__main__":

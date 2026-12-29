@@ -3,7 +3,7 @@ title: "SOP: Release Preparation"
 category: procedures
 service: ai-toolkit
 tags: [sop, release, version, publish, changelog, semver, provenance, sarif, ecosystem, shellcheck, local-gates]
-version: "2.0.8"
+version: "2.0.9"
 created: "2026-04-10"
 last_updated: "2026-12-29"
 description: "Release procedure for ai-toolkit under Local Release Gates, Publish-Only CI: ecosystem-sync drift check, version sync, changelog, artifact regeneration, then one command (npm run release -- X.Y.Z) that runs every gate on macOS and in Linux containers, tags, pushes and watches the publish-only workflow."
@@ -328,7 +328,7 @@ stops at the first failure and prints the tail of that gate's log.
 |---|---|
 | 1. Preconditions | Branch is `main`; tree clean; `git fetch` done and `origin/main` is an ancestor of `HEAD` (not behind, not diverged); `X.Y.Z` is semver; `vX.Y.Z` exists neither locally nor on `origin`; the version is not on npm yet |
 | 2. Version and notes | `package.json`, `manifest.json`, `app/.claude-plugin/plugin.json`, `package-lock.json` (both fields) say `X.Y.Z`; CHANGELOG `## vX.Y.Z`; README `What's New in vX.Y.Z`; `HEAD` subject `chore: release vX.Y.Z` |
-| 3. Gates (macOS host) | Required files; no name from `.private-names` in any file (without that list the gate passes and says so); `generate:all` changes no committed file; `ecosystem_doctor.py --offline --check`; `validate.py --strict`; `evaluate_skills.py`; `audit_skills.py --ci`; `audit_skills.py --sarif` (kept for step 7); `audit_skills.py --permissions` (logged for review); `shellcheck --severity=warning` on hooks, plugin hooks and the release script; registry-vs-generator drift; `publish.yml` still has `--provenance` and `id-token: write`; `npm test` with zero `not ok`; the gates left the tree unchanged |
+| 3. Gates (macOS host) | Required files; no private name in any file (without a list of names, or with an empty one, the run stops with exit code 3); `generate:all` changes no committed file; `ecosystem_doctor.py --offline --check`; `validate.py --strict`; `evaluate_skills.py`; `audit_skills.py --ci`; `audit_skills.py --sarif` (kept for step 7); `audit_skills.py --permissions` (logged for review); `shellcheck --severity=warning` on hooks, plugin hooks and the release script; registry-vs-generator drift; `publish.yml` still has `--provenance` and `id-token: write`; `npm test` with zero `not ok`; the gates left the tree unchanged |
 | 4. Linux | The repository (tracked files plus `.git`, copied in, never mounted) into throwaway containers: `ubuntu:24.04` runs the full bats suite as a non-root user; `python:3.11-slim` (the declared floor) runs `py_compile`, an import of every `scripts/` module, `test:py`, `lint:py` and `typecheck:py`; `python:3.13-slim` runs `py_compile` and the import check |
 | 5. Build and smoke | `npm pack` into the log directory; the tarball carries `NOTICE` and excludes the repository-only `AGENTS.md` and `scripts/release.sh`; stream it into a disposable, network-disabled container with no mounts and the tester user's default home; install into a scratch prefix, verify `ai-toolkit --version` reports `X.Y.Z` and `ai-toolkit help` runs; then `ai-toolkit install` and `ai-toolkit doctor`, which must end with `Errors: 0 \| Warnings: 0` |
 | 6. Tag and push | Lightweight tag `vX.Y.Z` on `HEAD` (the repository's existing format); asserts `vX.Y.Z^{commit}` is `HEAD` and its subject is `chore: release vX.Y.Z`; `git push origin main`; `git push origin refs/tags/vX.Y.Z` |
@@ -427,6 +427,7 @@ Fix the cause, amend or add to the release commit, run the script again. Do
 not skip a gate and do not tag by hand. Common failures:
 - Stale counts → `npm run generate:all`, commit
 - `generate-all` gate → a committed artefact was stale, commit the regenerated file
+- `private-names` says `NOT CHECKED` and the exit code is 3 → write the names, one per line, into `~/.softspark/ai-toolkit/private-names` or `.private-names`, then run the release again (`kb/reference/private-names.md`)
 - Broken symlink → `ai-toolkit doctor --fix`
 - `bats-linux` only → a bare `[[ ]]`, a root-only assumption or a macOS path; reproduce with `npm run release -- X.Y.Z --gates-only`
 
