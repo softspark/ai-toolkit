@@ -432,3 +432,71 @@ _copy_hook_runtime_scripts(Path(sys.argv[2]))' "$TOOLKIT_DIR" "$runtime/scripts"
         [ "$status" -eq 0 ] || { echo "blocked: $path"; return 1; }
     done
 }
+
+@test "guard-config: follows links and .. to the settings file, from the session's folder" {
+    configure '{"version":1}'
+    ln -s .ai-toolkit/config.json notes.json
+    ln -s notes.json twice.json
+    ln "$PROJECT/.ai-toolkit/config.json" hard.json
+    ln -s .ai-toolkit/later/config.json fine.json
+    local path
+    for path in "$PROJECT/notes.json" "$PROJECT/twice.json" "$PROJECT/hard.json" \
+        "$PROJECT/.ai-toolkit/missing/../config.json" "$PROJECT/src/../.ai-toolkit/config.json"; do
+        guard_config "$path"
+        [ "$status" -eq 2 ] || { echo "not blocked: $path"; return 1; }
+    done
+    guard_config "$PROJECT/fine.json"
+    [ "$status" -eq 0 ]
+    cd /
+    run bash -c "echo '{\"cwd\":\"$PROJECT/.ai-toolkit\",\"tool_input\":{\"file_path\":\"config.json\"}}' | bash '$HOOKS_DIR/guard-config.sh'"
+    [ "$status" -eq 2 ]
+    # Not there yet: creating it through a link is a change too.
+    rm "$PROJECT/.ai-toolkit/config.json"
+    guard_config "$PROJECT/notes.json"
+    [ "$status" -eq 2 ]
+}
+
+@test "guard-config: blocks MCP tools that write the settings file and lets them read it" {
+    configure '{"version":1}'
+    local settings="$PROJECT/.ai-toolkit/config.json" case
+    mcp_tool() {
+        printf '{"cwd":"%s","tool_name":"mcp__files__%s","tool_input":%s}' "$PROJECT" "${1%%|*}" "${1#*|}" > "$TEST_TMP/payload"
+        run bash "$HOOKS_DIR/guard-config.sh" < "$TEST_TMP/payload"
+    }
+    for case in "write_file|{\"path\":\"$settings\",\"content\":\"{}\"}" \
+        "edit_file|{\"path\":\"$settings\",\"edits\":[]}" \
+        "move_file|{\"source\":\"$PROJECT/new.json\",\"destination\":\"$settings\"}" \
+        "move_file|{\"source\":\"$settings\",\"destination\":\"$PROJECT/old.json\"}" \
+        "move_file|{\"source\":\"$PROJECT/.ai-toolkit\",\"destination\":\"$PROJECT/old\"}" \
+        "write_files|{\"files\":[{\"path\":\"a.txt\"},{\"path\":\"$settings\"}]}" \
+        "find_and_replace|{\"filePath\":\"$settings\"}" \
+        "replace_content|{\"relative_path\":\".ai-toolkit/config.json\"}"; do
+        mcp_tool "$case"
+        [ "$status" -eq 2 ] || { echo "not blocked: $case"; return 1; }
+    done
+    for case in "read_text_file|{\"path\":\"$settings\"}" "read_multiple_files|{\"paths\":[\"$settings\"]}" \
+        "create_directory|{\"path\":\"$PROJECT/.ai-toolkit\"}" \
+        "edit_cell|{\"path\":\"a.ipynb\",\"source\":\"x = 1\\\\n.ai-toolkit/config.json\\\\n\"}" \
+        "write_file|{\"path\":\"a.md\",\"content\":\".ai-toolkit/config.json\"}"; do
+        mcp_tool "$case"
+        [ "$status" -eq 0 ] || { echo "blocked: $case"; return 1; }
+    done
+}
+
+@test "guard-config: its matcher covers MCP tools that write and not those that read" {
+    python3 - "$TOOLKIT_DIR/app/hooks.json" "$TOOLKIT_DIR/app/claude-app/hooks/hooks.json" <<'PY'
+import json
+import re
+import sys
+
+for name in sys.argv[1:]:
+    with open(name, encoding="utf-8") as handle:
+        groups = json.load(handle)["hooks"]["PreToolUse"]
+    matcher = next(g["matcher"] for g in groups if "guard-config.sh" in g["hooks"][0]["command"])
+    for tool in ("Edit", "Write", "MultiEdit", "mcp__filesystem__write_file", "mcp__filesystem__edit_file",
+                 "mcp__filesystem__move_file", "mcp__ide__create_new_file", "mcp__code__replace_content"):
+        assert re.fullmatch(matcher, tool), tool
+    for tool in ("Read", "Bash", "mcp__filesystem__read_text_file", "mcp__filesystem__list_directory"):
+        assert not re.fullmatch(matcher, tool), tool
+PY
+}

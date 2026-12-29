@@ -53,7 +53,7 @@
         ]
       },
       {
-        "matcher": "Edit|Write|MultiEdit",
+        "matcher": "Edit|Write|MultiEdit|mcp__.*(write|edit|create|move|rename|replace|insert|append|patch|copy|delete|remove).*",
         "hooks": [
           {
             "type": "command",
