@@ -179,6 +179,7 @@ class ShellReader:
         self.heredoc_line = -1
         self.line_ended = False
         self.blocks = Blocks(state, text)
+        self.last_pipe = text.rfind("|")
 
     # -- lists and pipelines -------------------------------------------------
 
@@ -610,7 +611,8 @@ class ShellReader:
         if words or command.writes or command.reads:
             cwd = self.state.cwd
             self.handler(command, self.state, self.depth)
-            if words:
+            # What the line prints at its end feeds nothing, so its files stay unread.
+            if words and (self.depth or self.pos <= self.last_pipe):
                 outputs.append(output_of(command, cwd))
         self.state.may_have_failed = self.state.may_have_failed or command.is_redirected
         self.blocks.end_command(prefix, self.pos)

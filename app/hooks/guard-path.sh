@@ -80,31 +80,31 @@ block_wrong_user() {
     exit 2
 }
 
-# check_single_path — validate one absolute path
-check_single_path() {
-    local P="$1"
-    echo "$P" | grep -qE '^/(Users|home)/' || return 0
-    local PATH_USER
-    PATH_USER=$(echo "$P" | sed 's|^/Users/||;s|^/home/||' | cut -d'/' -f1)
-    [ "$PATH_USER" = "$REAL_USER" ] && return 0
-    [ -n "$PATH_USER" ] && [ -d "${FS_ROOT}$(echo "$P" | cut -d'/' -f1-3)" ] && return 0
-    block_wrong_user "$PATH_USER"
+# home_paths — print the start of every path below /Users or /home, up to the
+# user directory. In a line of a Bash command, which starts with a lowercase
+# letter, paths stand anywhere and may be patterns; any other line is one path.
+# The number of processes does not grow with the text. In the C locale grep
+# takes any byte.
+home_paths() {
+    local LC_ALL=C
+    export LC_ALL
+    {
+        # shellcheck disable=SC2046 # the shell expands patterns to what exists
+        printf '%s\n' $(printf '%s\n' "$ALL_PATHS" | grep -E '^[a-z]' | grep -oE "/(Users|home)/[^ \"']+")
+        printf '%s\n' "$ALL_PATHS" | grep -vE '^[a-z]'
+    } | grep -E '^/(Users|home)/' | cut -d/ -f1-3
 }
 
-# Iterate without subshell (process substitution keeps exit in main shell)
-while IFS= read -r P; do
-    # Only these are checked; a long command has thousands of other lines.
-    case "$P" in */Users/*|*/home/*) ;; *) continue ;; esac
-
-    # Bash commands start with a lowercase letter — extract embedded paths
-    if echo "$P" | grep -qE '^[a-z]'; then
-        for EMBEDDED in $(echo "$P" | grep -oE '/(Users|home)/[^ "'"'"']+'); do
-            check_single_path "$EMBEDDED"
-        done
-    else
-        check_single_path "$P"
-    fi
-done <<< "$ALL_PATHS"
+case "$ALL_PATHS" in
+    */Users/*|*/home/*)
+        while IFS= read -r USER_DIR; do
+            PATH_USER="${USER_DIR#/*/}"
+            [ "$PATH_USER" = "$REAL_USER" ] && continue
+            [ -n "$PATH_USER" ] && [ -d "${FS_ROOT}${USER_DIR}" ] && continue
+            block_wrong_user "$PATH_USER"
+        done < <(home_paths)
+        ;;
+esac
 
 # guard-destructive.sh checks shell commands, including the files they write.
 [ "$PAYLOAD_KIND" = "shell" ] && exit 0

@@ -58,30 +58,39 @@ hook_command() {
     hook_json "$HOOK_COMMAND_FILTER // empty"
 }
 
-# hook_load_command — set HOOK_CWD and HOOK_COMMAND with a single jq call, for
-# guards that run before every shell command.
-# shellcheck disable=SC2034  # both are read by the script that sources this file
-hook_load_command() {
-    local fields
-    # `$(...)` cuts the line ends off the command, which stands last for that.
-    fields=$(hook_json "(.cwd // \"\"), ($HOOK_COMMAND_FILTER // \"\")")
-    HOOK_CWD="${fields%%$'\n'*}" HOOK_COMMAND=""
-    case "$fields" in *$'\n'*) HOOK_COMMAND="${fields#*$'\n'}" ;; esac
-}
-
+# The longest command the guards check. Only the command counts: JSON spells it
+# with up to six bytes for one, and other tools send whole files.
 HOOK_MAX_COMMAND_BYTES=1000000
+HOOK_MAX_INPUT_BYTES=64000000
 
-# hook_read_command_input — set INPUT from stdin; false when it is too long to
-# check in time. Reads no more than that, so the limit costs nothing itself.
-hook_read_command_input() {
+# hook_read_input — set INPUT from stdin; false when it is longer than any tool
+# call, which without a limit would be read for ever.
+hook_read_input() {
     local LC_ALL=C
     # The dot keeps `$(...)` from cutting line ends and tells that all was read.
-    INPUT=$(head -c $((HOOK_MAX_COMMAND_BYTES + 1)) && printf .)
+    INPUT=$(head -c $((HOOK_MAX_INPUT_BYTES + 1)) && printf .)
     [ -n "$INPUT" ] || return 1
     INPUT="${INPUT%.}"
-    [ "${#INPUT}" -le "$HOOK_MAX_COMMAND_BYTES" ] && return 0
-    cat >/dev/null
+    [ "${#INPUT}" -le "$HOOK_MAX_INPUT_BYTES" ] && return 0
+    # Spare the writer a broken pipe, but neither wait for it nor read without end.
+    head -c "$HOOK_MAX_INPUT_BYTES" <&0 >/dev/null 2>&1 &
     return 1
+}
+
+# hook_load_command — set HOOK_CWD and HOOK_COMMAND with a single jq call, for
+# guards that run before every shell command; false when the command is longer
+# than HOOK_MAX_COMMAND_BYTES.
+# shellcheck disable=SC2034  # both are read by the script that sources this file
+hook_load_command() {
+    local LC_ALL=C fields
+    # The dot keeps the line ends at the end of the command, which count too.
+    fields=$(hook_json "(.cwd // \"\"), (($HOOK_COMMAND_FILTER // \"\") | tostring + \".\")")
+    HOOK_CWD="${fields%%$'\n'*}" HOOK_COMMAND=""
+    case "$fields" in *$'\n'*) HOOK_COMMAND="${fields#*$'\n'}" ;; esac
+    HOOK_COMMAND="${HOOK_COMMAND%.}"
+    [ "${#HOOK_COMMAND}" -le "$HOOK_MAX_COMMAND_BYTES" ] || return 1
+    # `$(...)` cuts any number of line ends at once.
+    case "$HOOK_COMMAND" in *$'\n') HOOK_COMMAND=$(printf '%s' "$HOOK_COMMAND") ;; esac
 }
 
 hook_file_path() {

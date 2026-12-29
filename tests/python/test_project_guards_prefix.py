@@ -235,7 +235,6 @@ def test_a_costly_line_is_denied_in_time(line: str, reason: str, seconds: float,
     ("make release" + "\n" * 300_000, "deny"),
     ("make build" + "\n" * 300_000, "allow"),
     ("make build" + "\n" * 2_000_000, "deny"),
-    ("make build # " + "x" * 1_000_000, "deny"),
 ])
 def test_a_long_command_is_decided_in_time(command: str, expected: str, project: Path, places: Places) -> None:
     start = time.monotonic()

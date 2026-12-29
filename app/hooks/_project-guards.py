@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _guard_commands import CommandResolver, Segment  # noqa: E402
 from _guard_rules import (  # noqa: E402
     RULE_FILE, SELF_RULE, Rule, RuleFile, command_matches, find_rule_files, is_guard_file, load_rule_file,
-    path_matches, read_matches,
+    path_matches, read_matches, real_path,
 )
 
 # Claude Code entry points with a person who can answer a permission prompt.
@@ -153,7 +153,7 @@ def check_reads(targets: list[tuple[str, bool]], project: Project) -> list[Rule]
 def settings_keys(target: str) -> tuple[str, ...]:
     """Keys of a Claude Code settings file that can switch the guards off; () for any other file."""
     user = os.path.join(os.path.expanduser("~"), ".claude").lower()
-    for path in (os.path.normpath(target), os.path.realpath(target)):
+    for path in (os.path.normpath(target), real_path(target)):
         folder, name = os.path.split(path.lower())
         if name in SETTINGS_NAMES and os.path.basename(folder) == ".claude":
             user_file = folder in (user, os.path.realpath(user))

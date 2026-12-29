@@ -12,13 +12,16 @@
 
 # shellcheck source=_hook-io.sh
 source "$(dirname "$0")/_hook-io.sh"
-if ! hook_read_command_input; then
-    echo "BLOCKED: the command is longer than $HOOK_MAX_COMMAND_BYTES bytes, too long to check. Write the data to a file first." >&2
+if ! hook_read_input; then
+    echo "BLOCKED: the tool call is longer than $HOOK_MAX_INPUT_BYTES bytes, too long to check." >&2
     exit 2
 fi
 # shellcheck source=_project-guards.sh
 source "$(dirname "$0")/_project-guards.sh"
-hook_load_command
+if ! hook_load_command; then
+    echo "BLOCKED: the command is longer than $HOOK_MAX_COMMAND_BYTES bytes, too long to check. Write the data to a file first." >&2
+    exit 2
+fi
 COMMAND="$HOOK_COMMAND"
 
 if [ -z "$COMMAND" ]; then

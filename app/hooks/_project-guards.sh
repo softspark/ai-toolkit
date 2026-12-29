@@ -16,21 +16,32 @@ case "$PROJECT_GUARDS_DIR" in
     *) PROJECT_GUARDS_DIR=$(cd "$PROJECT_GUARDS_DIR" && pwd) ;;
 esac
 
-# True when a rule file exists between a directory and its git root.
+# The last path without rules and the directory where its search ended.
+PROJECT_GUARDS_CLEAN="" PROJECT_GUARDS_CLEAN_END=""
+
+# True when a rule file exists between a directory and its git root. A command
+# may name thousands of files, so what lies above the last one is not read again.
 _project_guards_near() {
-    local dir="$1"
+    local dir="$1" start
     case "$dir" in
         '') return 1 ;;
         /*) ;;
         *) return 0 ;; # not absolute: let the engine find out
     esac
+    [ -d "$dir" ] || dir="${dir%/*}"
+    [ -n "$dir" ] || dir="/"
+    start="$dir"
     while [ "$dir" != "$HOME" ]; do
+        case "$PROJECT_GUARDS_CLEAN/" in
+            "$dir"/*) case "$dir/" in "$PROJECT_GUARDS_CLEAN_END"/*) return 1 ;; esac ;;
+        esac
         [ -e "$dir/.claude/guards.json" ] || [ -L "$dir/.claude/guards.json" ] && return 0
-        [ -e "$dir/.git" ] && return 1
-        [ "$dir" = "/" ] && return 1
+        [ -e "$dir/.git" ] && break
+        [ "$dir" = "/" ] && break
         dir="${dir%/*}"
         [ -n "$dir" ] || dir="/"
     done
+    PROJECT_GUARDS_CLEAN="$start" PROJECT_GUARDS_CLEAN_END="${dir%/}"
     return 1
 }
 

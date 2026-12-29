@@ -10,6 +10,7 @@ Used by _project-guards.py.
 from __future__ import annotations
 
 import fnmatch
+import functools
 import json
 import os
 import re
@@ -179,7 +180,23 @@ def load_rule_file(path: str) -> RuleFile:
     return RuleFile(path, root, rules, errors)
 
 
-def find_rule_files(start: str) -> list[str]:
+# A command may name thousands of files, mostly in the same few directories, and
+# on a mounted disk every look at one takes long.
+_real_folder = functools.lru_cache(maxsize=None)(os.path.realpath)
+
+
+@functools.lru_cache(maxsize=None)
+def real_path(path: str) -> str:
+    """`os.path.realpath` that resolves each directory once."""
+    folder, name = os.path.split(path)
+    if not folder or name in ("", ".", ".."):
+        return os.path.realpath(path)
+    found = os.path.join(_real_folder(folder), name)
+    return os.path.realpath(found) if os.path.islink(found) else found
+
+
+@functools.lru_cache(maxsize=None)
+def find_rule_files(start: str) -> tuple[str, ...]:
     """Rule files from `start` up to the root of its git work tree.
 
     $HOME is never a project: ~/.claude holds user-level configuration.
@@ -195,7 +212,7 @@ def find_rule_files(start: str) -> list[str]:
         if parent == directory or os.path.lexists(os.path.join(directory, ".git")):
             break
         directory = parent
-    return found
+    return tuple(found)
 
 
 # -- matching ----------------------------------------------------------------
@@ -211,7 +228,7 @@ def _relative(rule: Rule, root: str, target: str) -> tuple[str, list[str]]:
     """Pattern and target below the same directory, the target as written and with symlinks resolved."""
     if rule.path.startswith(HOME_PREFIX):
         root = os.path.expanduser("~")
-    pairs = ((os.path.normpath(target), root), (os.path.realpath(target), os.path.realpath(root)))
+    pairs = ((os.path.normpath(target), root), (real_path(target), real_path(root)))
     return rule.path.removeprefix(HOME_PREFIX), [os.path.relpath(path, base) for path, base in pairs]
 
 
@@ -247,7 +264,7 @@ def is_guard_file(target: str, removed: bool) -> bool:
     if UNSURE in target:
         return True
     rule_folder, rule_name = os.path.split(RULE_FILE)
-    for path in (os.path.normpath(target), os.path.realpath(target)):
+    for path in (os.path.normpath(target), real_path(target)):
         folder, name = os.path.split(path)
         if name.lower() == rule_name and os.path.basename(folder).lower() == rule_folder and os.path.lexists(path):
             return True
