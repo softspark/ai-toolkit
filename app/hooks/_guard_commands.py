@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from _guard_args import CHANGERS, NAME_ONLY, after_options, option_values, positionals, read_files, removed_files, written_files
 from _guard_make import DOUBTFUL, certain_variables
 from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple
-from _guard_state import PART, UNCERTAIN, UNSURE, WORDS, Choices, State, TooDeep, is_open, plain
+from _guard_state import PART, UNCERTAIN, UNSURE, WORDS, Choices, State, TooDeep, is_open, plain, split_later
 
 GIT_TIMEOUT_SECONDS = 5
 MAX_GLOB_MATCHES = 1000
@@ -294,7 +294,8 @@ class CommandResolver:
     def _nested(self, text: str, stdin: Output, state: State, depth: int) -> None:
         if UNSURE in text:
             raise TooDeep("command runs text that only the shell knows")
-        ShellReader(text, state, self._handle, depth + 1).run(stdin)
+        # Read as shell text, a value can close the quotes around it and bring more words.
+        ShellReader(split_later(text), state, self._handle, depth + 1).run(stdin)
 
     def _reaches(self, argv: list[str], rest: list[str], state: State) -> bool:
         """Whether `rest`, the end of argv, is for certain where the inner command starts.
@@ -368,7 +369,7 @@ class CommandResolver:
             state = state.copy()
         self._added = 0
         if program == "xargs" and rest:
-            added = stdin.text.split()
+            added = split_later(stdin.text).split()
             self._added, rest = len(added), rest + added
         return rest, state
 
@@ -425,6 +426,8 @@ class CommandResolver:
             raise TooDeep("command sets a variable that only the shell knows")
         if "[" in name:
             state.set_array(name.partition("[")[0], None)
+        elif separator and name.endswith("+"):
+            state.append(name[:-1], value)
         elif separator:
             state.set_scalar(name, [value])
 

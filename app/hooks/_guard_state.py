@@ -183,6 +183,10 @@ class State:
         self.variables[name] = ([UNSURE] if name + ARRAY in self.variables
                                 else [value.translate(_AS_PART) for value in values])
 
+    def append(self, name: str, value: str) -> None:
+        """`name+=value`; what a name held that this line did not set is not known."""
+        self.set_scalar(name, [before + value for before in self.variables.get(name) or [PART]])
+
     def is_directory_certain(self) -> bool:
         """False when an earlier `cd` may have failed, not run or gone elsewhere."""
         return self.moved_in is None or self.moved_in == self.flow.step

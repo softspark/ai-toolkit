@@ -34,8 +34,10 @@ EXPANDS = re.compile(r"[$`{*?\[(]")
 COUNTED = re.compile(r"\$\{(?:#[A-Za-z0-9_@*\[\]]*|[?$!-])\}")
 # zsh changes how a value is split with a sign in front of its name.
 ZSH_FLAG = re.compile(r"\$[=~^]+(?=[A-Za-z_{])")
-# Gives numbers or single letters.
-RANGE = re.compile(r"\{(?:[-+0-9]+\.\.[-+0-9]+|[A-Za-z]\.\.[A-Za-z])(?:\.\.[-+0-9]+)?\}")
+# A word with one plain range, `x{1..3}`; larger ones and other forms are not written out.
+RANGE = re.compile(r"([\w./:=@%+-]*)\{(?:([0-9]{1,9})\.\.([0-9]{1,9})|([a-z])\.\.([a-z])|([A-Z])\.\.([A-Z]))\}"
+                   r"([\w./:=@%+-]*)", re.ASCII)
+MAX_RANGE = 100
 OPERATOR = re.compile(r"&&|\|\||\|&|;;&|;;|;&")
 WORD_BREAK = r"(?=[\s;|&<>()]|\\\n|$)"
 KEYWORD = re.compile(r"(?:if|then|elif|else|fi|while|until|for|select|do|done|case|esac|function|coproc|time|[!{}])"
@@ -169,6 +171,24 @@ def trim(value: str, operator: str, pattern: str) -> str:
             if fnmatch.fnmatchcase(value[cut:], pattern):
                 return value[:cut]
     return value
+
+
+def range_words(source: str) -> list[str] | None:
+    """The words a small range in braces stands for, None for anything else."""
+    match = RANGE.fullmatch(source)
+    if match is None:
+        return None
+    before, *ends, after = match.groups()
+    first, last = [end for end in ends if end is not None]
+    is_number = first.isdigit()
+    start, stop = (int(first), int(last)) if is_number else (ord(first), ord(last))
+    if abs(stop - start) >= MAX_RANGE:
+        return None
+    # A leading zero gives every number the same width.
+    width = max(len(first), len(last)) if any(len(end) > 1 and end[0] == "0" for end in (first, last)) else 0
+    step = 1 if stop >= start else -1
+    return [before + (str(number).zfill(width) if is_number else chr(number)) + after
+            for number in range(start, stop + step, step)]
 
 
 class ShellReader:
@@ -490,6 +510,9 @@ class ShellReader:
         elif appends:
             command.literal = False
             before = command.assignments.get(name) or self.state.variables.get(name) or []
+            # A name this line did not set may hold something already.
+            mark = "" if name in command.assignments or name in self.state.variables else WORDS
+            values = [mark + value for value in values[:1]] + values[1:]
             values = [*before, *values] if is_array else ["".join([*before[:1], *values]), *before[1:]]
         command.assignments[name] = values
         if is_array or index is not None:
@@ -628,7 +651,7 @@ class ShellReader:
 
     def _word(self) -> list[str]:
         """Read one word; unquoted expansions may turn it into several."""
-        fields, empty = [""], True
+        fields, empty, start = [""], True, self.pos
         # For each open `{`, whether a separator followed it; a list in braces becomes several words.
         braces: list[bool] = []
         is_list = False
@@ -671,8 +694,9 @@ class ShellReader:
             empty = empty and self.pos == before
         if fields == [""] and empty:
             return []
-        if is_list and not RANGE.fullmatch(fields[0]):
-            fields[-1] += WORDS
+        if is_list:
+            written_out = range_words(self.text[start:self.pos])
+            fields = written_out or [*fields[:-1], fields[-1] + WORDS]
         if fields[0] == "~" or fields[0].startswith("~/"):
             fields[0] = os.path.expanduser("~") + fields[0][1:]
         return fields
@@ -798,6 +822,8 @@ class ShellReader:
             return self.state.choices.pick((self.text, start, "index"), [values[place:place + 1] or [""]
                                                                          for place in sorted(places)])
         found = self._parameter(values, rest, unknown)
+        if values is not None and not any(values) and re.match(":?=", rest):
+            self.state.set_scalar(name.group(), found)
         if values and rest[:2] in (":-", ":=") and ("$" in "".join(values) or is_open("".join(values))):
             # A value that is not known here may be empty.
             return self.state.choices.pick((self.text, start, "default"), [found, [rest[2:]]])
@@ -822,7 +848,10 @@ class ShellReader:
             # A name not set in this line may still have a value.
             return [unknown[0] + word] if values is None else [word] if is_empty else values
         if sign[-1] == "+":
-            return [""] if values is not None and is_empty else [word]
+            if values is None or (sign[0] == ":" and is_open("".join(values))):
+                # Without a value it gives nothing.
+                return [PART + word]
+            return [""] if is_empty else [word]
         if values is None or sign[-1] == "?" or any(len(value) > MAX_TRIM_LENGTH for value in values):
             return values or [unknown]
         return [(PART if is_open(value) else "") + trim(value, sign, word) for value in values]

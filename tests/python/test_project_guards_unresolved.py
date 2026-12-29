@@ -9,12 +9,17 @@ Run: npm run test:py
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from test_project_guards import Places, bash, decision, git, places, rule, write_rules  # noqa: F401
+from test_project_guards import HOOKS, Places, bash, decision, git, places, rule, write_rules  # noqa: F401
+
+sys.path.insert(0, str(HOOKS))
+import _guard_shell  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -88,7 +93,7 @@ def test_an_unresolved_subcommand_may_push_any_branch(command: str, expected: st
     "make \"{build,release}\"", "make \\$T", "make \\{build,release\\}", "f() { make '$1'; }; f release",
     "git stash '$ACTION'", "tool '$OPTION'",
     # braces that are no list, and ranges, which give numbers or letters only
-    "make {}", "make {build}", "make {build,release", "make a}b,c{", "make {1..3}", "for i in {1..3}; do make $i; done",
+    "make {}", "make {build}", "make {build,release", "make a}b,c{", "make {1..3}", "for i in {1..3}; do make $i; done", "make {a..c}", "make x{1..3}",
     # numbers only
     "make $?", "make $#", "make ${#T}", "make $$", "make $((1 + N))",
 ])
@@ -144,6 +149,73 @@ def test_unless_needs_every_word_written_out(command: str, expected: str, projec
 ])
 def test_a_default_value_is_still_checked(command: str, project: Path, places: Places) -> None:  # noqa: F811
     assert decided(command, project, places) == "deny"
+
+
+# -- values that depend on what the name held before --------------------------------
+
+@pytest.mark.parametrize(("command", "expected"), [
+    # adding to a name this line did not set
+    ("T+=lease; make \"$T\"", "deny"), ("export T+=lease; make \"$T\"", "deny"), ("C+=(build); make \"${C[@]}\"", "deny"),
+    ("T=re; T+=lease; make $T", "deny"), ("T=re; export T+=lease; make $T", "deny"), ("T=bu; T+=ild; make $T", "allow"),
+    ("T=bu; export T+=ild; make $T", "allow"), ("T=; T+=build; make $T", "allow"), ("C=(lint); C+=(build); make \"${C[@]}\"", "allow"),
+    # a condition on one: any of both results
+    ("make \"re${T:+build}lease\"", "deny"), ("make \"re${T+build}lease\"", "deny"), ("make \"${T:-build}\"", "deny"),
+    ("make \"${T-build}\"", "deny"), ("make \"${T:=build}\"", "deny"), ("make \"${T=build}\"", "deny"), ("make \"${T:?no}\"", "deny"),
+    ("make \"${T?no}\"", "deny"), ("T=$U; make \"re${T:+build}lease\"", "deny"), ("T=$U; make \"${T:-build}\"", "deny"),
+    # on a known one the result is known
+    ("T=x; make \"re${T:+build}lease\"", "allow"), ("T=; make \"re${T:+build}lease\"", "deny"), ("T=; make \"${T:-build}\"", "allow"),
+    ("T=; make \"x${T+build}\"", "allow"), ("T=$U; make \"re${T+x}lease\"", "allow"), ("T=build; make \"${T:?no}\"", "allow"),
+    ("T=; : ${T:=release}; make $T", "deny"), ("T=; : ${T:=build}; make $T", "allow"), ("T=build; : ${T:=release}; make $T", "allow"),
+])
+def test_what_a_name_held_before_counts(command: str, expected: str, project: Path, places: Places) -> None:  # noqa: F811
+    assert decided(command, project, places) == expected
+
+
+# -- quotes around a value hold only until the text is read again --------------------
+
+@pytest.mark.parametrize("command", [
+    "eval \"make VERSION=\\\"$V\\\" build\"", "eval \"make VERSION='$V' build\"", "sh -c \"make VERSION='$V' build\"",
+    "bash -c \"make VERSION=\\\"$V\\\" build\"", "ssh box \"make VERSION='$V' build\"", "trap \"make V='$V' build\" EXIT",
+    "env -S \"make V='$V' build\"", "su -c \"make V='$V' build\"", "echo \"make V='$V' build\" | bash",
+    "bash <<< \"make V='$V' build\"", "bash <<EOF\nmake V=\"$V\" build\nEOF", "echo \"V=$V\" | xargs make build",
+    "bash -c \"bash -c \\\"make V='$V' build\\\"\"",
+])
+def test_quotes_do_not_hold_in_text_a_shell_reads_again(command: str, project: Path,
+                                                        places: Places) -> None:  # noqa: F811
+    assert decided(command, project, places) == "deny"
+
+
+@pytest.mark.parametrize("command", [
+    "bash -c 'make VERSION=\"$V\" build'", "bash -c 'make VERSION=\"$1\" build' _ \"$V\"", "eval 'make VERSION=\"$V\" build'",
+    "bash <<'EOF'\nmake V=\"$V\" build\nEOF", "V=1.2; eval \"make VERSION='$V' build\"", "bash -c \"cd '$DIR' && ls\"",
+])
+def test_a_value_that_only_the_inner_shell_fills_in_stays_one_word(command: str, project: Path,
+                                                                   places: Places) -> None:  # noqa: F811
+    assert decided(command, project, places) == "allow"
+
+
+# -- ranges ----------------------------------------------------------------------------
+
+@pytest.mark.parametrize("line", [
+    "{a..c}", "{c..a}", "x{1..3}y", "{3..1}", "{08..11}", "{1..010}", "{A..C}", "V={1..2}", "{5..5}",
+])
+@pytest.mark.parametrize("shell", ["bash", "zsh"])
+def test_a_small_range_is_written_out_like_the_shell_does(shell: str, line: str) -> None:
+    if shutil.which(shell) is None:
+        pytest.skip(f"{shell} is not installed")
+    result = subprocess.run([shell, "-c", f"echo {line}"], capture_output=True, text=True, check=True, timeout=10)
+    assert _guard_shell.range_words(line) == result.stdout.split()
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    ("make {a..c}", "deny"), ("make {c..a}", "deny"), ("for t in {a..c}; do make $t; done", "deny"), ("make {d..f}", "allow"),
+    ("make {1..100}", "allow"), ("make {1..101}", "deny"), ("make {a..e..2}", "deny"), ("make {1..$N}", "deny"),
+    ("make {A..z}", "deny"), ("make \"{a..c}\"", "allow"),
+])
+def test_a_range_may_name_a_target(command: str, expected: str, tmp_path: Path, places: Places) -> None:  # noqa: F811
+    (tmp_path / ".claude").mkdir()
+    write_rules(tmp_path, rule(command="make b"))
+    assert decided(command, tmp_path, places) == expected
 
 
 # -- GIT_DIR names the repository, not the directory -------------------------------------
