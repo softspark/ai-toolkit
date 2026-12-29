@@ -11486,7 +11486,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.5.0"
+version: "1.5.1"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -11618,9 +11618,11 @@ value that lifts the rule:
 | Command | Result |
 |---|---|
 | `make release VERSION=1.2.3 DRY_RUN=1`, `make DRY_RUN=1 release` | allowed |
-| `DRY_RUN=1 make release`, `env DRY_RUN=1 make release` | allowed |
-| `make -C api -f Makefile -j4 release DRY_RUN=1` | allowed |
+| `make -j4 release DRY_RUN=1`, `make DRY_RUN=1 clean release` | allowed |
+| `cd <project root> && make release DRY_RUN=1`, `make -C <project root> release DRY_RUN=1` | allowed |
 | `make release`, `make release DRY_RUN=0`, `make release DRY_RUN=` | denied |
+| `DRY_RUN=1 make release`, `env DRY_RUN=1 make release` | denied: a plain `DRY_RUN = 0` in the makefile wins |
+| `make -f other.mk release DRY_RUN=1`, `make -C api release DRY_RUN=1` | denied: another makefile |
 | `make release dry_run=1`, `make release VERSION="1.2.3 DRY_RUN=1"` | denied: another variable |
 
 Names and values are compared exactly, letter case included. A value is made of
@@ -11629,13 +11631,31 @@ have their value. The rule is lifted for the whole pattern, so
 `make release*` also lets `make release-panel DRY_RUN=1` through. Other rules
 that match the same command still apply.
 
+**Condition for using `unless`.** The guard does not read the makefile. Use
+`unless` only when the makefile in the project root, with everything it includes:
+
+- has no `override` for the variable. `override DRY_RUN = 0` beats
+  `make release DRY_RUN=1`, so the guard would let a real release through;
+- really makes no release with that value, also in the scripts it calls, and
+  refuses values it does not know.
+
+Whoever can change the makefile can change what the dry run does, so review such
+changes, or protect the file with a `path` rule.
+
 **Any doubt keeps the rule in force:**
 
-- the variable is given more than once with different values, on the command
-  line, before the command, or earlier in the same line (`export DRY_RUN=0; …`),
-  or the session's environment has another value;
-- it is set only by an earlier command (`export DRY_RUN=1; make release`) or
-  only in the session's environment. Write it in the make command itself;
+- the variable is not an argument of make: `DRY_RUN=1 make release`,
+  `env DRY_RUN=1 make release`, `export DRY_RUN=1; make release`, or only the
+  session's environment has it;
+- it is given more than once with different values, on the command line, before
+  the command, or earlier in the same line (`export DRY_RUN=0; …`), or the
+  session's environment has another value;
+- make does not certainly run in the directory that holds `.claude/guards.json`:
+  `make -C api`, `cd api && make …`, `cd "$DIR" && make …`, or `cd dir; make …`,
+  where the `cd` may have failed. Join them with `&&`. In a session whose
+  project is the main checkout, this also denies a dry run in a worktree;
+- make reads another makefile: any `-f` (also `-f Makefile`), `-I`, `--eval`,
+  or `MAKEFILES`;
 - any word of the command holds `$`, a backtick, `(`, `{`, `*`, `?` or `[`, also in
   quotes and also when the guard could work it out: `DRY_RUN=$D`,
   `VERSION=$(cat version)`. Write the values out;
@@ -11644,22 +11664,19 @@ that match the same command still apply.
 - the command line mentions `MAKEFLAGS`, `GNUMAKEFLAGS`, `MFLAGS`,
   `MAKEOVERRIDES` or `MAKEFILES`, or the session has one of them set, even as
   `MAKEFLAGS=-j8`;
-- make gets an option other than `-C`, `-f`, `-j`, `-B`, `-i`, `-k`, `-n`, `-s`,
-  `-S`, `-w` and their long forms, for example `-e`, `--eval` or `--`, or
-  reads its makefile from stdin (`-f -`);
+- make gets an option other than `-C`, `-j`, `-B`, `-i`, `-k`, `-n`, `-s`,
+  `-S`, `-w` and their long forms, for example `-e` or `--`;
 - the command runs through `eval`, `sh -c`, `xargs`, `sudo`, `find -exec`,
   `env -i`, `env -u`, `env -S`, `uv run`, a container or `ssh`, or inside
-  `( … )`, `{ …; }` or `$( … )`. `env NAME=value`, `time`, `nohup`, `nice`,
+  `( … )`, `{ …; }`, a function or `$( … )`. `env NAME=value`, `time`, `nohup`, `nice`,
   `timeout` and `command` are fine;
 - the line defines an alias or a function called `make`.
 
 **Which value make uses.** An assignment on the command line beats the
-environment, also with `make -e`, and the last one on the command line wins.
-The environment beats only `?=` in the makefile: with `DRY_RUN = 0` in the
-makefile, `DRY_RUN=1 make release` is a real release, and the guard does not read
-the makefile. Before adding `unless`, check that the makefile declares the
-variable with `?=` or not at all, without `override`, and refuses values it does
-not know.
+environment, also with `make -e`, and a plain assignment in the makefile. The
+last one on the command line wins, and it holds for every goal of that call. Each
+make call is checked on its own: `make release DRY_RUN=1; make release` is denied.
+The environment beats only `?=` in the makefile.
 
 **Older versions.** ai-toolkit up to 6.10.0 does not know `unless` and treats the
 file as invalid, which blocks every shell command and file edit in the project.
@@ -11840,8 +11857,8 @@ misses:
 
 - what a script or Makefile target does inside (`./ship.sh` that calls
   `make deploy`), so give wrappers their own rule;
-- what a makefile does with a variable that `unless` names: `DRY_RUN = 0` or
-  `override` in it, an included file, or a recipe that ignores the value. The
+- what a makefile does with a variable that `unless` names: `override DRY_RUN = 0`
+  in it or in an included file, or a recipe that ignores the value. The
   same goes for a similarly named variable (`RELEASE_DRY_RUN`) that a script reads;
 - another program in the place of make: a changed `PATH`, a function or alias
   from the shell profile, or a sourced file that sets `MAKEFLAGS`;

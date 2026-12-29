@@ -12,10 +12,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **A project guard rule can depend on make variables.** `"unless": {"DRY_RUN": "1"}` in
-  `.claude/guards.json` lifts a `make` rule when the variable certainly has that value, so a
-  project can allow `make release DRY_RUN=1` and still refuse the real release. Any doubt
-  keeps the rule: conflicting values, `$(...)`, `$VAR`, `:=` and its relatives, `MAKEFLAGS`,
-  `xargs`, `eval`, `sh -c`. Rules without the key decide as before. Up to 6.10.0 the key makes
+  `.claude/guards.json` lifts a `make` rule when that value is certainly given as an argument
+  of make in the project root, so a project can allow `make release DRY_RUN=1` and still
+  refuse the real release. Any doubt keeps the rule: a value only in the environment,
+  another makefile or directory, conflicting values, `$(...)`, `$VAR`, `:=` and its
+  relatives, `MAKEFLAGS`, `xargs`, `eval`, `sh -c`. The guard does not read the makefile,
+  so it must not `override` the variable. Rules without the key decide as before. Up to 6.10.0 the key makes
   the file invalid, which blocks all commands in the project: update every machine first.
   See `kb/procedures/sop-project-guard-rules.md`.
 
