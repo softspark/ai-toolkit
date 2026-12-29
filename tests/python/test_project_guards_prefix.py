@@ -217,6 +217,8 @@ def test_the_last_of_256_ways_is_checked(project: Path, places: Places) -> None:
     # 256 ways through a long script: the time budget of 3 seconds ends it
     ("\n".join([*(f"if a; then v{number}=1; fi" for number in range(8)), *["echo $v1 | grep x"] * 3000]),
      "took longer than", 6),
+    # a long script as such: the shell part of the hook must not eat the time either
+    ("\n".join(["echo $v1 | grep x"] * 100000 + ["make release"]), "", 8),
     # the number of ways is known before they are built
     ("for d in " + " ".join(f"d{number}" for number in range(20000)) + "; do cd $d; done", "too many ways", 3),
 ])
@@ -257,6 +259,7 @@ def test_a_value_built_in_a_loop_counts_only_where_it_is_used(command: str, expe
     "C=(make x release); unset 'C[1]'; \"${C[@]}\"", "declare -a C=(-s release); make \"${C[@]}\"",
     "C=(build release); make ${C[1]}", "C=(build release); make ${C[2]}", "C=(build release); make ${C[-1]}",
     "i=1; C=(build release); make ${C[$i]}", "T=build; unset T; make ${T:-release}",
+    "T=release; T=build unset T; make $T",
     "T=$X; make ${T:-release}", "T=$X; ${T:-make} release",
     "C[1]=release; T=${C[1]}; make $T", "C[1]=xrelease; T=${C[1]#x}; make $T",
     "C[1]=DRY_RUN=0; make release DRY_RUN=1 ${C[1]}", "C[1]=prod.secrets; tee ${C[1]}", "C[1]=x; eval \"${C[1]}\"",

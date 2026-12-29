@@ -54,6 +54,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   256 ways, takes longer than 3 seconds to check or has a separator in an array index is denied,
   not checked in part. What the rules still miss is listed in
   `kb/procedures/sop-project-guard-rules.md`.
+- **The guards read a very long command in seconds.** Before, bash needed 8 seconds for 20,000
+  lines and minutes for 100,000, long enough for an editor to stop the hook.
 - **A release no longer passes with a `doctor` warning.** The `smoke-install` gate now also
   runs `ai-toolkit install` and `ai-toolkit doctor` from the packed release candidate and
   fails unless doctor ends with `Errors: 0 | Warnings: 0`. Before, it only checked

@@ -69,7 +69,8 @@ hook_load_command() {
     case "$fields" in *$'\n'end) fields="${fields%end}" ;; *) return ;; esac
     HOOK_CWD="${fields%%$'\n'*}"
     HOOK_COMMAND="${fields#*$'\n'}"
-    while [ "${HOOK_COMMAND%$'\n'}" != "$HOOK_COMMAND" ]; do
+    # Bash takes minutes to find that a long text has no line end to cut, so look first.
+    while [ "${HOOK_COMMAND: -1}" = $'\n' ]; do
         HOOK_COMMAND="${HOOK_COMMAND%$'\n'}"
     done
 }

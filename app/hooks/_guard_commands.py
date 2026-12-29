@@ -356,8 +356,9 @@ class CommandResolver:
                 self._declare(word, state)
         elif program == "unset":
             for word in argv[1:]:
-                state.variables.pop(word, None)
-                self._declare(word, state)
+                # `T=x unset T` brings an earlier value back.
+                if word.partition("[")[0] in state.variables:
+                    state.variables[word.partition("[")[0]] = [UNSURE]
         elif program == "eval":
             self._nested(" ".join(argv[1:]), stdin, state, depth)
         elif program == "trap":
