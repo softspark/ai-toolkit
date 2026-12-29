@@ -6,6 +6,7 @@
 Follows the directory and the variables through branches, loops, functions and
 parts that run in a process of their own. Where it is open what ran, every
 outcome is one option of `Choices`, and the line is read once per combination.
+What is not worth following becomes `UNSURE`, which every rule takes as a match.
 Used by _guard_shell.py and _guard_commands.py.
 """
 
@@ -20,9 +21,12 @@ from typing import TypeVar
 MAX_NESTED = 5000
 # A line that may run in more ways than this is refused, not checked in part.
 MAX_READINGS = 256
-# So is a loop that ends its passes in more states than this.
-MAX_LOOP_ENDS = 8
+# After this many different passes of a loop, what they change is UNSURE.
+MAX_LOOP_ENDS = 4
+# Stands for text only the shell knows; a private character no real command has.
+UNSURE = "\ue000"
 UNCERTAIN = -1
+TOO_MANY_WAYS = "command may run in too many ways to check"
 Option = TypeVar("Option")
 
 
@@ -43,8 +47,13 @@ class Choices:
         for option in options:
             if option not in distinct:
                 distinct.append(option)
-        if len(distinct) > 1:
-            self._sizes[key] = max(len(distinct), self._sizes.get(key, 0))
+            if len(distinct) > MAX_READINGS:
+                raise TooDeep(TOO_MANY_WAYS)
+        if len(distinct) > self._sizes.get(key, 1):
+            self._sizes[key] = len(distinct)
+            if math.prod(self._sizes.values()) > MAX_READINGS:
+                # Some of the ways only would leave the others unchecked.
+                raise TooDeep(TOO_MANY_WAYS)
         return distinct[self._picked.get(key, 0) % len(distinct)]
 
     def readings(self) -> Iterator[None]:
@@ -60,9 +69,6 @@ class Choices:
 
     def _combinations(self) -> Iterator[frozenset[tuple[Hashable, int]]]:
         keys = list(self._sizes)
-        if math.prod(self._sizes.values()) > MAX_READINGS:
-            # Some of the ways only would leave the others unchecked.
-            raise TooDeep("command may run in too many ways to check")
         for numbers in itertools.product(*(range(self._sizes[key]) for key in keys)):
             yield frozenset((key, number) for key, number in zip(keys, numbers) if number)
 
@@ -133,6 +139,8 @@ class State:
     moved_in: int | None = None
     flow: Flow = field(default_factory=Flow)
     choices: Choices = field(default_factory=Choices)
+    # True after a `cd` that may have failed, until the line it is in has counted both directories.
+    may_have_stayed: bool = False
 
     def copy(self) -> State:
         return replace(self, variables=dict(self.variables))
@@ -271,13 +279,13 @@ class Blocks:
             line.piped = False
         if operator in ("&&", "||"):
             self._end_part()
-            # A `cd` that failed left the shell where it was.
-            options = line.passed if operator == "&&" else [*line.failed, line.part]
+            # A `cd` that failed left the shell where the chain began.
+            options = line.passed if operator == "&&" else [*line.failed, line.start]
             if options:
                 self._choose((position, "part"), options)
             line.operator, line.part = operator, Snapshot.of(self._state)
             return
-        if line.operator:
+        if line.operator or self._state.may_have_stayed:
             self._end_part()
             self._choose((position, "chain"), [*line.passed, *line.failed] or [Snapshot.of(self._state)])
         self._start_line()
@@ -286,6 +294,8 @@ class Blocks:
         """Sort the state after one part of a chain by whether the chain goes on from it."""
         line, reached = self._line, self._reached()
         fails = [] if self.assigned else reached
+        if self._state.may_have_stayed:
+            fails, self._state.may_have_stayed = [*fails, line.part], False
         if line.operator == "&&":
             line.passed, line.failed = reached, [*line.failed, *fails]
         elif line.operator == "||":
@@ -356,11 +366,24 @@ class Blocks:
         new = [end for end in reached if end != block.before and end not in ends]
         if not new:
             return
-        if len(ends) == MAX_LOOP_ENDS:
-            raise TooDeep("command has a loop that changes something in every pass")
+        if len(ends) >= MAX_LOOP_ENDS:
+            new = [self._blurred([block.before, *ends, *new])]
+            if new[0] in ends:
+                return
         ends += new
         # The start of the loop was already read without this one.
         self._state.choices.pick((self._text, (block.key, "loop")), [block.before, *ends])
+
+    @staticmethod
+    def _blurred(states: list[Snapshot]) -> Snapshot:
+        """One state for all: every variable they disagree on is UNSURE."""
+        first = states[0]
+        if any((state.cwd, state.previous) != (first.cwd, first.previous) for state in states):
+            raise TooDeep("command has a loop that keeps changing the directory")
+        names = dict.fromkeys(name for state in states for name in state.variables)
+        variables = {name: first.variables[name] if all(state.variables.get(name) == first.variables.get(name)
+                                                        for state in states) else [UNSURE] for name in names}
+        return replace(first, moved_in=UNCERTAIN, errexit=False, variables=variables)
 
     def matched(self, is_any: bool) -> None:
         """A `case` branch starts; with the pattern `*` one of the branches always runs."""

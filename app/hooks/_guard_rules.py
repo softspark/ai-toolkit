@@ -18,6 +18,7 @@ from typing import Any
 
 from _guard_commands import Segment, git_path, push_destinations, seen_branches
 from _guard_sql import psql_may_write
+from _guard_state import UNSURE
 
 RULE_FILE = os.path.join(".claude", "guards.json")
 SCHEMA_VERSION = 1
@@ -215,6 +216,8 @@ def _relative(rule: Rule, root: str, target: str) -> tuple[str, list[str]]:
 
 
 def path_matches(rule: Rule, root: str, target: str) -> bool:
+    if UNSURE in target:
+        return True
     pattern, names = _relative(rule, root, target)
     regex = _path_regex(pattern)
     return any(regex.fullmatch(name) for name in names)
@@ -222,8 +225,8 @@ def path_matches(rule: Rule, root: str, target: str) -> bool:
 
 def read_matches(rule: Rule, root: str, target: str, walks: bool) -> bool:
     """True when reading the target shows a file that nobody but the user may read."""
-    if rule.access != "any":
-        return False
+    if rule.access != "any" or UNSURE in target:
+        return rule.access == "any"
     pattern, names = _relative(rule, root, target)
     regex = _path_regex(pattern)
     fixed = re.split(r"[*?]", pattern.lower())[0]
@@ -241,6 +244,8 @@ def is_guard_file(target: str, removed: bool) -> bool:
 
     `removed` also covers taking away a directory that holds them.
     """
+    if UNSURE in target:
+        return True
     rule_folder, rule_name = os.path.split(RULE_FILE)
     for path in (os.path.normpath(target), os.path.realpath(target)):
         folder, name = os.path.split(path)
@@ -254,8 +259,19 @@ def is_guard_file(target: str, removed: bool) -> bool:
     return False
 
 
+def _may_become(program: str, words: list[str], wanted: list[str]) -> bool:
+    """Whether words that only the shell knows leave the rule possible."""
+    # `git commit $message` is a commit whatever the message holds.
+    if program == "git" and wanted and UNSURE not in words[0]:
+        return fnmatch.fnmatchcase(words[0], wanted[0])
+    return True
+
+
 def _argv_matches(pattern: str, segment: Segment) -> bool:
+    """True when the command is the one the rule names, or may be it for all that can be told."""
     program, *wanted = pattern.split()
+    if UNSURE in segment.argv[0]:
+        return True
     if "/" in program:
         script = os.path.normpath(os.path.join(segment.cwd, segment.argv[0]))
         if not fnmatch.fnmatchcase(script, "*/" + program.removeprefix("./")):
@@ -263,6 +279,8 @@ def _argv_matches(pattern: str, segment: Segment) -> bool:
     elif not fnmatch.fnmatchcase(os.path.basename(segment.argv[0]), program):
         return False
     words = list(segment.argv[1:])
+    if any(UNSURE in word for word in words) and _may_become(program, words, wanted):
+        return True
     # The subcommand has a fixed place: `git log commit` is not a commit, and
     # `docker compose exec app npm run build` is not a `docker compose build`.
     fixed = 1 if program == "git" else 0
@@ -303,6 +321,8 @@ def _branch_matches(rule: Rule, root: str, segment: Segment) -> bool:
         same = _same_repository(segment.cwd, root)
         if same is not True:
             return same is None
+    if UNSURE in "".join(segment.argv[:2]):
+        return True
     is_push = segment.argv[:2] == ("git", "push")
     for branch in push_destinations(segment) if is_push else seen_branches(segment):
         if branch is None:
@@ -335,6 +355,8 @@ def _is_lifted(rule: Rule, root: str, segment: Segment) -> bool:
     override the variable.
     """
     given = segment.variables
+    if any(UNSURE in word for word in segment.argv):
+        return False
     return (bool(rule.unless) and given is not None
             and all(given.get(name) == {value} for name, value in rule.unless.items())
             and os.path.realpath(segment.cwd) == os.path.realpath(root))
@@ -349,6 +371,8 @@ def command_matches(rule: Rule, root: str, segment: Segment) -> bool:
             return False
     if rule.container and not _any_matches((segment.container or "",), rule.container):
         return False
+    if UNSURE in "\n".join([*segment.argv, segment.stdin]):
+        return not rule.branch or _branch_matches(rule, root, segment)
     if rule.sql and not psql_may_write(list(segment.argv), segment.stdin, segment.stdin_known):
         return False
     if rule.contains:

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from _guard_args import after_options, option_values, positionals, read_files, removed_files, written_files
 from _guard_make import DOUBTFUL, certain_variables
 from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple
-from _guard_state import UNCERTAIN, Choices, State, TooDeep
+from _guard_state import UNCERTAIN, UNSURE, Choices, State, TooDeep
 
 GIT_TIMEOUT_SECONDS = 5
 MAX_GLOB_MATCHES = 1000
@@ -51,7 +51,7 @@ WRAPPERS: dict[str, str] = {
 TRANSPARENT = frozenset("env time nohup nice timeout gtimeout command".split())
 DECLARATIONS = frozenset("export declare typeset local readonly".split())
 # These change the shell that reads the line, not a process of their own.
-SHELL_CHANGES = DECLARATIONS | {"cd", "pushd", "popd", "set"}
+SHELL_CHANGES = DECLARATIONS | {"cd", "pushd", "popd", "set", "unset"}
 WRAPPER_POSITIONALS = {"timeout": 1, "gtimeout": 1, "flock": 1}
 RUNNERS = frozenset({"uv", "poetry", "pipenv", "pdm", "rye", "hatch"})
 CONTAINER_TOOLS = frozenset("docker podman nerdctl docker-compose kubectl oc".split())
@@ -188,7 +188,7 @@ def _mapped(name: str, branch: str | None, mappings: list[str]) -> str:
 
 def _pushed_to(refspec: str, branch: str | None, mappings: list[str], upstream: str) -> str | None:
     # A variable that cannot be resolved may name any branch.
-    refspec = re.sub(r"\$(\{[^}]*\}|[A-Za-z0-9_]+)", "*", refspec)
+    refspec = re.sub(rf"\$(\{{[^}}]*\}}|[A-Za-z0-9_]+)|{UNSURE}", "*", refspec)
     _, colon, target = refspec.lstrip("+").rpartition(":")
     if target in ("HEAD", "@", UNKNOWN):
         # `$(...)` in this place is nearly always the name of the current branch.
@@ -283,6 +283,8 @@ class CommandResolver:
         self._resolve(command.words, command.stdin, state, depth)
 
     def _nested(self, text: str, stdin: Output, state: State, depth: int) -> None:
+        if UNSURE in text:
+            raise TooDeep("command runs text that only the shell knows")
         ShellReader(text, state, self._handle, depth + 1).run(stdin)
 
     def _resolve(self, argv: list[str], stdin: Output, state: State, depth: int) -> None:
@@ -350,9 +352,12 @@ class CommandResolver:
         elif program == "set":
             self._set(argv, state)
         elif program in DECLARATIONS:
-            for word in filter(VARIABLE.match, argv[1:]):
-                name, _, value = word.partition("=")
-                state.variables[name] = [value]
+            for word in argv[1:]:
+                self._declare(word, state)
+        elif program == "unset":
+            for word in argv[1:]:
+                state.variables.pop(word, None)
+                self._declare(word, state)
         elif program == "eval":
             self._nested(" ".join(argv[1:]), stdin, state, depth)
         elif program == "trap":
@@ -373,12 +378,24 @@ class CommandResolver:
         else:
             self._program(program, argv, stdin, state, depth)
 
+    @staticmethod
+    def _declare(word: str, state: State) -> None:
+        name, separator, value = word.partition("=")
+        if "[" in name:
+            state.variables[name.partition("[")[0]] = [UNSURE]
+        elif separator:
+            state.variables[name] = [value]
+
     def _change_directory(self, program: str, argv: list[str], state: State) -> None:
         words = [word for word in argv[1:] if word == "-" or not word.startswith("-")]
+        # `cd a b` and `cd --no-such-option a` fail.
+        is_plain = argv[1:] == words and len(words) <= 1
         if len(words) > 1:
             # A loop variable stands for all its values, one directory each.
             words = [state.choices.pick(("cd", tuple(words)), words)]
         target = "-" if program == "popd" else words[0] if words else "~" if program == "cd" else "-"
+        if UNSURE in target:
+            raise TooDeep("command runs in a directory that only the shell knows")
         was_certain, state.moved_in = state.is_directory_certain(), UNCERTAIN
         # An unresolved $VAR keeps the directory known so far.
         if "$" in target:
@@ -388,6 +405,9 @@ class CommandResolver:
         # A failing `cd` leaves the shell where it was, and `;` runs the next command there.
         if state.host is None and state.container is None and not os.path.isdir(path) and not self._creates(path):
             return
+        # A program that ran before may have removed the directory, or not made it.
+        state.may_have_stayed = not (is_plain and not self.segments and state.host is None
+                                     and state.container is None and os.access(path, os.X_OK))
         state.previous, state.cwd = state.cwd, path
         if (self._environment is not None and target != "-" and not state.flow.after_or
                 and (was_certain or os.path.isabs(os.path.expanduser(target)))):
@@ -492,7 +512,7 @@ class CommandResolver:
         state = state.copy()
         for directory in option_values(argv, MAKE_OPTIONS, ("-C", "--directory")):
             state.cwd = os.path.join(state.cwd, directory)
-        targets = [word for word in positionals(argv, MAKE_OPTIONS) if not VARIABLE.match(word)]
+        targets = [word for word in positionals(argv, MAKE_OPTIONS) if UNSURE in word or not VARIABLE.match(word)]
         self._emit(["make", *targets], stdin, state, self._make_variables(argv, state))
 
     def _make_variables(self, argv: list[str], state: State) -> dict[str, set[str]] | None:
@@ -600,6 +620,8 @@ class CommandResolver:
 
     def _emit(self, argv: list[str], stdin: Output, state: State,
               variables: dict[str, set[str]] | None = None) -> None:
+        if UNSURE in state.cwd:
+            raise TooDeep("command runs in a directory that only the shell knows")
         if argv:
             self.segments.append(Segment(tuple(argv), state.cwd, state.host, stdin.text, self._branches(state),
                                          stdin.exact, state.container, variables))

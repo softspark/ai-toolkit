@@ -18,7 +18,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from _guard_state import Blocks, Snapshot, State, TooDeep
+from _guard_state import UNSURE, Blocks, Snapshot, State, TooDeep
 
 MAX_DEPTH = 25
 MAX_TRIM_LENGTH = 1000
@@ -158,17 +158,6 @@ def trim(value: str, operator: str, pattern: str) -> str:
             if fnmatch.fnmatchcase(value[cut:], pattern):
                 return value[:cut]
     return value
-
-
-def one_changed(values: list[str], index: str, value: str, appends: bool) -> list[list[str]]:
-    """The arrays `name[index]=value` may leave: bash counts from 0, zsh from 1, keys have no order."""
-    known = re.fullmatch(r"[0-9]{1,3}", index) and int(index) <= len(values)
-    replaced = [int(index), int(index) - 1] if known else range(len(values))
-    added = [int(index)] if known else range(len(values) + 1)
-    options = [[*values[:place], values[place] + value if appends else value, *values[place + 1:]]
-               for place in replaced if 0 <= place < len(values)]
-    options += [[*values[:place], value, *values[place:]] for place in added if not known or place == len(values)]
-    return options
 
 
 class ShellReader:
@@ -335,8 +324,14 @@ class ShellReader:
             self._arithmetic()
             return False
         self.state.flow.errexit = False
+        declared = ASSIGNED_NAME.match(command.words[-1])
+        if declared:
+            # `declare -a name=(...)`
+            self.state.variables[declared.group()] = [UNSURE]
         self.pos += 1
         command.words.clear()
+        # They were for this command only.
+        command.assignments.clear()
         # Read up to its own `)`, which must not end the list around the command.
         self._nested(Output(), ")")
         # A `!` or `coproc` before it says nothing about the next command.
@@ -427,21 +422,28 @@ class ShellReader:
 
     def _pattern(self) -> None:
         """Step over a case pattern and its `)`; only substitutions in it run."""
-        first, depth, begin = True, 0, self.pos
+        first, depth = True, 0
+        # The words of one alternative as written, up to `|` or `)`; a lone `*` matches always.
+        alternative: list[str] = []
+        is_any = False
         while self._skip_blank():
             char, start = self.text[self.pos], self.pos
             if first and ESAC.match(self.text, self.pos):
                 return
+            if char in "|)" and depth == 0:
+                is_any, alternative = is_any or alternative == ["*"], []
             if char == ")" and depth == 0:
-                self.blocks.matched("*" in re.split(r"[\s|(]+", self.text[begin:self.pos]))
+                self.blocks.matched(is_any)
                 self.pos += 1
                 return
             if char in WORD_END:
+                alternative += [] if first or char == "|" else [char]
                 depth += 0 if first else {"(": 1, ")": -1}.get(char, 0)
                 self.pos += 1
             else:
                 self._word()
                 self.pos = max(self.pos, start + 1)
+                alternative.append(self.text[start:self.pos])
             first = False
 
     # -- assignments ---------------------------------------------------------
@@ -469,14 +471,13 @@ class ShellReader:
             values = [" ".join(self._word())]
         command.environment.append((name, " ".join(values)))
         appends = operator.group() == "+="
-        if index is not None or appends:
+        if index is not None:
+            # Which place that is depends on the shell, the index and the gaps before it.
+            command.literal, values = False, [UNSURE]
+        elif appends:
             command.literal = False
             before = command.assignments.get(name) or self.state.variables.get(name) or []
-            if index is None:
-                values = [*before, *values] if is_array else ["".join([*before[:1], *values]), *before[1:]]
-            else:
-                value = " ".join(values)
-                values = self.state.choices.pick((self.text, start, "index"), one_changed(before, index, value, appends))
+            values = [*before, *values] if is_array else ["".join([*before[:1], *values]), *before[1:]]
         command.assignments[name] = values
         return True
 
@@ -505,13 +506,16 @@ class ShellReader:
         return None
 
     def _array(self) -> list[str]:
+        """Read `(...)`; with an index of its own for a word, `([2]=x)`, the order is not known."""
         values: list[str] = []
+        is_sure = True
         while self._skip_blank():
             if self.text[self.pos] in ";|&<>()":
                 self.pos += 1
                 break
+            is_sure = is_sure and self.text[self.pos] != "["
             values.extend(self._word())
-        return values
+        return values if is_sure else [UNSURE]
 
     def _redirect(self, operator: str, command: Simple) -> None:
         while self.text[self.pos:self.pos + 1] in (" ", "\t"):
@@ -733,16 +737,28 @@ class ShellReader:
         unknown = self.text[start:self.pos]
         if name is None:
             return [unknown]
-        return self._parameter(self._lookup(name.group()), rest, unknown)
+        values = self._lookup(name.group())
+        index = re.fullmatch(r"\[([0-9]{1,6})\]", rest)
+        if index and values and UNSURE not in "".join(values):
+            # bash counts from 0, zsh from 1.
+            places = {int(index.group(1)), max(int(index.group(1)) - 1, 0)}
+            return self.state.choices.pick((self.text, start, "index"), [values[place:place + 1] or [""]
+                                                                         for place in sorted(places)])
+        found = self._parameter(values, rest, unknown)
+        if values and rest[:2] in (":-", ":=") and "$" in "".join(values):
+            # A value that is not known here may be empty.
+            return self.state.choices.pick((self.text, start, "default"), [found, [rest[2:]]])
+        return found
 
     @staticmethod
     def _parameter(values: list[str] | None, rest: str, unknown: str) -> list[str]:
         """Apply what follows the name in `${name...}`."""
         if rest in ("", "[@]", "[*]"):
             return values or [unknown]
-        index = re.fullmatch(r"\[([0-9]+)\]", rest)
-        if index and values is not None:
-            return values[int(index.group(1)):][:1] or [""]
+        if values and any(UNSURE in value for value in values):
+            return [UNSURE]
+        if rest.startswith("[") and values is not None:
+            return [UNSURE]
         operator = re.match(r":?[-=+?]|##?|%%?", rest)
         if operator is None:
             return [unknown]

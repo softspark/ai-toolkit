@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -195,10 +196,84 @@ def test_no_combination_of_branches_goes_unchecked(choices: int, project: Path, 
     assert ("too many ways" in result.stderr) == (2 * 3 * 2 ** choices > 256)
 
 
-def test_a_loop_that_never_settles_is_denied(project: Path, places: Places) -> None:
-    result = bash("T=re; for i in 1 2 3 4 5 6 7 8 9; do T=${T}x; done; make $T", project, places)
+@pytest.mark.parametrize(("choices", "is_checked"), [(8, True), (9, False)])
+def test_a_line_may_run_in_256_ways_and_not_in_more(choices: int, is_checked: bool, project: Path,
+                                                    places: Places) -> None:
+    line = "; ".join(f"if test -f x; then v{number}=1; fi" for number in range(choices))
+    result = bash(f"{line}; make build", project, places)
+    assert decision(result) == ("allow" if is_checked else "deny")
+    assert ("too many ways" in result.stderr) != is_checked
+
+
+def test_the_last_of_256_ways_is_checked(project: Path, places: Places) -> None:
+    line = "; ".join(f"if test -f x; then v{number}={letter}; fi" for number, letter in enumerate("reelease"))
+    target = "".join(f"${{v{number}}}" for number in (0, 1, 3, 4, 5, 6, 7))
+    result = bash(f"{line}; make {target}", project, places)
     assert decision(result) == "deny"
-    assert "every pass" in result.stderr
+    assert "too many ways" not in result.stderr
+
+
+@pytest.mark.parametrize(("line", "reason", "seconds"), [
+    # 256 ways through a long script: the time budget of 3 seconds ends it
+    ("\n".join([*(f"if a; then v{number}=1; fi" for number in range(8)), *["echo $v1 | grep x"] * 3000]),
+     "took longer than", 6),
+    # the number of ways is known before they are built
+    ("for d in " + " ".join(f"d{number}" for number in range(20000)) + "; do cd $d; done", "too many ways", 3),
+])
+def test_a_costly_line_is_denied_in_time(line: str, reason: str, seconds: float, project: Path,
+                                         places: Places) -> None:
+    start = time.monotonic()
+    result = bash(line, project, places)
+    assert time.monotonic() - start < seconds
+    assert decision(result) == "deny"
+    assert reason in result.stderr
+
+
+def test_a_large_array_with_an_unknown_index_is_not_copied(project: Path, places: Places) -> None:
+    start = time.monotonic()
+    result = bash("C=(" + "x " * 20000 + "); C[$i]=y; make build", project, places)
+    assert decision(result) == "allow"
+    assert time.monotonic() - start < 3
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    # nothing depends on the value
+    ("T=a; for i in 1; do T=${T}x; done; make build", "allow"),
+    ("T=re; for i in 1 2 3 4 5 6 7 8 9; do T=${T}x; done; make build", "allow"),
+    ("T=re; for i in 1 2 3 4 5 6 7 8 9; do T=${T}x; done; echo $T", "allow"),
+    ("T=a; U=build; for i in 1 2 3 4 5 6 7; do T=${T}x; done; make $U", "allow"),
+    # the target or the program is the value
+    ("T=re; for i in 1 2 3 4 5 6 7 8 9; do T=${T}x; done; make $T", "deny"),
+    ("T=re; for i in 1 2 3 4 5 6 7 8 9; do T=${T}x; done; $T release", "deny"),
+])
+def test_a_value_built_in_a_loop_counts_only_where_it_is_used(command: str, expected: str, project: Path,
+                                                              places: Places) -> None:
+    assert decision(bash(command, project, places)) == expected
+
+
+@pytest.mark.parametrize("command", [
+    "C=(make); C[3]=release; C[1]=build; \"${C[@]}\"", "C=(make); C[4]=release; C[2]=build; \"${C[@]}\"",
+    "C=([3]=release [1]=make); \"${C[@]}\"", "C=(make build); declare C[1]=release; \"${C[@]}\"",
+    "C=(make x release); unset 'C[1]'; \"${C[@]}\"", "declare -a C=(-s release); make \"${C[@]}\"",
+    "C=(build release); make ${C[1]}", "C=(build release); make ${C[2]}", "C=(build release); make ${C[-1]}",
+    "i=1; C=(build release); make ${C[$i]}", "T=build; unset T; make ${T:-release}",
+    "T=$X; make ${T:-release}", "T=$X; ${T:-make} release",
+    "C[1]=release; T=${C[1]}; make $T", "C[1]=xrelease; T=${C[1]#x}; make $T",
+    "C[1]=DRY_RUN=0; make release DRY_RUN=1 ${C[1]}", "C[1]=prod.secrets; tee ${C[1]}", "C[1]=x; eval \"${C[1]}\"",
+    "C[1]=x; bash -c \"echo ${C[1]}\"", "C[1]=x; cd ${C[1]}; make build", "C[1]=main; git push origin ${C[1]}",
+    "C[1]=push; git ${C[1]} origin main", "C[1]='DELETE FROM t'; psql -c \"${C[1]}\"",
+])
+def test_an_unknown_array_element_may_be_what_a_rule_names(command: str, project: Path, places: Places) -> None:
+    assert decision(bash(command, project, places)) == "deny"
+
+
+@pytest.mark.parametrize("command", [
+    "C=(make build); \"${C[@]}\"", "C[1]=release; echo ${C[1]}", "C[1]=release; make build",
+    "C[1]=x; git commit -m \"${C[1]}\"", "C=(build release); make ${C[0]}", "C[1]=x; git fetch ${C[1]}",
+    "typeset -A C; C[t]=release; ls ${C[t]}",
+])
+def test_an_unknown_array_element_elsewhere_stays_free(command: str, project: Path, places: Places) -> None:
+    assert decision(bash(command, project, places)) == "allow"
 
 
 @pytest.mark.parametrize(("command", "expected"), [
@@ -220,6 +295,10 @@ def test_a_loop_that_never_settles_is_denied(project: Path, places: Places) -> N
     ("T=release; case $x in a) T=clean;; (b|*) T=build;; esac; make $T", "allow"),
     ("T=release; case $x in a*) T=build;; esac; make $T", "deny"),
     ("T=release; case $x in '*') T=build;; esac; make $T", "deny"),
+    ("T=release; case x in \"a * b\") T=build;; esac; make $T", "deny"),
+    ("T=release; case x in a\\ *) T=build;; esac; make $T", "deny"),
+    ("T=release; case x in b(a|*)) T=build;; esac; make $T", "deny"),
+    ("T=release; case x in a | * ) T=build;; esac; make $T", "allow"),
     ("T=build; case $x in a) T=release;; *) T=clean;; esac; make $T", "deny"),
     # an array element, in bash (from 0) and in zsh (from 1), and with an index only the shell knows
     ("C=(make rel); C[1]+=ease; \"${C[@]}\"", "deny"),
@@ -227,7 +306,7 @@ def test_a_loop_that_never_settles_is_denied(project: Path, places: Places) -> N
     ("i=1; C=(make build); C[$i]=release; \"${C[@]}\"", "deny"),
     ("C=(make build); C[-1]=release; \"${C[@]}\"", "deny"),
     ("typeset -A C; C[t]=release; make \"${C[@]}\"", "deny"),
-    ("C=(make build); C[1]=clean; \"${C[@]}\"", "allow"),
+    ("C=(make build); C[1]=clean; \"${C[@]}\"", "deny"),
     # sh reads commands where bash and zsh read an index
     ("sh -c 'foo[; make release; echo ]=x'", "deny"),
     ("foo[; make release; echo ]=x", "deny"),
@@ -236,6 +315,7 @@ def test_a_loop_that_never_settles_is_denied(project: Path, places: Places) -> N
     # the `)` of a word does not end the substitution around it
     ("echo $(env C=(make build); if a; then b; fi; make release)", "deny"),
     ("coproc env C=(make build); T=release; make $T", "deny"),
+    ("T=release; T=build declare -a C=(x); make $T", "deny"),
 ])
 def test_every_outcome_is_checked(command: str, expected: str, project: Path, places: Places) -> None:
     assert decision(bash(command, project, places)) == expected
@@ -247,7 +327,9 @@ def test_every_outcome_is_checked(command: str, expected: str, project: Path, pl
     ("! cd {other} && git commit -m x", "ask"),
     ("cd {other} || git commit -m x", "ask"),
     ("cd {other} || true; git commit -m x", "ask"),
-    ("for d in {other} {main}; do cd $d; git commit -m x; done", "ask"),
+    # the loop leaves too many directories open to follow
+    ("for d in {other} {main}; do cd $d; git commit -m x; done", "deny"),
+    ("for d in {other} {main}; do (cd $d; git commit -m x); done", "ask"),
     ("cd {other}; cd {main} && true & git commit -m x", "ask"),
     # runs only in the other one, but what `!` leaves behind is not followed through `if`
     ("if ! cd {other}; then exit 1; fi; git commit -m x", "ask"),
@@ -256,6 +338,18 @@ def test_every_outcome_is_checked(command: str, expected: str, project: Path, pl
     ("cd {other} || exit 1; git commit -m x", "allow"),
     ("cd {other} || { echo no; exit 1; }; git commit -m x", "allow"),
     ("cd {other} && ls; git commit -m x", "allow"),
+    ("cd {other}\ngit add .\ngit commit -m x", "allow"),
+    ("ls; cd {other} && git commit -m x", "allow"),
+    ("ls; cd {other} || exit 1; git commit -m x", "allow"),
+    # a `cd` that may fail leaves both directories open, whatever follows it
+    ("cd {other} && true || git commit -m x", "ask"),
+    ("cd {other} && true || true; ls; git commit -m x", "ask"),
+    ("cd {other} . && ls; git commit -m x", "ask"),
+    ("cd {other} .; git commit -m x", "ask"),
+    ("cd -x {other}; git commit -m x", "ask"),
+    ("rmdir {other}; cd {other} && ls; git commit -m x", "ask"),
+    ("ls; cd {other}; git commit -m x", "ask"),
+    ("ls; if cd {other} && ls; then ls; fi; git commit -m x", "ask"),
     # `exit` leaves only its own shell
     ("true && cd {other} || (exit 1); git commit -m x", "ask"),
     ("true && cd {other} || exit 1 | cat; git commit -m x", "ask"),

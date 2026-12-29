@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import sys
 from typing import Any
 
@@ -42,6 +43,16 @@ PATH_KEYS = ("file_path", "path", "notebook_path", "source", "destination")
 SETTINGS_RULE = Rule("guard-settings", "ask", "This changes the hooks in Claude Code's settings, which run the "
                                               "guards. Only the owner decides that.")
 SETTINGS_NAMES = ("settings.json", "settings.local.json")
+# Editors stop a hook that takes too long, and some then run the command.
+TIME_BUDGET_SECONDS = 3.0
+
+
+class OutOfTime(Exception):
+    """Not an OSError or ValueError, which the readers handle as an answer."""
+
+
+def _out_of_time(_signal: int, _frame: object) -> None:
+    raise OutOfTime(f"this took longer than {TIME_BUDGET_SECONDS:g} seconds")
 
 
 class Project:
@@ -288,6 +299,9 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 1
     try:
+        if hasattr(signal, "setitimer"):
+            signal.signal(signal.SIGALRM, _out_of_time)
+            signal.setitimer(signal.ITIMER_REAL, TIME_BUDGET_SECONDS)
         return run_hook(argv[0])
     except Exception as error:  # A rule that cannot be checked must not be skipped.
         print(f"BLOCKED: the project's {RULE_FILE} rules could not be checked: {error}", file=sys.stderr)
