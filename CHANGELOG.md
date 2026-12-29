@@ -20,6 +20,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   so it must not `override` the variable. Rules without the key decide as before. Up to 6.10.0 the key makes
   the file invalid, which blocks all commands in the project: update every machine first.
   See `kb/procedures/sop-project-guard-rules.md`.
+- **A project can override single toolkit values in `.ai-toolkit/config.json`.** File and
+  line length, the mode of each quality gate (`off`, `warn`, `block`), PHPStan memory and the
+  loop guard are settings now, so a project no longer needs its own copy of a gate to change
+  a number. A value looser than the default needs a written reason, and `guard-config.sh`
+  refuses agent edits to the file. Guards, the constitution and security checks cannot be
+  overridden. `ai-toolkit config show` prints each value with its source. Without the file
+  nothing changes. See `kb/reference/project-settings.md`.
+- **A project can pin an exact toolkit version.** With `"toolkit": "X.Y.Z"` in that file
+  `install --local`, `config check` and `gate run` fail under any other version, `update`
+  skips the project, and the session start warns. One machine has one global toolkit, so its
+  projects have to pin the same version. Releases up to 6.10.0 ignore the file.
+- **New command `ai-toolkit gate run` for file size and line length.** It works the same
+  locally, in a Makefile and in CI. At the end of a turn Claude Code runs it on the files
+  edited in the session. Both gates are off until a project turns them on.
 - **The constitution forbids giving away data in messages** (Article I, point 4). An error, a
   refusal or an API error carries no personal data, also masked, and does not tell whether
   an account exists or what role it has. The security rule says how to answer and test it.
@@ -41,6 +55,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **`extends` with a version gets that version.** `@scope/config@1.0.0` or `@^2.0.0` used
+  whatever version was cached first. An exact version now comes from its own cache entry or
+  from npm and is never replaced by another one; a range or tag asks npm on each install and
+  uses the cache only offline, with a warning. Without a version the newest cached one is
+  chosen by number, so 10.0.0 comes after 9.0.0. The offline fallback also works for git
+  sources that contain folders.
+- **`config validate` names fields that do nothing.** `agents` and `overrides` in
+  `.softspark-toolkit.json` were checked and merged, but `install` never acted on them. The
+  guide said otherwise and is corrected.
 - **An assignment after a shell keyword no longer hides a command from project guard rules.**
   `if X=1 make release; then` and `! X=1 git push origin main` passed every rule in
   `.claude/guards.json`, for any program and for `path` rules too: after `if`, `elif`, `while`,

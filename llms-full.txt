@@ -89,6 +89,7 @@
 - [Model compatibility for skills and agents](kb/reference/model-compatibility.md)
 - [AI Toolkit - opencode Compatibility](kb/reference/opencode-compatibility.md)
 - [Plugin Pack Conventions](kb/reference/plugin-pack-conventions.md)
+- [Project Settings](kb/reference/project-settings.md)
 - [Quick Wins Implementation Summary](kb/reference/quick-wins-implementation-summary.md)
 - [Skill Templates](kb/reference/skill-templates.md)
 - [Skills Catalog](kb/reference/skills-catalog.md)
@@ -13863,7 +13864,7 @@ Agents (code-reviewer, debugger, devops-implementer, ...)
 | PreSkillShellCommand | Before an injected skill command | `guard-destructive.sh` | Block destructive inline shell with fail-closed handling |
 | PreToolUse | Before Bash | `guard-destructive.sh` | Block destructive commands; apply the project's `.claude/guards.json` rules |
 | PreToolUse | Before file ops (Bash, Read, Edit, Write, MultiEdit, Glob, Grep, NotebookEdit, mcp\_filesystem) | `guard-path.sh` | Block wrong-user path hallucination; apply the project's path rules |
-| PreToolUse | Before Edit/Write/MultiEdit | `guard-config.sh` | Always block protected config edits; remove the hook deliberately when a change is authorized |
+| PreToolUse | Before Edit/Write/MultiEdit | `guard-config.sh` | Always block protected config edits and `.ai-toolkit/config.json`; remove the hook deliberately when a change is authorized |
 | PreToolUse | Before Bash (git commit) | `commit-quality.sh` | Advisory Conventional Commits format check |
 | UserPromptSubmit | Before user prompt execution | `user-prompt-submit.sh` | Ask for a KB search when the prompt needs one |
 | UserPromptSubmit | Before user prompt execution | `track-usage.sh` | Record skill invocations to stats.json |
@@ -14015,7 +14016,7 @@ service: ai-toolkit
 tags: [ci, github-actions, automation, validation]
 version: "1.0.0"
 created: "2026-03-29"
-last_updated: "2026-10-05"
+last_updated: "2026-12-29"
 description: "Reusable GitHub Action for ai-toolkit validation in CI pipelines."
 ---
 
@@ -14063,6 +14064,10 @@ workflow publishes only on release tags, following its local-gates SOP.
 npm package argument. Tags, versions and ranges are supported; shell syntax
 in the value is never executed. Choose a trusted package version, since the
 installed toolkit executable runs with the workflow's permissions.
+
+The action does not read a project's `.ai-toolkit/config.json`. To check the pinned
+version and the size gates in CI, run `config check` and `gate run` as shown in
+[Project Settings](project-settings.md#pinning-the-toolkit-version).
 
 ### Outputs
 
@@ -14337,7 +14342,7 @@ category: reference
 service: ai-toolkit
 tags: [cli, commands, reference, install, update, plugin, mcp, telemetry]
 created: "2026-04-13"
-last_updated: "2026-12-07"
+last_updated: "2026-12-29"
 description: "Complete CLI reference for all ai-toolkit commands, options, and flags."
 ---
 
@@ -14507,7 +14512,7 @@ runtime resources, including the skill-audit helper and its Python imports.
 Export refuses symlinked output files and ancestors instead of resolving them
 to another destination. Codex IDE does not support plugins.
 
-## Config Inheritance
+## Config Inheritance and Project Settings
 
 | Command | Description |
 |---------|-------------|
@@ -14516,6 +14521,12 @@ to another destination. Codex IDE does not support plugins.
 | `config init [flags]` | Create `.softspark-toolkit.json` (`--extends`, `--profile`, `--no-extends`) |
 | `config create-base <name>` | Scaffold base config npm package |
 | `config check [path]` | CI enforcement gate (exit 0=pass, 1=fail, 2=no config; `--json`) |
+| `config show [--json]` | Effective values of `.ai-toolkit/config.json` with their source |
+| `config get <key>` | One effective value, for scripts |
+| `gate run [fileSize] [lineLength]` | File size and line length gates (`--changed`, `--json`; exit 0=pass, 1=fail, 2=unusable settings) |
+
+`config validate` and `config check` also cover `.ai-toolkit/config.json` and its
+pinned toolkit version. See [Project Settings](project-settings.md).
 
 ## Native Tool-Output Filter
 
@@ -16065,7 +16076,7 @@ tags:
   - multi-repo
 doc_type: reference
 created: "2026-04-11"
-last_updated: "2026-07-26"
+last_updated: "2026-12-29"
 description: "Configuration inheritance for ai-toolkit projects extends base settings from npm packages, Git URLs, or local paths. Defines merge semantics, enforcement rules, and CLI commands for validating and diffing configurations."
 ---
 
@@ -16132,12 +16143,12 @@ ai-toolkit config check       # CI enforcement check
 |-------|------|-------------|
 | `extends` | string | Base config source (npm, git URL, local path) |
 | `profile` | enum | `minimal`, `standard`, `strict`, `full`, `offline-slm` |
-| `agents` | object | `enabled`, `disabled`, `custom` arrays |
+| `agents` | object | `enabled`, `disabled`, `custom` arrays. Validated only: the installer does not act on them |
 | `plugins` | object | Resolved `enabled` and `disabled` plugin intent |
 | `rules` | object | `inject`, `remove` arrays |
 | `constitution` | object | `amendments` array (article 8+ only) |
 | `enforce` | object | Non-overridable constraints (base configs only) |
-| `overrides` | object | Explicit overrides with justification |
+| `overrides` | object | Declared deviations with justification. Validated only: the installer replaces nothing |
 
 ### Base config (`ai-toolkit.config.json`)
 
@@ -16156,6 +16167,10 @@ Same fields as project config, plus:
 | npm + version | `"@scope/pkg@version"` | `"@mycompany/ai-toolkit-config@^2.0.0"` |
 | Git URL | `"git+https://..."` | `"git+https://github.com/myco/config.git"` |
 | Local path | `"./path"` or `"../path"` | `"../shared-config"` |
+
+An exact npm version comes from the cache once it was fetched. A range or a tag
+asks npm on every install, because only npm knows which version it means now.
+Without a version the newest cached one is used until `--refresh-base`.
 
 ---
 
@@ -16213,7 +16228,10 @@ effective intent explicit and causes validation to reject a conflicting
 
 ### Overrides
 
-Projects can override base settings, but must declare intent:
+A project declares where it deviates from the base. The declaration is checked
+against `forbidOverride` and recorded; it does not switch a component off or
+replace it. To change a gate or a threshold use `.ai-toolkit/config.json`, see
+[Project Settings](project-settings.md).
 
 ```json
 {
@@ -16349,7 +16367,7 @@ GitHub Actions example:
 When npm/git is unavailable:
 
 1. Checks cache (`~/.softspark/ai-toolkit/config-cache/`)
-2. If cached version found → uses with warning
+2. If cached version found → uses with warning. An exact version is never replaced by another one
 3. If not cached → error with instructions
 
 ```bash
@@ -17259,7 +17277,7 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.28.2"
+version: "1.29.0"
 created: "2026-03-27"
 last_updated: "2026-12-29"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
@@ -17337,6 +17355,9 @@ when the source is `compact`, performs stale search-flag cleanup, and checks
 for updates without printing informational stdout. Set
 `AI_TOOLKIT_HOOK_VERBOSE=1` to print the startup reminders and loaded context
 for debugging; `AI_TOOLKIT_HOOK_QUIET=1` keeps it silent explicitly.
+
+When the project's `.ai-toolkit/config.json` pins another toolkit version or is
+invalid, the hook prints that at normal verbosity too. See [Project Settings](project-settings.md).
 
 In Claude Code, normal verbosity additionally emits short external-executor
 hints. `scripts/claude_codex_capability.py` reads installed plugin metadata and
@@ -17563,6 +17584,8 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | `1` | The checker exited non-zero, or (PHPStan) printed a worker crash such as `Child process error` even with exit 0 | `[ai-toolkit] <tool>: FAILED (exit N)` |
 | `3` | Nothing ran: no supported project, tool missing or not executable, TypeScript not installed in the project, ruff not configured (no `ruff.toml`, `.ruff.toml` or `[tool.ruff]`), profile `minimal`, or hook listed in `AI_TOOLKIT_DISABLED_HOOKS` | `[ai-toolkit] <tool>: skipped (reason)` |
 
+`gates.<name>.mode` in the project's `.ai-toolkit/config.json` applies here too: `off` ends with `3`, and `warn` prints the failure and ends with `0`. For PHPStan, whose default is `warn`, only `off` changes a commit.
+
 The pre-commit hook blocks the commit on `1` and on any status it does not know, and prints `Pre-commit gate: conflict scan passed, quality check skipped.` instead of `Pre-commit checks passed.` on `3` or when `quality-check.sh` is not installed. Earlier versions called the advisory mode, whose pipeline (`checker | head -15 || true`) dropped the checker's status, so a crashed PHPStan still ended in "Pre-commit checks passed". A project's `.git/hooks/pre-commit` is a generated copy: run `ai-toolkit update` to refresh it.
 
 In a repository that carries `scripts/check_private_names.py` (ai-toolkit itself), the pre-commit fallback also refuses names from the git-ignored `.private-names`, and the installer adds the same check to `.git/hooks/pre-push` between two markers, in front of an existing hook. See `.github/CONTRIBUTING.md`.
@@ -17609,6 +17632,8 @@ In repositories with a test cohesion map, the gate first runs the tests mapped t
 **Skip warnings reach the user.** Claude never sees stderr from a hook that exits 0, so every `QUALITY GATE SKIPPED` line (a missing checker from `require_command` or a missing cohesion runner) and every `QUALITY GATE STILL FAILED` line (a failure on a Stop continuation) is also collected. When the gate exits 0 with at least one warning, it prints a single `{"systemMessage": "..."}` object on stdout; the [hooks reference](https://code.claude.com/docs/en/hooks) defines `systemMessage` as a warning shown to the user for synchronous hooks. Claude Code reads stdout as JSON only when it holds nothing else, so the gate buffers all other stdout (checker previews, the delegated PHPStan pass): with warnings the buffer goes to stderr, without them it is replayed on stdout unchanged. On exit 2 no JSON is printed and the failure stays on stderr. The JSON is emitted only when `AI_TOOLKIT_HOOK_FORMAT` is unset, i.e. for Claude Code and the Claude app plugin, the only runtimes that run this gate.
 
 PHPStan is an advisory exception: the gate delegates `quality-check.sh --php-only` before its blocking checks. PHP findings are shown without blocking; the shared checkers still run once.
+
+**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version or an invalid file is reported as `PROJECT SETTINGS`. Without the file nothing changes. See [Project Settings](project-settings.md).
 
 Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
@@ -17713,6 +17738,8 @@ edit-state cleanup still run.
 | Fires | Before any file write/edit operation |
 
 **Action:** Always blocks (exit 2) edits to protected linter and formatter configuration: ESLint, Prettier, TypeScript, Stylelint, Biome, `ruff.toml`, and Ruff sections in `pyproject.toml`. Prompt text and acknowledgment phrases do not bypass the guard. A user who explicitly authorizes a protected edit must deliberately remove the guard for that operation.
+
+It also blocks edits to `.ai-toolkit/config.json`, which sets the project's gates and toolkit version. Only the owner changes that file. See [Project Settings](project-settings.md).
 
 ### SessionStart — `mcp-health.sh`
 
@@ -17825,7 +17852,7 @@ First-match-wins per file. Built-in runners: `bats`, `pytest`, `vitest`, `jest`.
 
 **Action:** Advisory only, never blocks. Hashes a `tool|identity` signature of each action (command for Bash; file path + new content for edits) and keeps the last `AI_TOOLKIT_LOOP_WINDOW` (default 6) hashes per session. When the same signature repeats `AI_TOOLKIT_LOOP_THRESHOLD` times (default 3) it emits a `PostToolUse` `additionalContext` advisory telling Claude to reassess instead of retrying. Catches successful-but-identical loops that the `/repeat` circuit breaker (which only counts failures) does not. Edits track content, so normal iterative editing of one file does not trip it. Only short hashes are stored — never raw payloads.
 
-**Tunables:** `AI_TOOLKIT_LOOP_WINDOW`, `AI_TOOLKIT_LOOP_THRESHOLD`. Skipped when `TOOLKIT_HOOK_PROFILE=minimal`; honours `AI_TOOLKIT_DISABLED_HOOKS`.
+**Tunables:** `AI_TOOLKIT_LOOP_WINDOW`, `AI_TOOLKIT_LOOP_THRESHOLD`, else `loopGuard.window` and `loopGuard.threshold` in `.ai-toolkit/config.json`. Skipped when `TOOLKIT_HOOK_PROFILE=minimal`; honours `AI_TOOLKIT_DISABLED_HOOKS`.
 
 The Claude registration runs it with `AI_TOOLKIT_HOOK_FORMAT=json`, because the
 plain-text advisory is silent without `AI_TOOLKIT_HOOK_VERBOSE=1`. From the
@@ -17949,6 +17976,7 @@ Non-blocking (exit 0). Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | `app/hooks/_locate-toolkit.sh` | Shared bash helper that exports `$TOOLKIT_DIR` for hooks needing scripts/. |
 | `app/hooks/_hook-io.sh` | Shared bash helper that normalizes hook payloads across Claude, Augment, Gemini, Windsurf, and Cursor-style JSON. JSON context output takes precedence over `AI_TOOLKIT_HOOK_QUIET=1`, so quiet hooks can still emit `additionalContext` with `suppressOutput: true`; plain-text output requires `AI_TOOLKIT_HOOK_VERBOSE=1`. |
 | `app/hooks/_project-guards.sh`, `_project-guards.py` | Apply `.claude/guards.json` for `guard-destructive.sh` and `guard-path.sh`; `_project-guards.py --check FILE` validates a rule file. |
+| `app/hooks/_project-settings.sh`, `scripts/project_settings.py`, `scripts/project_gate.py` | Read `.ai-toolkit/config.json` and run the size gates. Without the file no process is started. |
 | `app/hooks/_guard_shell.py`, `_guard_state.py`, `_guard_commands.py`, `_guard_args.py`, `_guard_make.py`, `_guard_sql.py`, `_guard_rules.py` | Shell reader, state of branches and subprocesses, command resolver, argument reader, make variable reader, SQL reader and rule matcher used by `_project-guards.py`. |
 | `app/hooks/_search-capability.sh` | Shared bash helper that enables search-first blocking only when RAG/Web is configured or strict mode is requested. |
 
@@ -17991,6 +18019,7 @@ commands explicitly silent, and Codex-generated hooks plus Claude's bundled
     ├── _hook-io.sh               # NEW: shared multi-editor payload/output adapter
     ├── _search-capability.sh     # NEW: capability-aware search-first enforcement
     ├── _project-guards.sh        # Project rules from .claude/guards.json (+ _project-guards.py)
+    ├── _project-settings.sh      # Project values from .ai-toolkit/config.json
     ├── _guard_shell.py           # Shell reader (+ _guard_state.py, _guard_commands.py, _guard_args.py, _guard_make.py, _guard_sql.py, _guard_rules.py)
     ├── _session-paths.sh         # NEW: per-repo session storage path resolver
     ├── session-start.sh
@@ -20650,6 +20679,167 @@ What survives from that work and applies to any pack:
 - `hooks/session-summary.sh` — summarizes session on Stop
 
 These are intentionally excluded from the default install until explicitly enabled via `ai-toolkit plugin install`.
+
+---
+
+## kb/reference/project-settings.md
+
+---
+title: "Project Settings"
+category: reference
+service: ai-toolkit
+tags: [configuration, project-settings, gates, version-pin, thresholds, ci]
+version: "1.0.0"
+created: "2026-12-29"
+last_updated: "2026-12-29"
+description: "How a project overrides single toolkit values in .ai-toolkit/config.json, pins an exact toolkit version, runs the file size and line length gates, and sees the effective values with their source."
+---
+
+# Project Settings
+
+A project uses the gates, skills and agents of the toolkit and overrides single
+values in `.ai-toolkit/config.json`. Commit the file. Without it every value is
+the toolkit default and all hooks behave as before.
+
+```json
+{
+  "version": 1,
+  "toolkit": "6.11.0",
+  "settings": {
+    "files.maxLines": 700,
+    "files.perPath": {"src/Legacy/Invoice.php": 1400},
+    "lines.maxLength": 140,
+    "gates.fileSize.mode": "block",
+    "gates.lineLength.mode": "warn"
+  },
+  "reasons": {
+    "files.maxLines": "Generated form classes stay in one file.",
+    "files.perPath": "Invoice.php is split after the tax change.",
+    "lines.maxLength": "The team's formatter wraps at 140."
+  }
+}
+```
+
+| Key | Meaning |
+|-----|---------|
+| `version` | Format of the file, always `1` |
+| `toolkit` | The one toolkit version this project works with. Optional. Ranges are refused |
+| `settings` | The overridden values. Keys outside the table below are an error |
+| `reasons` | Why a value is looser than the default, at least 20 characters. Required for each such value |
+
+The file is read from the working directory up to the git root. The nearest one
+counts and files are not merged. A file in the home directory is ignored.
+
+## Settings
+
+| Key | Default | Meaning | Looser when |
+|-----|---------|---------|-------------|
+| `files.maxLines` | `500` | Longest source file, in lines. `/refactor` uses it too | higher |
+| `files.perPath` | `{}` | Own line limit for single files: `{"path": lines}` | above `files.maxLines` |
+| `files.exclude` | `[]` | Glob patterns both size gates skip. `*` also matches `/` | not empty |
+| `lines.maxLength` | `120` | Longest source line, in characters | higher |
+| `gates.fileSize.mode` | `off` | Gate for `files.maxLines` | |
+| `gates.lineLength.mode` | `off` | Gate for `lines.maxLength` | |
+| `gates.ruff.mode` | `block` | ruff, when the project configures it | `warn`, `off` |
+| `gates.mypy.mode` | `profile` | `mypy --strict src/`. `profile` blocks under the strict hook profile and is off otherwise | `warn`, `off` |
+| `gates.typescript.mode` | `block` | `tsc --noEmit` | `warn`, `off` |
+| `gates.dart.mode` | `block` | `dart analyze` | `warn`, `off` |
+| `gates.go.mode` | `block` | `go vet ./...` | `warn`, `off` |
+| `gates.phpstan.mode` | `warn` | PHPStan at the end of a turn. A commit is blocked unless the mode is `off` | `off` |
+| `phpstan.memory` | `1G` | `--memory-limit` for PHPStan run on the host | |
+| `loopGuard.window` | `6` | Recent actions the loop guard compares | lower |
+| `loopGuard.threshold` | `3` | Identical actions before it warns | higher |
+
+A mode is `off`, `warn` (reported, never blocks) or `block`.
+
+**Precedence:** toolkit default, then the project file, then the environment.
+Three settings have a variable, which wins on that machine:
+`AI_TOOLKIT_PHPSTAN_MEMORY`, `AI_TOOLKIT_LOOP_WINDOW` and
+`AI_TOOLKIT_LOOP_THRESHOLD`. `TOOLKIT_HOOK_PROFILE` and
+`AI_TOOLKIT_DISABLED_HOOKS` still decide which hooks run at all.
+
+The registry is `SETTINGS` in `scripts/project_settings.py`. A new setting is one
+entry there, a line in this table and a reader.
+
+## What a project cannot override
+
+| Area | Why |
+|------|-----|
+| Guards (`guard-destructive`, `guard-path`, `guard-config`) and their rules | An agent could lift its own block. A project adds rules in [`.claude/guards.json`](../procedures/sop-project-guard-rules.md) |
+| The constitution | Articles I-VII are fixed by design |
+| The secret-column check and the security audit | A leaked secret cannot be taken back |
+| The result of cohesion tests | A red test is not a threshold. A project has its own `.claude/test-cohesion-map.json` |
+| The version check | A pin that can be switched off pins nothing |
+
+These keys do not exist in the registry, so a file that names one is invalid.
+The file holds data only: no key takes a command.
+
+## Who may change the file
+
+`guard-config.sh` refuses edits to `.ai-toolkit/config.json` through the Edit,
+Write and MultiEdit tools. The agent proposes a change and the owner makes it.
+Like the protection of linter files, this does not cover shell commands. A
+project that wants those covered too adds a `path` rule to `.claude/guards.json`.
+
+## Commands
+
+| Command | Result |
+|---------|--------|
+| `ai-toolkit config show [--json]` | Every setting: value, source, default, and the reason when loosened. Exit 2 when the file is unusable |
+| `ai-toolkit config get <key>` | One effective value, for scripts and skills. Exit 2 when the file is invalid |
+| `ai-toolkit config check`, `config validate` | Also check this file and the pin. Exit 1 on a problem |
+| `ai-toolkit gate run [fileSize] [lineLength] [--changed] [--json]` | Runs the size gates. Exit 0 passed, 1 a blocking gate failed, 2 unusable settings, wrong version or bad usage |
+
+`gate run` checks tracked and new files; `--changed` takes only those that differ
+from `HEAD`. It covers hand-written source files. Generated files, `vendor`,
+`node_modules`, migrations and data files are left out, as in `/refactor`. A line
+of one or two words, such as a comment with a long address, is not counted.
+
+At the end of a turn `quality-gate.sh` runs the same gates on the files edited in
+that session. That hook runs in Claude Code only. For other editors and for
+commits made by hand, call `gate run` from the project's Makefile, git hook or CI.
+
+## Pinning the toolkit version
+
+`toolkit` names one exact version. One machine has one global toolkit, so
+projects on the same machine have to pin the same version.
+
+| Where | When another version runs |
+|-------|--------------------------|
+| `gate run`, `config check`, `config validate` | Error |
+| `install --local`, `update --local` | Error before anything is written |
+| `ai-toolkit update` | That project is skipped and named, the others are updated |
+| Session start and the end of a turn | Warning. The settings that this version knows still apply |
+
+To upgrade, install the new version, change `toolkit` in each project, then run
+`ai-toolkit update`. The other order also works: projects still on the old pin
+are skipped until the next `update`.
+
+In CI, take the same version without a global install:
+
+```bash
+npx --yes @softspark/ai-toolkit@6.11.0 config check
+npx --yes @softspark/ai-toolkit@6.11.0 gate run
+```
+
+Releases up to 6.10.0 do not know the file and ignore it, the pin included.
+
+## When the file is invalid
+
+Commands fail and list every problem. Hooks use the toolkit defaults for all
+settings and say so, at session start and at the end of a turn. A half-valid file
+is never applied in part.
+
+## Overriding more than a value
+
+| To change | Do this |
+|-----------|---------|
+| An agent | Put a file with the same name in the project's `.claude/agents/`. It wins over the global one |
+| A skill | Use a setting, or a project skill with another name. For the same name [Claude Code prefers the personal skill](https://code.claude.com/docs/en/skills), which is where the toolkit installs |
+| Shared rules for many repositories | `extends` in `.softspark-toolkit.json`, see the [Enterprise Config Guide](enterprise-config-guide.md) |
+
+`agents` and `overrides` in `.softspark-toolkit.json` are validated and merged,
+but the installer does not act on them. `config validate` says so.
 
 ---
 

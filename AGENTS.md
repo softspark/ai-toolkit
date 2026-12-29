@@ -48,6 +48,7 @@ Stale counts = broken user trust. This is non-negotiable.
 # Eject:    ai-toolkit eject              (standalone copy, no toolkit dependency)
 # Compile:  ai-toolkit compile-slm       (compile toolkit for SLMs: --budget, --model-size, --persona, --dry-run)
 # Config:   ai-toolkit config validate|diff|init|create-base|check  (config inheritance)
+# Settings: ai-toolkit config show|get, ai-toolkit gate run  (per-project values and version pin in .ai-toolkit/config.json)
 # Projects: ai-toolkit projects           (list/prune/remove registered local projects)
 # Codex:   ai-toolkit codex-md            (print the Codex instruction core; install --editors codex writes it to $CODEX_HOME/AGENTS.md)
 # Adopt:   ai-toolkit adopt-agents-md     (move a project's CLAUDE.md instructions into AGENTS.md)
@@ -74,6 +75,7 @@ Stale counts = broken user trust. This is non-negotiable.
 ## Key Conventions
 - Write checkpoint decisions, next steps and repository-relative artifact references on separate labelled lines. Redact sensitive information before appending to the checkpoint file. See the [session save contract](kb/reference/hooks-catalog.md#stop-session-save--save-sessionsh).
 - Claude agent tiers, editor model inheritance and the optional Codex review route are documented in `kb/reference/model-compatibility.md`. Reviewed editor releases and native configuration formats are in `kb/reference/supported-tools-registry.md`.
+- A threshold or gate mode a project may change is an entry in `SETTINGS` (`scripts/project_settings.py`), never a constant in a hook or skill. Guards, the constitution and security checks stay out of it. See `kb/reference/project-settings.md`.
 - This repository is public. Test fixtures, examples and docs never carry client material, not even anonymised: no text from Jira, Confluence, tickets, contracts or documents of a client project. Use invented text or our own public texts (this repository's README, CHANGELOG and KB).
 - All scripts live in `scripts/` (Python) and `app/hooks/` (Bash) — never at repo root
 - `install` / `update` = global (`~/.claude/` and every global editor surface); `--local` runs that global layer first, then what only the project can hold

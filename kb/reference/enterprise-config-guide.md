@@ -10,7 +10,7 @@ tags:
   - multi-repo
 doc_type: reference
 created: "2026-04-11"
-last_updated: "2026-07-26"
+last_updated: "2026-12-29"
 description: "Configuration inheritance for ai-toolkit projects extends base settings from npm packages, Git URLs, or local paths. Defines merge semantics, enforcement rules, and CLI commands for validating and diffing configurations."
 ---
 
@@ -77,12 +77,12 @@ ai-toolkit config check       # CI enforcement check
 |-------|------|-------------|
 | `extends` | string | Base config source (npm, git URL, local path) |
 | `profile` | enum | `minimal`, `standard`, `strict`, `full`, `offline-slm` |
-| `agents` | object | `enabled`, `disabled`, `custom` arrays |
+| `agents` | object | `enabled`, `disabled`, `custom` arrays. Validated only: the installer does not act on them |
 | `plugins` | object | Resolved `enabled` and `disabled` plugin intent |
 | `rules` | object | `inject`, `remove` arrays |
 | `constitution` | object | `amendments` array (article 8+ only) |
 | `enforce` | object | Non-overridable constraints (base configs only) |
-| `overrides` | object | Explicit overrides with justification |
+| `overrides` | object | Declared deviations with justification. Validated only: the installer replaces nothing |
 
 ### Base config (`ai-toolkit.config.json`)
 
@@ -101,6 +101,10 @@ Same fields as project config, plus:
 | npm + version | `"@scope/pkg@version"` | `"@mycompany/ai-toolkit-config@^2.0.0"` |
 | Git URL | `"git+https://..."` | `"git+https://github.com/myco/config.git"` |
 | Local path | `"./path"` or `"../path"` | `"../shared-config"` |
+
+An exact npm version comes from the cache once it was fetched. A range or a tag
+asks npm on every install, because only npm knows which version it means now.
+Without a version the newest cached one is used until `--refresh-base`.
 
 ---
 
@@ -158,7 +162,10 @@ effective intent explicit and causes validation to reject a conflicting
 
 ### Overrides
 
-Projects can override base settings, but must declare intent:
+A project declares where it deviates from the base. The declaration is checked
+against `forbidOverride` and recorded; it does not switch a component off or
+replace it. To change a gate or a threshold use `.ai-toolkit/config.json`, see
+[Project Settings](project-settings.md).
 
 ```json
 {
@@ -294,7 +301,7 @@ GitHub Actions example:
 When npm/git is unavailable:
 
 1. Checks cache (`~/.softspark/ai-toolkit/config-cache/`)
-2. If cached version found → uses with warning
+2. If cached version found → uses with warning. An exact version is never replaced by another one
 3. If not cached → error with instructions
 
 ```bash

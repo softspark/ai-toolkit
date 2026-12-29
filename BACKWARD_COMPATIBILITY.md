@@ -66,7 +66,7 @@ state in every one of them.
 `install`, `update`, `status`, `reset`, `uninstall`, `add-rule`, `remove-rule`,
 `inject-hook`, `remove-hook`, `inject-mcp`, `remove-mcp`, `validate`, `doctor`,
 `eject`, `benchmark`, `benchmark-ecosystem`, `evaluate`, `stats`, `create`, `mcp`,
-`config`, `projects`, `plugin`, `sync`, and the `codex-*` generators.
+`config`, `gate`, `projects`, `plugin`, `sync`, and the `codex-*` generators.
 
 Flags that appear in the SOPs under `kb/procedures/` are part of the surface, not
 implementation detail — `--local`, `--profile`, `--editors`, `--fix`, `--strict`,
@@ -79,7 +79,14 @@ inject their own hooks alongside ours via `inject-hook`, and removal is keyed on
 source name. The *contents* of a hook script are free to change; what it is called
 and what it reads and writes are not.
 
-### 7. KB taxonomy
+### 7. Project settings
+
+The keys in `SETTINGS` (`scripts/project_settings.py`) and the format of
+`.ai-toolkit/config.json`. Projects commit that file, and an unknown key makes it
+invalid, so a removed or renamed key breaks every project that uses it. A changed
+default is a behaviour change: name it in the changelog.
+
+### 8. KB taxonomy
 
 The categories in `VALID_KB_CATEGORIES` (`scripts/validate.py`) and the
 matching list in `app/skills/documentation-standards/SKILL.md`. Consumers file
@@ -87,7 +94,7 @@ their own KB documents against it; dropping a category invalidates their
 frontmatter. The two lists are one taxonomy in two places — a change belongs in
 both, in the same commit.
 
-### 8. Plugin pack names
+### 9. Plugin pack names
 
 `enterprise-pack`, `memory-pack`, `dart-lsp-pack`. `plugin install <name>` is a user-typed string.
 

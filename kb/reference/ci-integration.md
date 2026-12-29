@@ -5,7 +5,7 @@ service: ai-toolkit
 tags: [ci, github-actions, automation, validation]
 version: "1.0.0"
 created: "2026-03-29"
-last_updated: "2026-10-05"
+last_updated: "2026-12-29"
 description: "Reusable GitHub Action for ai-toolkit validation in CI pipelines."
 ---
 
@@ -53,6 +53,10 @@ workflow publishes only on release tags, following its local-gates SOP.
 npm package argument. Tags, versions and ranges are supported; shell syntax
 in the value is never executed. Choose a trusted package version, since the
 installed toolkit executable runs with the workflow's permissions.
+
+The action does not read a project's `.ai-toolkit/config.json`. To check the pinned
+version and the size gates in CI, run `config check` and `gate run` as shown in
+[Project Settings](project-settings.md#pinning-the-toolkit-version).
 
 ### Outputs
 

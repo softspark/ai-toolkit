@@ -4,7 +4,7 @@ category: reference
 service: ai-toolkit
 tags: [cli, commands, reference, install, update, plugin, mcp, telemetry]
 created: "2026-04-13"
-last_updated: "2026-12-07"
+last_updated: "2026-12-29"
 description: "Complete CLI reference for all ai-toolkit commands, options, and flags."
 ---
 
@@ -174,7 +174,7 @@ runtime resources, including the skill-audit helper and its Python imports.
 Export refuses symlinked output files and ancestors instead of resolving them
 to another destination. Codex IDE does not support plugins.
 
-## Config Inheritance
+## Config Inheritance and Project Settings
 
 | Command | Description |
 |---------|-------------|
@@ -183,6 +183,12 @@ to another destination. Codex IDE does not support plugins.
 | `config init [flags]` | Create `.softspark-toolkit.json` (`--extends`, `--profile`, `--no-extends`) |
 | `config create-base <name>` | Scaffold base config npm package |
 | `config check [path]` | CI enforcement gate (exit 0=pass, 1=fail, 2=no config; `--json`) |
+| `config show [--json]` | Effective values of `.ai-toolkit/config.json` with their source |
+| `config get <key>` | One effective value, for scripts |
+| `gate run [fileSize] [lineLength]` | File size and line length gates (`--changed`, `--json`; exit 0=pass, 1=fail, 2=unusable settings) |
+
+`config validate` and `config check` also cover `.ai-toolkit/config.json` and its
+pinned toolkit version. See [Project Settings](project-settings.md).
 
 ## Native Tool-Output Filter
 

@@ -392,6 +392,9 @@ The `inject_section_cli.py` script provides a stable marker-based injection API.
 ### Config Inheritance (`extends`)
 `scripts/config_resolver.py`, `config_merger.py`, `config_validator.py`, `config_cli.py`, `config_scaffold.py`, `config_lock.py`. Enterprise configuration inheritance via `.softspark-toolkit.json` `extends` field. Resolves base configs from npm packages, Git URLs, or local paths. Layered deep merge with constitution immutability (Articles I-VII absolute), enforce constraints (`requiredAgents`, `requiredPlugins`, `forbidOverride`, `minHookProfile`), override validation (`override: true` + justification), and a source/version/integrity lock file (`.softspark-toolkit.lock.json`). `requiredPlugins` materializes configuration intent and does not install plugin packs. CLI: `config validate`, `config diff`, `config init`, `config create-base`, `config check`. Integrated into `install --local` and `update --local` flows.
 
+### Project Settings
+`scripts/project_settings.py` (registry of overridable values, validation, exact version pin), `scripts/project_settings_cli.py`, `scripts/project_gate.py`, `app/hooks/_project-settings.sh`. A project overrides single values in `.ai-toolkit/config.json`: toolkit default < project < environment variable. A looser value needs a written reason, `guard-config.sh` keeps agents from editing the file, and guards, constitution and security checks are not in the registry. CLI: `config show`, `config get`, `gate run`. Another pinned version stops `install --local` and `gate run`; `update` skips that project. See `kb/reference/project-settings.md`.
+
 ### Project Registry
 `scripts/install_steps/project_registry.py`, `scripts/update_projects.py`, `scripts/projects_cli.py`. Tracks all `--local` installed projects in `~/.softspark/ai-toolkit/projects.json`. `ai-toolkit update` propagates to all registered projects in parallel via `ThreadPoolExecutor`. CLI: `ai-toolkit projects`, `--prune`, `remove <path>`.
 

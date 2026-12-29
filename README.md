@@ -6,7 +6,7 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-118-brightgreen)](app/skills/)
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
-[![Tests](https://img.shields.io/badge/tests-2090%20passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/tests-2116%20passing-success)](tests/)
 
 ## What's New in v6.10.0
 
@@ -356,6 +356,8 @@ ai-toolkit/
 
 **Config inheritance** — Enterprise `extends` system with constitution immutability and enforcement constraints. See [Enterprise Config Guide](kb/reference/enterprise-config-guide.md).
 
+**Project settings** — a project overrides single values (file length, line length, gate modes) in `.ai-toolkit/config.json` and pins an exact toolkit version. `ai-toolkit config show` prints each value with its source, `ai-toolkit gate run` checks file and line length. See [Project Settings](kb/reference/project-settings.md).
+
 **70 language rules** — 13 languages + common, 5 categories each. Auto-detected or explicit `--lang`. See [Language Rules](kb/reference/language-rules.md).
 
 **31 MCP templates** — Ready-to-use configs for GitHub, PostgreSQL, MySQL, Slack, Jira, Sentry, Chrome DevTools, Playwright, general RAG, and Polish legal RAG. See [MCP Templates](kb/reference/mcp-templates.md).
@@ -489,6 +491,7 @@ Jira completion and KB indexing as explicit project lifecycle outcomes.
 | Extension API | [kb/reference/extension-api.md](kb/reference/extension-api.md) |
 | Manifest Install | [kb/reference/manifest-install.md](kb/reference/manifest-install.md) |
 | Plugin Packs | [kb/reference/plugin-pack-conventions.md](kb/reference/plugin-pack-conventions.md) |
+| Project Settings | [kb/reference/project-settings.md](kb/reference/project-settings.md) |
 | Enterprise Config | [kb/reference/enterprise-config-guide.md](kb/reference/enterprise-config-guide.md) |
 | Distribution Model | [kb/reference/distribution-model.md](kb/reference/distribution-model.md) |
 | Ecosystem Comparison | [kb/reference/comparison.md](kb/reference/comparison.md) |

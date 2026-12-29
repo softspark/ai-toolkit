@@ -10,6 +10,29 @@ otherwise have to reverse-engineer from a diff.
 
 ---
 
+## Project settings: a closed list, an exact pin, a separate file (2026-12-29)
+
+Projects kept their own copies of the same gates because a threshold could not be
+changed from outside. `.ai-toolkit/config.json` now overrides single values.
+
+- **A separate file, not a section in `.softspark-toolkit.json`.** Released versions
+  reject unknown keys there, so a new section would break `install --local` for
+  everyone who has not upgraded. They ignore a new file.
+- **An exact version, not a range.** The same gate then gives the same result on
+  every machine and in CI. The cost: one machine has one global toolkit, so all its
+  projects pin the same version. Rejected: several versions side by side, which needs
+  another way to install hooks and skills.
+- **A closed registry.** Only listed keys can be overridden. Guards, the constitution
+  and security checks are absent, so no wording in the file can reach them.
+- **A reason for each looser value, and no agent edits.** An agent that may raise a
+  limit can pass any gate. `guard-config.sh` refuses the file as it does linter files.
+- **Hooks fall back to the defaults on an invalid file, commands fail.** A typo should
+  not stop a session, and CI should not pass on it.
+- **New gates are off by default.** An upgrade changes nothing for a project
+  without the file.
+
+---
+
 ## Deprecate the puppeteer MCP template; MySQL via benborla (2026-12-07)
 
 `@modelcontextprotocol/server-puppeteer` moved to the archived

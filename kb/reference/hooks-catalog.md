@@ -4,7 +4,7 @@ category: reference
 section: reference
 service: ai-toolkit
 tags: [hooks, quality, safety, enforcement, settings.json]
-version: "1.28.2"
+version: "1.29.0"
 created: "2026-03-27"
 last_updated: "2026-12-29"
 description: "Complete reference of all ai-toolkit hooks: events, scripts, installation, and runtime behavior."
@@ -82,6 +82,9 @@ when the source is `compact`, performs stale search-flag cleanup, and checks
 for updates without printing informational stdout. Set
 `AI_TOOLKIT_HOOK_VERBOSE=1` to print the startup reminders and loaded context
 for debugging; `AI_TOOLKIT_HOOK_QUIET=1` keeps it silent explicitly.
+
+When the project's `.ai-toolkit/config.json` pins another toolkit version or is
+invalid, the hook prints that at normal verbosity too. See [Project Settings](project-settings.md).
 
 In Claude Code, normal verbosity additionally emits short external-executor
 hints. `scripts/claude_codex_capability.py` reads installed plugin metadata and
@@ -308,6 +311,8 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | `1` | The checker exited non-zero, or (PHPStan) printed a worker crash such as `Child process error` even with exit 0 | `[ai-toolkit] <tool>: FAILED (exit N)` |
 | `3` | Nothing ran: no supported project, tool missing or not executable, TypeScript not installed in the project, ruff not configured (no `ruff.toml`, `.ruff.toml` or `[tool.ruff]`), profile `minimal`, or hook listed in `AI_TOOLKIT_DISABLED_HOOKS` | `[ai-toolkit] <tool>: skipped (reason)` |
 
+`gates.<name>.mode` in the project's `.ai-toolkit/config.json` applies here too: `off` ends with `3`, and `warn` prints the failure and ends with `0`. For PHPStan, whose default is `warn`, only `off` changes a commit.
+
 The pre-commit hook blocks the commit on `1` and on any status it does not know, and prints `Pre-commit gate: conflict scan passed, quality check skipped.` instead of `Pre-commit checks passed.` on `3` or when `quality-check.sh` is not installed. Earlier versions called the advisory mode, whose pipeline (`checker | head -15 || true`) dropped the checker's status, so a crashed PHPStan still ended in "Pre-commit checks passed". A project's `.git/hooks/pre-commit` is a generated copy: run `ai-toolkit update` to refresh it.
 
 In a repository that carries `scripts/check_private_names.py` (ai-toolkit itself), the pre-commit fallback also refuses names from the git-ignored `.private-names`, and the installer adds the same check to `.git/hooks/pre-push` between two markers, in front of an existing hook. See `.github/CONTRIBUTING.md`.
@@ -354,6 +359,8 @@ In repositories with a test cohesion map, the gate first runs the tests mapped t
 **Skip warnings reach the user.** Claude never sees stderr from a hook that exits 0, so every `QUALITY GATE SKIPPED` line (a missing checker from `require_command` or a missing cohesion runner) and every `QUALITY GATE STILL FAILED` line (a failure on a Stop continuation) is also collected. When the gate exits 0 with at least one warning, it prints a single `{"systemMessage": "..."}` object on stdout; the [hooks reference](https://code.claude.com/docs/en/hooks) defines `systemMessage` as a warning shown to the user for synchronous hooks. Claude Code reads stdout as JSON only when it holds nothing else, so the gate buffers all other stdout (checker previews, the delegated PHPStan pass): with warnings the buffer goes to stderr, without them it is replayed on stdout unchanged. On exit 2 no JSON is printed and the failure stays on stderr. The JSON is emitted only when `AI_TOOLKIT_HOOK_FORMAT` is unset, i.e. for Claude Code and the Claude app plugin, the only runtimes that run this gate.
 
 PHPStan is an advisory exception: the gate delegates `quality-check.sh --php-only` before its blocking checks. PHP findings are shown without blocking; the shared checkers still run once.
+
+**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version or an invalid file is reported as `PROJECT SETTINGS`. Without the file nothing changes. See [Project Settings](project-settings.md).
 
 Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
@@ -458,6 +465,8 @@ edit-state cleanup still run.
 | Fires | Before any file write/edit operation |
 
 **Action:** Always blocks (exit 2) edits to protected linter and formatter configuration: ESLint, Prettier, TypeScript, Stylelint, Biome, `ruff.toml`, and Ruff sections in `pyproject.toml`. Prompt text and acknowledgment phrases do not bypass the guard. A user who explicitly authorizes a protected edit must deliberately remove the guard for that operation.
+
+It also blocks edits to `.ai-toolkit/config.json`, which sets the project's gates and toolkit version. Only the owner changes that file. See [Project Settings](project-settings.md).
 
 ### SessionStart — `mcp-health.sh`
 
@@ -570,7 +579,7 @@ First-match-wins per file. Built-in runners: `bats`, `pytest`, `vitest`, `jest`.
 
 **Action:** Advisory only, never blocks. Hashes a `tool|identity` signature of each action (command for Bash; file path + new content for edits) and keeps the last `AI_TOOLKIT_LOOP_WINDOW` (default 6) hashes per session. When the same signature repeats `AI_TOOLKIT_LOOP_THRESHOLD` times (default 3) it emits a `PostToolUse` `additionalContext` advisory telling Claude to reassess instead of retrying. Catches successful-but-identical loops that the `/repeat` circuit breaker (which only counts failures) does not. Edits track content, so normal iterative editing of one file does not trip it. Only short hashes are stored — never raw payloads.
 
-**Tunables:** `AI_TOOLKIT_LOOP_WINDOW`, `AI_TOOLKIT_LOOP_THRESHOLD`. Skipped when `TOOLKIT_HOOK_PROFILE=minimal`; honours `AI_TOOLKIT_DISABLED_HOOKS`.
+**Tunables:** `AI_TOOLKIT_LOOP_WINDOW`, `AI_TOOLKIT_LOOP_THRESHOLD`, else `loopGuard.window` and `loopGuard.threshold` in `.ai-toolkit/config.json`. Skipped when `TOOLKIT_HOOK_PROFILE=minimal`; honours `AI_TOOLKIT_DISABLED_HOOKS`.
 
 The Claude registration runs it with `AI_TOOLKIT_HOOK_FORMAT=json`, because the
 plain-text advisory is silent without `AI_TOOLKIT_HOOK_VERBOSE=1`. From the
@@ -694,6 +703,7 @@ Non-blocking (exit 0). Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | `app/hooks/_locate-toolkit.sh` | Shared bash helper that exports `$TOOLKIT_DIR` for hooks needing scripts/. |
 | `app/hooks/_hook-io.sh` | Shared bash helper that normalizes hook payloads across Claude, Augment, Gemini, Windsurf, and Cursor-style JSON. JSON context output takes precedence over `AI_TOOLKIT_HOOK_QUIET=1`, so quiet hooks can still emit `additionalContext` with `suppressOutput: true`; plain-text output requires `AI_TOOLKIT_HOOK_VERBOSE=1`. |
 | `app/hooks/_project-guards.sh`, `_project-guards.py` | Apply `.claude/guards.json` for `guard-destructive.sh` and `guard-path.sh`; `_project-guards.py --check FILE` validates a rule file. |
+| `app/hooks/_project-settings.sh`, `scripts/project_settings.py`, `scripts/project_gate.py` | Read `.ai-toolkit/config.json` and run the size gates. Without the file no process is started. |
 | `app/hooks/_guard_shell.py`, `_guard_state.py`, `_guard_commands.py`, `_guard_args.py`, `_guard_make.py`, `_guard_sql.py`, `_guard_rules.py` | Shell reader, state of branches and subprocesses, command resolver, argument reader, make variable reader, SQL reader and rule matcher used by `_project-guards.py`. |
 | `app/hooks/_search-capability.sh` | Shared bash helper that enables search-first blocking only when RAG/Web is configured or strict mode is requested. |
 
@@ -736,6 +746,7 @@ commands explicitly silent, and Codex-generated hooks plus Claude's bundled
     ├── _hook-io.sh               # NEW: shared multi-editor payload/output adapter
     ├── _search-capability.sh     # NEW: capability-aware search-first enforcement
     ├── _project-guards.sh        # Project rules from .claude/guards.json (+ _project-guards.py)
+    ├── _project-settings.sh      # Project values from .ai-toolkit/config.json
     ├── _guard_shell.py           # Shell reader (+ _guard_state.py, _guard_commands.py, _guard_args.py, _guard_make.py, _guard_sql.py, _guard_rules.py)
     ├── _session-paths.sh         # NEW: per-repo session storage path resolver
     ├── session-start.sh

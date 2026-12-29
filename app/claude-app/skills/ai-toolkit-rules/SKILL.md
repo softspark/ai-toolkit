@@ -91,7 +91,7 @@ Apply every relevant rule below before acting. Treat MUST/NEVER language as mand
 - One primary concept per file (class, module, component).
 - Group imports: stdlib, external, internal, relative.
 - Constants at top, public API before private helpers.
-- Keep files under 500 lines. Split when they grow.
+- Keep files under 500 lines, or `files.maxLines` in the project's `.ai-toolkit/config.json`. Split when they grow.
 
 ## Comments
 - Code should be self-documenting. Comment *why*, not *what*.
@@ -103,7 +103,7 @@ Apply every relevant rule below before acting. Treat MUST/NEVER language as mand
 ## Formatting
 - Use project formatter (Prettier, Black, gofmt, rustfmt). No manual formatting debates.
 - Consistent indentation: follow project convention (spaces vs tabs, width).
-- Max line length: 80-120 characters depending on language convention.
+- Max line length: 80-120 characters depending on language convention, or the project's `lines.maxLength`.
 - Trailing commas in multi-line structures (where language supports).
 
 ## Scope of a Change
