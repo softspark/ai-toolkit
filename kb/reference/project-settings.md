@@ -133,8 +133,8 @@ from `HEAD`. It covers hand-written source files. Generated files, `vendor`,
 of one or two words, such as a comment with a long address, is not counted.
 
 At the end of a turn `quality-gate.sh` runs the same gates on the files edited in
-that session. That hook runs in Claude Code only. For other editors and for
-commits made by hand, call `gate run` from the project's Makefile, git hook or CI.
+that session. That hook runs in Claude Code and the Claude app plugin only. For
+other editors and for commits made by hand, call `gate run` from the project's Makefile, git hook or CI.
 
 ## Pinning the toolkit version
 
@@ -168,19 +168,40 @@ Releases up to 6.10.0 do not know the file and ignore it, the pin included.
 ## When the file is invalid
 
 Commands fail and list every problem. Hooks use the toolkit defaults for all
-settings, and a half-valid file is never applied in part. The size gates are off by
-default, so they do not run then. That is why the file does not pass in silence:
+settings, and a half-valid file is never applied in part. The project's stricter
+values are lost with the rest:
+
+- The size gates are off by default, so they do not run.
+- `gates.mypy.mode: block` falls back to `profile`, which runs `mypy` only in the
+  strict hook profile.
+- `gates.phpstan.mode: block` falls back to `warn`.
+
+That is why the file does not pass in silence:
 
 | When | Result |
 |------|--------|
-| Session start | Warning that names each problem |
-| End of a turn in Claude Code | Blocked once, with each problem as the reason. The other gates run first. The agent tells the owner, who corrects the file. The second attempt of the same turn goes through with a warning |
-| A task is marked completed | Warning, because a block there would repeat until the file is corrected |
+| Session start | Warning that names the problems |
+| End of a turn in Claude Code and the Claude app plugin | Blocked once, with the problems as the reason. The other gates run first, and the first one that fails blocks instead. The agent tells the owner, who corrects the file. The second attempt of the same turn goes through with a warning |
+| A task is marked completed | Warning, because a block there would repeat until the file is corrected. A checker that fails still blocks the task |
+| A commit checked by the toolkit's commit hook | The problems are printed and the default checks decide |
+| End of a turn in other editors | Nothing is shown. They run `quality-check.sh`, which uses the defaults. Run `ai-toolkit config check` in CI to catch the file there |
+
+The end of a turn is blocked only when the hook can tell that this is the first
+attempt: the input is readable, `hook_event_name` is `Stop` and `stop_hook_active`
+is `false`. In any other case, such as a machine without `jq`, it warns. The agent
+must not edit the file, so a block that repeats would never end.
+
+A hook names the first 10 problems and says how many more there are.
+`ai-toolkit config show` lists them all. Keys are cut to 80 characters, and values
+are not shown.
 
 A file written for a newer toolkit can be invalid here too, when it uses a setting
-this version does not know. The reason then also names the pinned version. A missing
-file never blocks. If the check itself cannot run, for example without `python3`,
-that is a warning.
+this version does not know. Install the pinned version first and do not remove the
+setting. The message says so when another version is pinned. Without a pin it says
+that an unknown setting may come from a newer version.
+
+A missing file never blocks. If the check itself cannot run, for example without
+`python3`, that is a warning.
 
 ## Overriding more than a value
 

@@ -27,7 +27,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   and 3 words. `guard-config.sh` refuses agent edits to the file, through links and MCP tools
   too, and a shell command that writes it needs the owner's yes. Guards, the constitution and
   security checks cannot be overridden. `ai-toolkit config show` prints each value with its
-  source. An invalid file blocks the end of a turn once and says what is wrong in it.
+  source. An invalid file turns all its values off, stricter ones too, blocks the end of a
+  turn once and says what is wrong in it.
   Without the file every value is the default. See `kb/reference/project-settings.md`.
 - **A project can pin an exact toolkit version.** With `"toolkit": "X.Y.Z"` in that file
   `install --local`, `config check` and `gate run` fail under any other version, `update`

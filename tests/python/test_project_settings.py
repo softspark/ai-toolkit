@@ -8,6 +8,8 @@ Run: npm run test:py (pytest, config in pytest.ini).
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -235,3 +237,68 @@ def test_hook_lines_tell_a_wrong_version_from_an_invalid_file(tmp_path: Path) ->
     lines = ps.hook_lines(load(tmp_path, {"nope": 1}, toolkit="99.0.0"))
     assert [line[0] for line in lines] == ["?", "!"]
     assert "pins ai-toolkit" in lines[0] and "is invalid" in lines[1]
+
+
+def invalid_line(project: ps.ProjectSettings) -> str:
+    return next(line for line in ps.hook_lines(project) if line.startswith("!"))
+
+
+def test_a_shown_key_is_cleaned_and_cut(tmp_path: Path) -> None:
+    errors = load(tmp_path, {"a\x1b[2J\nb": 1, "k" * 500: 1, "files.maxLines\u200b": 1}).errors
+    assert errors[0].startswith("unknown setting 'a[2J b'")
+    assert errors[1] == f"unknown setting '{'k' * 77}...'"
+    # Without the note the key would look correct.
+    assert "'files.maxLines' (with hidden characters)" in errors[2]
+
+
+@pytest.mark.parametrize("content", [
+    '{"version": 1, "%s": 1}',
+    '{"version": 1, "%s": 1, "%s": 2}',
+    '{"version": 1, "reasons": {"%s": ""}}',
+    '{"version": 1, "settings": {"guard%s": 1}}',
+])
+def test_every_message_cleans_the_key(tmp_path: Path, content: str) -> None:
+    write_config(tmp_path, content.replace("%s", "\\u001b" + "k" * 500))
+    error = ps.load_project_settings(tmp_path).errors[0]
+    assert "\x1b" not in error and "k" * 81 not in error and "kkk..." in error
+
+
+@pytest.mark.parametrize(("count", "more"), [(10, ""), (12, "; and 2 more.")])
+def test_the_hook_message_names_ten_problems(tmp_path: Path, count: int, more: str) -> None:
+    project = load(tmp_path, {f"zz{number}": 1 for number in range(count)})
+    line = invalid_line(project)
+    assert len(project.errors) == count
+    assert line.count("unknown setting 'zz") == 10
+    assert more in line and ("more." in line) is bool(more)
+
+
+def test_an_unreadable_file_is_reported_without_its_path(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = write_config(tmp_path, {"version": 1})
+
+    def refuse(_: Path) -> object:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(ps, "_read_json", refuse)
+    project = ps.load_project_settings(tmp_path)
+    assert project.errors == ["cannot be read: Permission denied"]
+    assert str(tmp_path) not in invalid_line(project)
+
+
+def test_the_last_advice_depends_on_the_pin(tmp_path: Path) -> None:
+    newer = "An unknown setting may come from a newer toolkit version."
+    pinned = "First install the pinned version 99.0.0; do not remove settings."
+    assert invalid_line(load(tmp_path, {"nope": 1})).endswith(newer)
+    assert invalid_line(load(tmp_path, {"nope": 1}, toolkit=ps.toolkit_version())).endswith(newer)
+    assert invalid_line(load(tmp_path, {"nope": 1}, toolkit="99.0.0")).endswith(pinned)
+    known = invalid_line(load(tmp_path, {"files.maxLines": 0}))
+    assert newer not in known and known.endswith("propose the corrected content.")
+
+
+def test_a_message_reaches_the_hook_in_any_output_encoding(tmp_path: Path) -> None:
+    load(tmp_path, {"zażółć": 1})
+    done = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "project_settings.py"), "hook-values"],
+        cwd=tmp_path, env={**os.environ, "PYTHONIOENCODING": "ascii"}, capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    assert "unknown setting 'za\\u017c" in done.stdout

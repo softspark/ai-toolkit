@@ -361,7 +361,7 @@ In repositories with a test cohesion map, the gate first runs the tests mapped t
 
 PHPStan is an advisory exception: the gate delegates `quality-check.sh --php-only` before its blocking checks. PHP findings are shown without blocking; the shared checkers still run once.
 
-**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version is reported as `PROJECT SETTINGS`, and the size gates still run. An invalid file means the defaults; after the other gates it blocks the stop once (`QUALITY GATE FAILED: .ai-toolkit/config.json is invalid`) with the problems in the file. On `TaskCompleted` it only warns. Without the file nothing changes. See [Project Settings](project-settings.md).
+**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version is reported as `PROJECT SETTINGS`, and the size gates still run. An invalid file means the defaults, also in place of the project's stricter modes. When the other gates pass, it blocks the stop once (`QUALITY GATE FAILED: .ai-toolkit/config.json is invalid`) with the first 10 problems in the file. It blocks only when `hook_event_name` is `Stop` and `stop_hook_active` is `false`; on `TaskCompleted`, without `jq` or with unreadable input it only warns. Without the file nothing changes. See [Project Settings](project-settings.md).
 
 Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
@@ -374,7 +374,7 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | Script | `~/.softspark/ai-toolkit/hooks/quality-gate.sh` |
 | Fires | When an Agent Teams task is marked complete |
 
-**Action:** Runs the same checks as Stop, including advisory PHPStan. **Blocks completion (exit 2)** on errors from its blocking checkers. Strict profile also runs `mypy --strict`.
+**Action:** Runs the same checks as Stop, including advisory PHPStan. **Blocks completion (exit 2)** on errors from its blocking checkers. Strict profile also runs `mypy --strict`. An invalid `.ai-toolkit/config.json` is only a warning here, because this event does not tell a second attempt from the first.
 
 Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 

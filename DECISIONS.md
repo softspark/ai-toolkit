@@ -31,8 +31,12 @@ changed from outside. `.ai-toolkit/config.json` now overrides single values.
   outdated machine must not be a way around them. `gate run` in CI fails instead.
 - **On an invalid file hooks use the defaults and block the end of a turn once.** The
   size gates are off by default, so a warning alone would let a typo switch them off
-  unnoticed. Once is enough: the agent cannot edit the file, only report it. Commands
+  unnoticed. Once is enough: the agent cannot edit the file, only report it. For the
+  same reason input that does not prove a first attempt gets a warning. Commands
   fail, so CI does not pass on it.
+- **An invalid file is never applied in part.** The cost: the project's stricter modes
+  (`gates.mypy.mode`, `gates.phpstan.mode`) are off as well until it is corrected.
+  Rejected: keeping the valid values, because then nobody can tell which checks ran.
 - **New gates are off by default.** An upgrade changes nothing for a project
   without the file.
 

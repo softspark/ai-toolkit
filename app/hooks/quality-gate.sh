@@ -64,12 +64,12 @@ warn_skipped() {
 # agent whose tools cannot run the checker (a read-only reviewer has no shell)
 # would otherwise loop.
 gate_fail() {
-    local label="$1" advice="${2:-Fix it before completing.}"
+    local label="$1"
     if [ "$(hook_json '.stop_hook_active // false')" = "true" ]; then
         warn_skipped "QUALITY GATE STILL FAILED: ${label}. Not blocking again; report it."
         exit 0
     fi
-    echo "QUALITY GATE FAILED: ${label}. ${advice}" >&2
+    echo "QUALITY GATE FAILED: ${label}. Fix it before completing." >&2
     exit 2
 }
 
@@ -264,12 +264,14 @@ elif [ -f go.mod ]; then
     fi
 fi
 
-# Last, so that the gates above also ran on the continuation, where this only
-# reports. A completed task has no such continuation and would block for good,
-# because the agent must not edit the file.
-if [ -n "$PROJECT_SETTINGS_INVALID" ] && [ "$(hook_json '.hook_event_name // empty')" != "TaskCompleted" ]; then
-    gate_fail ".ai-toolkit/config.json is invalid" \
-        "Only the owner edits it: tell them what is wrong (see PROJECT SETTINGS above) and propose the corrected content."
+# Last, because a failed checker is something the agent can fix. Blocks only on a
+# payload that is surely the first attempt to stop. The agent must not edit the
+# file, so a block that may repeat (a completed task, no jq, unreadable input, a
+# signal of another type) would never end. There the warning above is all.
+if [ -n "$PROJECT_SETTINGS_INVALID" ] &&
+    [ "$(hook_json '.hook_event_name == "Stop" and .stop_hook_active == false')" = "true" ]; then
+    echo "QUALITY GATE FAILED: .ai-toolkit/config.json is invalid. See PROJECT SETTINGS above." >&2
+    exit 2
 fi
 
 exit 0

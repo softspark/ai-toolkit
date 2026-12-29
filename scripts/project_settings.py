@@ -23,6 +23,7 @@ Stdlib-only. Deployed to ~/.softspark/ai-toolkit/scripts/ with the hooks.
 from __future__ import annotations
 
 import difflib
+import io
 import json
 import os
 import re
@@ -41,6 +42,8 @@ SCHEMA_VERSION = 1
 MAX_CONFIG_BYTES = 256 * 1024
 MIN_REASON_LENGTH = 20
 MIN_REASON_WORDS = 3
+MAX_SHOWN_KEY = 80
+MAX_HOOK_PROBLEMS = 10
 PACKAGE_NAME = "@softspark/ai-toolkit"
 TOP_LEVEL_KEYS = frozenset({"version", "toolkit", "settings", "reasons"})
 EXACT_VERSION = re.compile(r"\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
@@ -188,7 +191,10 @@ def load_project_settings(start: Path) -> ProjectSettings:
     result = ProjectSettings(path.parent.parent, path)
     try:
         data = _read_json(path)
-    except (OSError, ValueError) as error:
+    except OSError as error:  # its own text would show the full path
+        result.errors.append(f"cannot be read: {error.strerror or type(error).__name__}")
+        return result
+    except ValueError as error:
         result.errors.append(f"cannot be read: {error}")
         return result
     if not isinstance(data, dict):
@@ -221,7 +227,7 @@ def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     found: dict[str, Any] = {}
     for key, value in pairs:
         if key in found:
-            raise ValueError(f"key '{key}' appears twice")
+            raise ValueError(f"key {_shown_key(key)} appears twice")
         found[key] = value
     return found
 
@@ -251,7 +257,7 @@ def _json_object(path: Path) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def config_errors(data: dict[str, Any]) -> list[str]:
-    errors = [f"unknown key '{key}'" for key in data if key not in TOP_LEVEL_KEYS]
+    errors = [f"unknown key {_shown_key(key)}" for key in data if key not in TOP_LEVEL_KEYS]
     version = data.get("version")
     if type(version) is not int or version != SCHEMA_VERSION:
         errors.append(f"'version' must be {SCHEMA_VERSION}")
@@ -283,9 +289,9 @@ def _setting_errors(key: str, value: object) -> list[str]:
     if key in SETTINGS:
         return _value_errors(key, value)
     if key.removeprefix("gates.").startswith(PROTECTED_AREAS):
-        return [f"'{key}' cannot be overridden by a project"]
+        return [f"{_shown_key(key)} cannot be overridden by a project"]
     close = difflib.get_close_matches(key, SETTINGS, n=1)
-    return [f"unknown setting '{key}'" + (f"; did you mean '{close[0]}'?" if close else "")]
+    return [f"unknown setting {_shown_key(key)}" + (f"; did you mean '{close[0]}'?" if close else "")]
 
 
 def _value_errors(key: str, value: object) -> list[str]:
@@ -324,7 +330,9 @@ def _loop_guard_errors(settings: dict[str, Any]) -> list[str]:
 
 
 def _reason_errors(settings: dict[str, Any], reasons: dict[str, Any]) -> list[str]:
-    errors = [f"'reasons' names '{key}', which 'settings' does not override" for key in reasons if key not in settings]
+    errors = [
+        f"'reasons' names {_shown_key(key)}, which 'settings' does not override"
+        for key in reasons if key not in settings]
     max_lines = settings.get("files.maxLines", SETTINGS["files.maxLines"].default)
     for key, value in settings.items():
         reason = reasons.get(key, "")
@@ -349,6 +357,15 @@ def _visible_text(text: str) -> str:
         character for character in " ".join(text.split())
         if unicodedata.category(character)[0] != "C" and character not in BLANK_CHARACTERS)
     return " ".join("".join(visible).split())
+
+
+def _shown_key(key: str) -> str:
+    """A key from the file, quoted for a message: one line, no control characters, not endless."""
+    visible = _visible_text(key)
+    note = "" if visible == key else " (with hidden characters)"
+    if len(visible) > MAX_SHOWN_KEY:
+        visible = visible[:MAX_SHOWN_KEY - 3] + "..."
+    return f"'{visible}'{note}"
 
 
 def is_looser(key: str, value: Any, max_lines: int) -> bool:
@@ -380,15 +397,33 @@ def hook_lines(project: ProjectSettings) -> list[str]:
     if project.pin_error():
         lines.append(f"?{project.pin_error()}")
     if project.errors:
-        lines.append(f"!{project.path} is invalid, so the toolkit defaults apply: {'; '.join(project.errors)}")
-    # One problem is one line for the shell, whatever a key in the file contains.
-    return [" ".join(line.splitlines()) for line in lines]
+        lines.append(f"!{_invalid_text(project)}")
+    return lines
+
+
+def _invalid_text(project: ProjectSettings) -> str:
+    """What is wrong with the file and what to do; one line, because the shell reads lines."""
+    problems = project.errors[:MAX_HOOK_PROBLEMS]
+    if len(project.errors) > len(problems):
+        problems.append(f"and {len(project.errors) - len(problems)} more")
+    text = (
+        f"{CONFIG_PATH} is invalid, so the toolkit defaults apply and stricter modes this project sets "
+        f"are off too: {'; '.join(problems)}. Only the owner edits this file: tell them what is wrong "
+        "and propose the corrected content.")
+    if project.pin_error():
+        return f"{text} First install the pinned version {project.pin}; do not remove settings."
+    if any(error.startswith("unknown ") for error in project.errors):
+        return f"{text} An unknown setting may come from a newer toolkit version."
+    return text
 
 
 def main(argv: list[str]) -> int:
     if argv != ["hook-values"]:
         print(__doc__, file=sys.stderr)
         return 2
+    # A key this terminal encoding cannot show must not hide that the file is invalid.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="backslashreplace")
     for line in hook_lines(load_project_settings(Path.cwd())):
         print(line)
     return 0

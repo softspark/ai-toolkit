@@ -325,27 +325,120 @@ assert {"key", "value", "source", "default", "loosened", "reason", "description"
     [[ "$output" != *PHPStan* ]]
 }
 
+# The gate for one hook payload.
+gate_payload() {
+    run bash -c "echo '$1' | PATH='$TEST_TMP/bin:$PATH' bash '$HOOKS_DIR/quality-gate.sh' 2>'$TEST_TMP/stderr'"
+}
+
 # The gate for one hook event, given as extra JSON fields.
 gate_event() {
-    run bash -c "echo '{\"session_id\":\"s1\",$1}' | PATH='$TEST_TMP/bin:$PATH' bash '$HOOKS_DIR/quality-gate.sh' 2>'$TEST_TMP/stderr'"
+    gate_payload "{\"session_id\":\"s1\",$1}"
 }
+
+FIRST_STOP='"hook_event_name":"Stop","stop_hook_active":false'
 
 @test "quality-gate: an invalid file blocks the stop once and says what is wrong" {
     local content
     for content in '{"version":1,"settings":{"files.maxLine":700}}' '{' '{"version":1,"toolkit":"v6.11.0"}'; do
         configure "$content"
-        gate_event '"hook_event_name":"Stop","stop_hook_active":false'
+        gate_event "$FIRST_STOP"
         [ "$status" -eq 2 ] || { echo "not blocked: $content"; return 1; }
         [ -z "$output" ]
         grep -q "QUALITY GATE FAILED: .ai-toolkit/config.json is invalid" "$TEST_TMP/stderr"
-        grep -q "PROJECT SETTINGS: .*config.json is invalid, so the toolkit defaults apply: ." "$TEST_TMP/stderr"
+        grep -q "PROJECT SETTINGS: .ai-toolkit/config.json is invalid, so the toolkit defaults apply" "$TEST_TMP/stderr"
         gate_event '"hook_event_name":"Stop","stop_hook_active":true'
         [ "$status" -eq 0 ] || { echo "loops: $content"; return 1; }
         [[ "$output" == *systemMessage*"is invalid"* ]]
     done
     configure '{"version":1,"settings":{"files.maxLine":700}}'
-    gate_event '"hook_event_name":"Stop"'
+    gate_event "$FIRST_STOP"
     grep -q "did you mean 'files.maxLines'" "$TEST_TMP/stderr"
+}
+
+@test "quality-gate: an invalid file blocks only a payload that is surely a first stop" {
+    local payload
+    configure '{'
+    for payload in '{' '[]' '' '{"stop_hook_active":false}' '{"hook_event_name":"Stop"}' \
+        '{"hook_event_name":"Stop","stop_hook_active":null}' \
+        '{"hook_event_name":"Stop","stop_hook_active":1}' \
+        '{"hook_event_name":"Stop","stop_hook_active":"false"}' \
+        '{"hook_event_name":"Stop","stop_hook_active":"true"}' \
+        '{"hook_event_name":["Stop"],"stop_hook_active":false}'; do
+        gate_payload "$payload"
+        [ "$status" -eq 0 ] || { echo "blocked: $payload"; return 1; }
+        [[ "$output" == *systemMessage*"config.json is invalid"* ]]
+    done
+}
+
+@test "quality-gate: an invalid file only warns on a machine without jq" {
+    local dir folders
+    configure '{'
+    mkdir "$TEST_TMP/nojq"
+    IFS=: read -ra folders <<< "$PATH"
+    for dir in "${folders[@]}"; do
+        ln -s "$dir"/* "$TEST_TMP/nojq/" 2>/dev/null || true
+    done
+    rm -f "$TEST_TMP/nojq/jq"
+    run bash -c "echo '{$FIRST_STOP}' | PATH='$TEST_TMP/nojq' bash '$HOOKS_DIR/quality-gate.sh' 2>'$TEST_TMP/stderr'"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *systemMessage*"config.json is invalid"* ]]
+}
+
+@test "quality-gate: a config that is a folder or a broken link blocks the stop" {
+    mkdir .ai-toolkit/config.json
+    gate_event "$FIRST_STOP"
+    [ "$status" -eq 2 ]
+    grep -q "not a regular file" "$TEST_TMP/stderr"
+    rmdir .ai-toolkit/config.json
+    ln -s nowhere .ai-toolkit/config.json
+    gate_event "$FIRST_STOP"
+    [ "$status" -eq 2 ]
+    grep -q "not a regular file" "$TEST_TMP/stderr"
+}
+
+@test "quality-gate: a key no terminal can print still blocks the stop" {
+    configure '{"version":1,"settings":{"\ud800":1}}'
+    gate_event "$FIRST_STOP"
+    [ "$status" -eq 2 ]
+    configure '{"version":1,"settings":{"zażółć":1}}'
+    PYTHONIOENCODING=ascii gate_event "$FIRST_STOP"
+    [ "$status" -eq 2 ]
+    grep -q "unknown setting" "$TEST_TMP/stderr"
+}
+
+@test "quality-gate: the message shows no full path, value or control character" {
+    configure '{"version":1,"settings":{"a\u001b[2Jb":"s3cret-value","files.maxLines":"s3cret-value"}}'
+    gate_event "$FIRST_STOP"
+    [ "$status" -eq 2 ]
+    grep -q "PROJECT SETTINGS: .ai-toolkit/config.json" "$TEST_TMP/stderr"
+    [ "$(grep -cF "$TEST_TMP" "$TEST_TMP/stderr")" -eq 0 ]
+    [ "$(grep -c "s3cret-value" "$TEST_TMP/stderr")" -eq 0 ]
+    [ "$(grep -c $'\x1b' "$TEST_TMP/stderr")" -eq 0 ]
+}
+
+@test "quality-gate: with another version pinned the last advice is to install it" {
+    configure '{"version":1,"toolkit":"99.0.0","settings":{"files.fromTheFuture":1}}'
+    gate_event "$FIRST_STOP"
+    [ "$status" -eq 2 ]
+    grep "PROJECT SETTINGS: .*is invalid" "$TEST_TMP/stderr" |
+        grep -q "First install the pinned version 99.0.0; do not remove settings\.$"
+}
+
+@test "quality-gate: stricter modes in an invalid file do not run and the message says so" {
+    mkdir -p src vendor/bin
+    touch setup.py composer.json
+    stub mypy 1
+    stub phpstan 1
+    cp "$TEST_TMP/bin/phpstan" vendor/bin/phpstan
+    configure '{"version":1,"settings":{"gates.mypy.mode":"block","gates.phpstan.mode":"block"}}'
+    gate_event "$FIRST_STOP"
+    [ "$status" -eq 2 ]
+    grep -q "PHPStan found errors" "$TEST_TMP/stderr"
+    configure '{"version":1,"settings":{"gates.mypy.mode":"block","gates.phpstan.mode":"block","nope":1}}'
+    gate_event "$FIRST_STOP"
+    [ "$status" -eq 2 ]
+    [ "$(grep -c "PHPStan found errors\|mypy found type errors" "$TEST_TMP/stderr")" -eq 0 ]
+    grep -q "PROJECT SETTINGS: .*stricter modes this project sets are off too" "$TEST_TMP/stderr"
 }
 
 @test "quality-gate: a valid file, no file and a wrong version do not block the stop" {
@@ -381,6 +474,12 @@ gate_event() {
     gate_event '"hook_event_name":"TaskCompleted"'
     [ "$status" -eq 0 ]
     [[ "$output" == *systemMessage*"is invalid"* ]]
+    # The failure of a checker still blocks the task.
+    stub ruff 1
+    touch ruff.toml setup.py
+    gate_event '"hook_event_name":"TaskCompleted"'
+    [ "$status" -eq 2 ]
+    grep -q "ruff found errors" "$TEST_TMP/stderr"
 }
 
 @test "quality-gate: a file that cannot be checked here is a warning" {
