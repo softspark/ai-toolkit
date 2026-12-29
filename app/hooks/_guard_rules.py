@@ -328,15 +328,20 @@ def _any_matches(names: tuple[str, ...], patterns: tuple[str, ...]) -> bool:
     return any(name and fnmatch.fnmatchcase(name, pattern.lower()) for name in names for pattern in patterns)
 
 
-def _is_lifted(rule: Rule, segment: Segment) -> bool:
-    """True only when every `unless` variable has its value for certain."""
+def _is_lifted(rule: Rule, root: str, segment: Segment) -> bool:
+    """True only when every `unless` variable has its value for certain.
+
+    The rule vouches for the makefile next to it; one in another directory may
+    override the variable.
+    """
     given = segment.variables
-    return bool(rule.unless) and given is not None and all(
-        given.get(name) == {value} for name, value in rule.unless.items())
+    return (bool(rule.unless) and given is not None
+            and all(given.get(name) == {value} for name, value in rule.unless.items())
+            and os.path.realpath(segment.cwd) == os.path.realpath(root))
 
 
 def command_matches(rule: Rule, root: str, segment: Segment) -> bool:
-    if not _argv_matches(rule.command, segment) or _is_lifted(rule, segment):
+    if not _argv_matches(rule.command, segment) or _is_lifted(rule, root, segment):
         return False
     if rule.host:
         host = (segment.host or "").lower()

@@ -23,6 +23,7 @@ MAX_NESTED = 5000
 MAX_TRIM_LENGTH = 1000
 MAX_FILE_BYTES = 1_000_000
 UNKNOWN = "$(...)"
+UNCERTAIN = -1
 WORD_END = frozenset(" \t\n;|&<>()")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9@*]")
 ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=")
@@ -102,10 +103,16 @@ class State:
     # Container or compose service; its directories are not the ones on this disk.
     container: str | None = None
     previous: str = ""
+    # Step of the last `cd`: None without one, UNCERTAIN when `cwd` is only a guess.
+    moved_in: int | None = None
     flow: Flow = field(default_factory=Flow)
 
     def copy(self) -> State:
         return replace(self, variables=dict(self.variables))
+
+    def is_directory_certain(self) -> bool:
+        """False when an earlier `cd` may have failed, not run or gone elsewhere."""
+        return self.moved_in is None or self.moved_in == self.flow.step
 
 
 @dataclass(frozen=True)
@@ -232,6 +239,7 @@ class ShellReader:
         self.heredocs_end = 0
         self.heredoc_line = -1
         self.line_ended = False
+        self.groups = 0
 
     # -- lists and pipelines -------------------------------------------------
 
@@ -444,6 +452,10 @@ class ShellReader:
         flow = self.state.flow
         while command.words and command.words[0] in RESERVED:
             word = command.words.pop(0)
+            if word == "{":
+                self.groups += 1
+            elif word == "}":
+                self.groups -= 1
             if word in CLOSERS:
                 # `{ a; b; } | c` feeds everything the block printed to c.
                 outputs[:] = [join_outputs(outputs)]
@@ -452,6 +464,9 @@ class ShellReader:
             if word in CONDITIONS:
                 # `set -e` does not stop the script when a condition fails.
                 flow.chained = True
+        # A group may be a function body, which runs later, elsewhere or never.
+        if self.groups:
+            command.literal = False
         words = command.words
         if words[:1] in (["for"], ["select"]) and len(words) > 1:
             # One pass over every value is enough to see each command.

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from _guard_args import after_options, option_values, positionals, read_files, removed_files, written_files
 from _guard_make import DOUBTFUL, certain_variables
-from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple, State, TooDeep
+from _guard_shell import MAX_DEPTH, UNCERTAIN, UNKNOWN, Output, ShellReader, Simple, State, TooDeep
 
 GIT_TIMEOUT_SECONDS = 5
 MAX_GLOB_MATCHES = 1000
@@ -87,7 +87,7 @@ class Segment:
     # False when stdin is only known in part.
     stdin_known: bool = True
     container: str | None = None
-    # Every value a make call gives each variable; None when that is not certain.
+    # Every value a make call gives each variable; None when that or `cwd` is not certain.
     variables: dict[str, set[str]] | None = None
 
 
@@ -263,7 +263,9 @@ class CommandResolver:
             state = state.copy()
             state.cwd = os.path.join(state.cwd, command.assignments["GIT_DIR"][0])
         # Below the first level the text came through eval, a shell or a substitution.
-        certain = depth == 0 and command.literal and not self._doubtful
+        # GIT_DIR moves `cwd` for git only, make does not follow it.
+        certain = (depth == 0 and command.literal and not self._doubtful
+                   and "GIT_DIR" not in command.assignments)
         self._environment = list(command.environment) if certain else None
         self._resolve(command.words, command.stdin, state, depth)
 
@@ -347,6 +349,7 @@ class CommandResolver:
     def _change_directory(self, program: str, argv: list[str], state: State) -> None:
         words = [word for word in argv[1:] if word == "-" or not word.startswith("-")]
         target = "-" if program == "popd" else words[0] if words else "~" if program == "cd" else "-"
+        was_certain, state.moved_in = state.is_directory_certain(), UNCERTAIN
         # An unresolved $VAR keeps the directory known so far.
         if "$" in target:
             return
@@ -356,6 +359,9 @@ class CommandResolver:
         if state.host is None and state.container is None and not os.path.isdir(path) and not self._creates(path):
             return
         state.previous, state.cwd = state.cwd, path
+        if (self._environment is not None and target != "-" and not state.flow.after_or
+                and (was_certain or os.path.isabs(os.path.expanduser(target)))):
+            state.moved_in = state.flow.step
 
     def _creates(self, path: str) -> bool:
         """True when an earlier command of this line made the directory."""
@@ -459,12 +465,13 @@ class CommandResolver:
         self._emit(["make", *targets], stdin, state, self._make_variables(argv, state))
 
     def _make_variables(self, argv: list[str], state: State) -> dict[str, set[str]] | None:
-        if self._environment is None:
+        if self._environment is None or not state.is_directory_certain():
             return None
-        ambient = {name: {value} for name, value in os.environ.items()}
-        for name, values in state.variables.items():
-            ambient.setdefault(name, set()).add(" ".join(values))
-        return certain_variables(argv, self._environment, ambient)
+        environment = {name: {value} for name, value in os.environ.items()}
+        earlier = [(name, " ".join(values)) for name, values in state.variables.items()]
+        for name, value in [*earlier, *self._environment]:
+            environment.setdefault(name, set()).add(value)
+        return certain_variables(argv, environment)
 
     # -- git -----------------------------------------------------------------
 

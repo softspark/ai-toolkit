@@ -14,12 +14,13 @@ from collections.abc import Mapping, Sequence
 
 # `:=`, `+=`, `?=`, `!=` and a name with spaces fail this on purpose.
 ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_.-]*)=(.*)", re.DOTALL)
-# Options that change neither the variables nor what make reads.
+# Options that change neither the variables nor what make reads; `-f`, `-I` and
+# `--eval` bring in another makefile, which may override any variable.
 HARMLESS = re.compile(
     r"-[BiknsSw]+(j[0-9]*)?|-j[0-9]*|--(jobs|output-sync)(=.*)?|--(always-make|ignore-errors|keep-going|just-print|"
     r"dry-run|recon|silent|quiet|no-keep-going|stop|print-directory|no-print-directory)")
-VALUED = ("-C", "--directory", "-f", "--file", "--makefile")
-ATTACHED = re.compile(r"(?:-[Cf]|--(?:directory|file|makefile)=)(.+)", re.DOTALL)
+DIRECTORY = ("-C", "--directory")
+ATTACHED_DIRECTORY = re.compile(r"(?:-C|--directory=).+", re.DOTALL)
 # These carry options, assignments or whole makefiles into make.
 CARRIERS = ("MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS", "MAKEOVERRIDES", "MAKEFILES")
 # A carrier may be set in ways the reader does not follow (read, source, +=),
@@ -28,23 +29,21 @@ DOUBTFUL = re.compile(r"MAKEFLAGS|MFLAGS|MAKEOVERRIDES|MAKEFILES|\balias\b|\bg?m
                       r"|\bfunction\s+g?make\b|\r")
 
 
-def certain_variables(argv: Sequence[str], environment: Sequence[tuple[str, str]],
-                      ambient: Mapping[str, set[str]]) -> dict[str, set[str]] | None:
+def certain_variables(argv: Sequence[str], environment: Mapping[str, set[str]]) -> dict[str, set[str]] | None:
     """Every value given to each variable of one make call, None when that is not certain.
 
-    `environment` is what stands before the command. `ambient` is what the
-    session or an earlier command may have set: it can contradict a value, but
-    a variable found only there is left out, as it may not be exported.
+    Only variables on make's own command line are named: they beat a plain
+    assignment in the makefile, a value from the environment does not.
+    `environment` holds every value a variable may have there, which can
+    contradict the command line.
     """
-    given = list(environment)
+    given: list[tuple[str, str]] = []
     words = iter(argv[1:])
     for word in words:
-        attached = ATTACHED.fullmatch(word)
-        if word in VALUED or attached:
-            value = attached.group(1) if attached else next(words, "-")
-            # A makefile from stdin or a file descriptor is not the project's.
-            if value.startswith(("-", "/dev/")):
-                return None
+        if word in DIRECTORY:
+            next(words, None)
+        elif ATTACHED_DIRECTORY.fullmatch(word):
+            continue
         elif word.startswith("-"):
             if not HARMLESS.fullmatch(word):
                 return None
@@ -53,9 +52,9 @@ def certain_variables(argv: Sequence[str], environment: Sequence[tuple[str, str]
             if assignment is None:
                 return None
             given.append((assignment.group(1), assignment.group(2)))
-    if any(name in CARRIERS for name, _ in given) or any(name in ambient for name in CARRIERS):
+    if any(name in CARRIERS for name, _ in given) or any(name in environment for name in CARRIERS):
         return None
     values: dict[str, set[str]] = {}
     for name, value in given:
-        values.setdefault(name, set(ambient.get(name, ()))).add(value)
+        values.setdefault(name, set(environment.get(name, ()))).add(value)
     return values
