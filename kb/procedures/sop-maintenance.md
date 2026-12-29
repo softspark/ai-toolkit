@@ -555,8 +555,8 @@ Order of a global uninstall:
 
 `uninstall --local` also removes:
 - `.softspark-toolkit.lock.json` and `.softspark-toolkit-extends.json`
-- the fallback `.git/hooks/pre-commit`. A `pre-commit.backup` is put back in its place. In a hook of someone else only the toolkit block is removed.
-- the private-names blocks in `.git/hooks/pre-commit` and `pre-push`, and the `ai-toolkit.*` Git settings of the project. `uninstall --global` also removes the blocks from the directory of a global `core.hooksPath`.
+- the fallback block in `.git/hooks/pre-commit`. The file goes only when nothing else is in it, and a `pre-commit.backup` is then put back in its place. A fallback of an older version that you changed stays.
+- the private-names blocks in `.git/hooks/pre-commit` and `pre-push`, the setting `ai-toolkit.privateNames` (in a linked worktree that turns the check off for every worktree) and the copy of the check in the git directory. `uninstall --global` also removes the blocks from the directory of a global `core.hooksPath`.
 - `CLAUDE.md` and `.claude/settings.local.json` while they are unchanged from the template. Otherwise only the `@.claude/constitution.md` import is removed, and only when no project-owned constitution text remains.
 
 It then unregisters the project.

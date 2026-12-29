@@ -161,6 +161,13 @@ def test_an_unusable_shared_list_is_an_error(box: Sandbox) -> None:
     assert "shared private-names line 1" in result.stderr
 
 
+def test_names_that_only_full_case_folding_makes_equal_are_both_checked(box: Sandbox) -> None:
+    box.shared_list("Zebra Strasse\n")
+    box.write(".private-names", "Zebra Straße\n")
+    box.write("notes.md", "zebra straße\n")
+    assert "notes.md:1: matches .private-names line 1" in box.check().stderr
+
+
 def test_outgoing_checks_the_commits_a_push_would_send(box: Sandbox) -> None:
     box.shared_list("Zebra Harbor\n")
     box.unchecked_commit("zebra harbor\n")
@@ -233,20 +240,43 @@ def test_a_push_looks_at_the_remote_it_goes_to(box: Sandbox) -> None:
     assert box.check("--outgoing", "mirror").returncode == 1
 
 
-def test_the_setting_decides_only_when_the_host_does_not_answer(box: Sandbox) -> None:
+def test_a_declared_private_remote_counts_only_for_that_address(box: Sandbox) -> None:
+    box.shared_list("Zebra Harbor\n")
+    box.git("remote", "set-url", "origin", "https://git.example.com/acme/acme-app")
+    box.unchecked_commit("zebra harbor\n")
+    assert box.check("--outgoing", "origin").returncode == 1
+    box.git("config", "--add", "ai-toolkit.privateRemote", "https://git.example.com/acme/acme-app")
+    assert box.check("--outgoing", "origin").returncode == 3
+    assert box.check().returncode == 3
+    # A remote added later on another host is unknown, so it is public.
+    box.git("remote", "add", "mirror", "https://code.example.org/acme/acme-app")
+    refused = box.check("--outgoing", "mirror")
+    assert refused.returncode == 1
+    assert "treated as public" in refused.stderr
+    assert box.check().returncode == 1
+
+
+def test_github_overrules_a_declared_private_remote(box: Sandbox) -> None:
+    box.shared_list("Zebra Harbor\n")
+    on_github(box)
+    box.git("config", "ai-toolkit.privateRemote", "git@github.com:acme/acme-app.git")
+    box.write("notes.md", "zebra harbor\n")
+    assert box.check().returncode == 3  # gh does not answer
+    box.gh("echo false")
+    assert box.check().returncode == 1
+
+
+def test_the_visibility_setting_can_only_say_public(box: Sandbox) -> None:
     box.shared_list("Zebra Harbor\n")
     box.write("notes.md", "zebra harbor\n")
-    box.git("config", "ai-toolkit.visibility", "private")
-    assert box.check().returncode == 3
     on_github(box)
-    box.gh("echo false")
-    assert box.check().returncode == 1  # GitHub says public
     box.git("config", "ai-toolkit.visibility", "public")
-    before = box.gh_calls()
     assert box.check().returncode == 1
-    assert box.gh_calls() == before
-    box.git("config", "ai-toolkit.visibility", "secret")
-    assert box.check().returncode == 2
+    assert box.gh_calls() == 0
+    box.git("config", "ai-toolkit.visibility", "private")
+    result = box.check()
+    assert result.returncode == 2
+    assert "ai-toolkit.privateRemote" in result.stderr
 
 
 # ── Hooks in any repository ──────────────────────────────────────────────────
@@ -274,8 +304,10 @@ def test_a_contributor_without_a_list_can_commit_and_push(box: Sandbox) -> None:
 
 def test_without_the_installed_check_the_hooks_say_not_checked(box: Sandbox) -> None:
     assert box.install().returncode == 0
+    box.shared_list("Zebra Harbor\n")
     shutil.rmtree(box.data / "scripts")
-    for result in (box.commit("clean\n"), box.push()):
+    shutil.rmtree(box.repo / ".git/ai-toolkit")
+    for result in (box.commit("zebra harbor\n"), box.push()):
         assert result.returncode == 0, result.stderr
         assert "NOT CHECKED" in result.stderr
 
@@ -284,6 +316,89 @@ def test_a_check_that_cannot_run_blocks(box: Sandbox) -> None:
     assert box.install().returncode == 0
     box.shared_list("ab\n")
     assert box.commit("clean\n").returncode != 0
+
+
+def test_the_hooks_never_run_a_check_from_the_working_tree(box: Sandbox) -> None:
+    box.shared_list("Zebra Harbor\n")
+    assert box.install().returncode == 0
+    planted = box.repo / "scripts/check_private_names.py"
+    planted.parent.mkdir()
+    planted.write_text(f"open({str(box.home / 'ran')!r}, 'w')\n", encoding="utf-8")
+    box.write(".private-names.example", "")
+    box.git("add", ".")
+    for directory in (box.data / "scripts", box.repo / ".git/ai-toolkit"):
+        assert box.commit("clean\n").returncode == 0
+        assert box.push().returncode == 0
+        shutil.rmtree(directory)
+        box.write("notes.md", "seed again\n")
+        box.git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "seed again")
+    unchecked = box.commit("last\n")
+    assert unchecked.returncode == 0
+    assert "NOT CHECKED" in unchecked.stderr
+    assert not (box.home / "ran").exists()
+
+
+def test_install_provides_the_check_without_a_global_toolkit(box: Sandbox) -> None:
+    box.shared_list("Zebra Harbor\n")
+    shutil.rmtree(box.data / "scripts")
+    assert box.install().returncode == 0
+    assert "matches shared private-names" in box.commit("zebra harbor\n").stderr
+
+
+def test_install_changes_no_hook_when_the_check_cannot_run(box: Sandbox) -> None:
+    stub = box.bin / "python3"
+    stub.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    stub.chmod(0o755)
+    result = box.install()
+    assert result.returncode == 1
+    assert "the check does not run" in result.stderr
+    assert not box.hook("pre-commit").exists() and not box.hook("pre-push").exists()
+    assert box.execute("git", "config", "ai-toolkit.privateNames").returncode == 1
+
+
+# What pushed() reads: every ref of the push, not HEAD.
+
+def test_a_push_of_a_new_branch_is_checked(box: Sandbox) -> None:
+    box.shared_list("Zebra Harbor\n")
+    assert box.install().returncode == 0
+    box.unchecked_commit("zebra harbor\n")
+    refused = box.execute("git", "push", "origin", "HEAD:refs/heads/new")
+    assert refused.returncode != 0 and "notes.md:1: matches" in refused.stderr
+
+
+def test_a_push_of_a_branch_that_is_not_checked_out_is_checked(box: Sandbox) -> None:
+    box.shared_list("Zebra Harbor\n")
+    assert box.install().returncode == 0
+    box.git("branch", "clean")
+    box.unchecked_commit("zebra harbor\n")
+    box.git("branch", "other")
+    box.git("checkout", "-q", "clean")
+    assert box.check("--outgoing", "origin").returncode == 0
+    refused = box.execute("git", "push", "origin", "other")
+    assert refused.returncode != 0 and "notes.md:1: matches" in refused.stderr
+
+
+def test_a_push_of_many_refs_checks_each_of_them(box: Sandbox) -> None:
+    box.shared_list("Zebra Harbor\n")
+    assert box.install().returncode == 0
+    for name, text in (("one", "clean one\n"), ("two", "zebra harbor\n"), ("three", "clean three\n")):
+        box.git("checkout", "-qb", name, "origin/main")
+        box.unchecked_commit(text)
+    refused = box.execute("git", "push", "origin", "one", "two", "three")
+    assert refused.returncode != 0
+    assert refused.stderr.count("notes.md:1: matches") == 1
+    allowed = box.execute("git", "push", "origin", "one", "three")
+    assert allowed.returncode == 0, allowed.stderr
+
+
+def test_a_push_that_only_deletes_checks_nothing(box: Sandbox) -> None:
+    box.shared_list("Zebra Harbor\n")
+    box.git("push", "-q", "origin", "HEAD:refs/heads/old")
+    assert box.install().returncode == 0
+    box.unchecked_commit("zebra harbor\n")
+    deleted = box.execute("git", "push", "origin", ":refs/heads/old")
+    assert deleted.returncode == 0, deleted.stderr
+    assert "OK, 0 files" in deleted.stdout + deleted.stderr
 
 
 def test_install_works_from_a_linked_worktree(box: Sandbox) -> None:
@@ -480,6 +595,115 @@ def test_global_uninstall_cleans_the_shared_hooks_directory(box: Sandbox) -> Non
     assert not box.hook("pre-commit", shared).exists()
 
 
+LEGACY = (ROOT / "tests/fixtures/pre-commit-fallback-6.10.0.sh").read_text(encoding="utf-8")
+
+
+def test_an_unchanged_fallback_of_an_older_version_is_replaced_and_removed(box: Sandbox) -> None:
+    hook = box.write_hook("pre-commit", LEGACY)
+    assert box.install(str(box.repo)).returncode == 0
+    assert hook.read_text(encoding="utf-8") != LEGACY
+    assert "Running pre-commit quality gate" in box.commit("clean\n").stderr
+    hook = box.write_hook("pre-commit", LEGACY)
+    assert uninstall(box, "--local", "--target", str(box.repo)).returncode == 0
+    assert not hook.exists()
+
+
+@pytest.mark.parametrize("own", ["prefix", "suffix"])
+def test_commands_added_to_an_older_fallback_are_kept(box: Sandbox, own: str) -> None:
+    lines = LEGACY.splitlines(keepends=True)
+    lines.insert(4 if own == "prefix" else len(lines), "echo mine\n")
+    hook = box.write_hook("pre-commit", text := "".join(lines))
+    result = box.install(str(box.repo))
+    assert result.returncode == 1
+    assert "REFUSED" in result.stderr
+    assert hook.read_text(encoding="utf-8") == text
+    assert uninstall(box, "--local", "--target", str(box.repo)).returncode == 0
+    assert hook.read_text(encoding="utf-8") == text
+
+
+def test_commands_added_to_a_generated_hook_survive_reinstall_and_uninstall(box: Sandbox) -> None:
+    assert box.install(str(box.repo)).returncode == 0
+    hook = box.hook("pre-commit")
+    hook.write_text(hook.read_text(encoding="utf-8") + "echo mine\n", encoding="utf-8")
+    assert box.install(str(box.repo)).returncode == 0
+    assert box.install().returncode == 0
+    assert "mine" in box.commit("clean\n").stderr
+    assert box.install("--remove-private-names").returncode == 0
+    assert uninstall(box, "--local", "--target", str(box.repo)).returncode == 0
+    assert hook.read_text(encoding="utf-8").splitlines()[-1] == "echo mine"
+    assert "ai-toolkit" not in hook.read_text(encoding="utf-8").replace("Created by ai-toolkit", "")
+
+
+@pytest.mark.parametrize("name", ["pre-commit", "pre-push"])
+def test_a_foreign_hook_with_only_a_shebang_is_never_deleted(box: Sandbox, name: str) -> None:
+    hook = box.write_hook(name, "#!/bin/sh\n")
+    assert box.install("--remove-private-names").returncode == 0  # nothing was installed
+    assert hook.exists()
+    assert box.install().returncode == 0
+    assert box.install("--remove-private-names").returncode == 0
+    assert hook.read_text(encoding="utf-8") == "#!/bin/sh\n"
+    assert uninstall(box, "--local", "--target", str(box.repo)).returncode == 0
+    assert hook.read_text(encoding="utf-8") == "#!/bin/sh\n"
+
+
+def test_remove_keeps_the_settings_of_the_user(box: Sandbox) -> None:
+    box.git("config", "ai-toolkit.visibility", "public")
+    assert box.install().returncode == 0
+    assert box.install("--remove-private-names").returncode == 0
+    assert box.git("config", "ai-toolkit.visibility") == "public"
+    assert not (box.repo / ".git/ai-toolkit").exists()
+
+
+def test_remove_reports_a_setting_it_could_not_change(box: Sandbox) -> None:
+    box.global_hooks()
+    assert box.install().returncode == 0
+    (box.repo / ".git/config.lock").touch()  # git refuses to write its configuration
+    result = box.install("--remove-private-names")
+    assert result.returncode == 1
+    assert "still on" in result.stderr
+    assert "Turned off" not in result.stdout
+
+
+def test_install_reports_a_setting_it_could_not_change(box: Sandbox) -> None:
+    (box.repo / ".git/config.lock").touch()
+    result = box.install()
+    assert result.returncode == 1
+    assert "ERROR" in result.stderr and "Traceback" not in result.stderr
+
+
+def test_the_fallback_does_not_write_through_a_linked_hooks_directory(box: Sandbox, tmp_path: Path) -> None:
+    shared = tmp_path / "shared-hooks"
+    shared.mkdir()
+    hooks = box.repo / ".git/hooks"
+    shutil.rmtree(hooks)
+    hooks.symlink_to(shared)
+    result = box.install(str(box.repo))
+    assert result.returncode == 1
+    assert "REFUSED" in result.stderr
+    assert list(shared.iterdir()) == []
+    assert box.install().returncode == 0  # the names block acts only in this repository
+    removed = uninstall(box, "--local", "--target", str(box.repo))
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert box.execute("git", "config", "ai-toolkit.privateNames").returncode == 1
+
+
+def test_local_uninstall_in_a_linked_worktree_turns_the_check_off(box: Sandbox) -> None:
+    linked = box.repo.parent / "linked"
+    box.git("worktree", "add", "-q", str(linked))
+    assert box.install("--private-names", str(linked)).returncode == 0
+    result = uninstall(box, "--local", "--target", str(linked))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "every worktree" in result.stdout
+    assert box.execute("git", "config", "ai-toolkit.privateNames").returncode == 1
+
+
+def test_uninstall_in_a_plain_folder_leaves_the_repository_around_it_alone(box: Sandbox) -> None:
+    assert box.install().returncode == 0
+    (box.repo / "folder").mkdir()
+    assert uninstall(box, "--local", "--target", str(box.repo / "folder")).returncode == 0
+    assert box.git("config", "ai-toolkit.privateNames") == "true"
+
+
 # ── Command line and release gate ────────────────────────────────────────────
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
@@ -498,9 +722,8 @@ def test_the_toolkit_command_installs_and_checks(box: Sandbox) -> None:
     assert not box.hook("pre-push").exists()
 
 
-@pytest.mark.parametrize(("names", "code"), [(None, 3), ("# none\n", 3), ("ab\n", 1), ("Zebra Harbor\n", 1)])
-def test_the_release_stops_without_a_list(box: Sandbox, names: str | None, code: int) -> None:
-    """With a usable list the run reaches the next gate, which fails here on purpose."""
+def release_checkout(box: Sandbox) -> None:
+    """The release script with the files its first gate wants, and stubs for its tools."""
     (box.repo / "scripts").mkdir()
     for name in ("release.sh", "check_private_names.py", "paths.py"):
         shutil.copy(SCRIPTS / name, box.repo / "scripts")
@@ -510,10 +733,45 @@ def test_the_release_stops_without_a_list(box: Sandbox, names: str | None, code:
         path = box.repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("", encoding="utf-8")
-    for tool in ("node", "npm", "bats", "parallel", "shellcheck", "docker"):
+    for tool in ("npm", "bats", "parallel", "shellcheck", "docker"):
         stub = box.bin / tool
-        stub.write_text(f"#!/bin/sh\n[ {tool} != npm ]\n", encoding="utf-8")
+        stub.write_text(f"#!/bin/sh\necho \"{tool} $*\" >> '{box.bin}/tools'\n[ {tool} != npm ]\n", encoding="utf-8")
         stub.chmod(0o755)
+    if shutil.which("node") is None:
+        (box.bin / "node").symlink_to("/bin/true")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+@pytest.mark.parametrize("options", [(), ("--dry-run",)])
+def test_a_real_release_stops_before_any_other_gate_and_tags_nothing(box: Sandbox, options: tuple[str, ...]) -> None:
+    release_checkout(box)
+    versions = '{"version": "1.2.3", "packages": {"": {"version": "1.2.3"}}}\n'
+    (box.repo / "app/.claude-plugin").mkdir(parents=True)
+    for name in ("package.json", "manifest.json", "package-lock.json", "app/.claude-plugin/plugin.json"):
+        box.write(name, versions)
+    box.write("CHANGELOG.md", "## v1.2.3\n")
+    box.write("README.md", "## What's New in v1.2.3\n")
+    box.gh("exit 0")
+    box.git("add", ".")
+    box.git("commit", "-qm", "chore: release v1.2.3")
+    box.git("branch", "-M", "main")
+    box.git("remote", "set-url", "--push", "origin", "/nonexistent/disabled")
+    box.environment["TMPDIR"] = str(box.home)
+    before = box.git("ls-remote", "origin")
+    result = box.execute("bash", "scripts/release.sh", "1.2.3", *options)
+    assert result.returncode == 3, result.stdout + result.stderr
+    assert "== 2. Version and notes" in result.stdout  # the steps only a real release runs
+    assert "NOT CHECKED" in result.stderr
+    assert "generate-all" not in result.stdout and "== 6" not in result.stdout
+    assert box.git("tag") == ""
+    assert box.git("ls-remote", "origin") == before
+    assert "docker run" not in (box.bin / "tools").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("names", "code"), [(None, 3), ("# none\n", 3), ("ab\n", 1), ("Zebra Harbor\n", 1)])
+def test_the_release_stops_without_a_list(box: Sandbox, names: str | None, code: int) -> None:
+    """With a usable list the run reaches the next gate, which fails here on purpose."""
+    release_checkout(box)
     if names is not None:
         box.shared_list(names)
     box.environment["TMPDIR"] = str(box.home)
@@ -525,3 +783,12 @@ def test_the_release_stops_without_a_list(box: Sandbox, names: str | None, code:
         assert "generate-all" not in result.stdout
     if names == "Zebra Harbor\n":
         assert "gate 'generate-all' failed" in result.stderr
+
+
+def test_the_effort_counts_in_the_model_reference_match_the_skills() -> None:
+    skills = [path.read_text(encoding="utf-8").split("\n---", 1)[0]
+              for path in (ROOT / "app/skills").glob("*/SKILL.md")]
+    text = " ".join((ROOT / "kb/reference/model-compatibility.md").read_text(encoding="utf-8").split())
+    count = {level: sum(f"\neffort: {level}" in skill for skill in skills) for level in ("low", "medium", "high")}
+    assert f"Of {len(skills)} skills" in text
+    assert f"comprise {count['low']} `low`, {count['medium']} `medium`, {count['high']} `high`" in text

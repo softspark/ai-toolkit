@@ -50,7 +50,16 @@ from codex_skill_adapter import (
     skill_surface_owners,
 )
 from injection import strip_all_sections, strip_section, trim_trailing_blanks
-from install_git_hooks import NAMES_KEY, HookRefusal, disable_names_check, git_value, without_toolkit
+from install_git_hooks import (
+    CHECK_FILES,
+    NAMES_KEY,
+    HookRefusal,
+    Repository,
+    git_value,
+    remove_check_copy,
+    set_names_check,
+    without_toolkit,
+)
 from install_steps.hooks import SKILL_LISTING_BUDGET_DEFAULT, TOOLKIT_ENV_VARS
 from install_steps.skill_scope import STATE_MANAGED_KEY
 from minimum_version_ownership import (
@@ -1566,6 +1575,8 @@ _CONSTITUTION_IMPORT_LINES = ("## Project Constitution", "@.claude/constitution.
 def _git_hook_updates(hooks_dir: Path) -> list[tuple[Path, str | None]]:
     """Hooks with a toolkit part, and their text without it (``None`` when nothing else is left)."""
     updates: list[tuple[Path, str | None]] = []
+    if hooks_dir.is_symlink():
+        return updates  # other repositories may use it, and the private-names block acts only where it is on
     for name in GIT_HOOKS:
         hook = hooks_dir / name
         if hook.is_symlink() or not hook.is_file():
@@ -1611,8 +1622,18 @@ def _remove_git_hooks(hooks_dir: Path, shown: str, trusted_root: Path) -> None:
             print(f"  Removed: {name} (toolkit only)")
 
 
-def _names_check_enabled(target: Path) -> bool:
-    return (target / ".git").is_dir() and bool(git_value(target, "config", "--local", "--get", NAMES_KEY))
+def _names_check_repository(target: Path) -> Repository | None:
+    """The repository of ``target`` when the private-names check is on there."""
+    if not (target / ".git").exists():  # a folder inside some other repository
+        return None
+    repository = Repository(target)
+    enabled = repository.found and git_value(target, "config", "--local", "--get", NAMES_KEY)
+    return repository if enabled else None
+
+
+def _names_check_setting(target: Path) -> str:
+    """How to name the setting. A linked worktree shares it with the main checkout."""
+    return f"{NAMES_KEY} from the git config" + (" (of every worktree)" if (target / ".git").is_file() else "")
 
 
 def _without_constitution_import(text: str) -> str:
@@ -1684,8 +1705,8 @@ def _discover_project_files(target: Path) -> list[tuple[str, str]]:
         if path.is_file() and not path.is_symlink():
             found.append((f"Generated: {name}", "project-file"))
     found.extend(_discover_git_hooks(target / ".git" / "hooks", ".git/hooks"))
-    if _names_check_enabled(target):
-        found.append((f"Git config: {NAMES_KEY}", "git-config"))
+    if _names_check_repository(target) is not None:
+        found.append((f"Setting: {_names_check_setting(target)}", "git-config"))
     update = _project_claude_md_update(target)
     if update is not None:
         what = "toolkit content only" if update[1] is None else "toolkit imports"
@@ -1704,9 +1725,12 @@ def _remove_project_files(target: Path) -> None:
             _safe_unlink(path, target)
             print(f"  Removed: {name}")
     _remove_git_hooks(target / ".git" / "hooks", ".git/hooks", target)
-    if _names_check_enabled(target):
-        disable_names_check(target)
-        print(f"  Removed: {NAMES_KEY} from .git/config")
+    repository = _names_check_repository(target)
+    if repository is not None:
+        if not set_names_check(repository, False):
+            raise RuntimeError(f"git could not unset {NAMES_KEY}")
+        remove_check_copy(repository)
+        print(f"  Removed: {_names_check_setting(target)}")
     update = _project_claude_md_update(target)
     if update is not None:
         path, text = update
@@ -1893,10 +1917,14 @@ def _transaction_specs(
             hooks_dir / "pre-commit",
             hooks_dir / "pre-commit.backup",
             hooks_dir / "pre-push",
-            target / ".git" / "config",
             *(target / name for name in GENERATED_PROJECT_FILES),
         ):
             add(path, False, target)
+        repository = _names_check_repository(target)
+        if repository is not None:
+            common = repository.common.resolve()
+            for path in (common / "config", common / repository.check_copy.name, *(common / repository.check_copy.name / name for name in CHECK_FILES)):
+                add(path, False, common)
     shared_hooks = _shared_hooks_dir(target, scope)
     if shared_hooks is not None:
         for name in GIT_HOOKS:

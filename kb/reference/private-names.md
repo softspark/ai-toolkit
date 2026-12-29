@@ -3,7 +3,7 @@ title: "Private Names Check"
 category: reference
 service: ai-toolkit
 tags: [private-names, public-repository, git-hooks, core-hookspath, visibility, exit-codes]
-version: "1.0.0"
+version: "1.1.0"
 created: "2026-12-29"
 last_updated: "2026-12-29"
 description: "How ai-toolkit private-names keeps names of private projects, clients, people and hosts out of public repositories: the shared and the project list, exit codes, hooks next to other hooks and core.hooksPath, and how repository visibility is decided."
@@ -89,21 +89,32 @@ shares between all repositories. It never changes `core.hooksPath`.
 - A tool that later rewrites the pre-push hook removes the block. The pre-commit
   hook notices that and asks you to run `install` again. When both hooks are
   rewritten, nothing notices.
-- The hooks run the check installed in `~/.softspark/ai-toolkit/scripts/`. Without
-  it they use the copy of a checkout of ai-toolkit, and elsewhere say `NOT CHECKED`.
+- The hooks run the check in `~/.softspark/ai-toolkit/scripts/`. Without it they run
+  the copy that `install` puts into `ai-toolkit/` of the git directory. They never run
+  one from the working tree, not even in ai-toolkit itself: a branch you check out
+  could change it, and it would run at your next commit.
+- `install` starts the check once. When it does not run, no hook is changed and the
+  exit code is 1. When both copies are gone later, the hooks say `NOT CHECKED` and let
+  the commit or push through.
 
 `ai-toolkit install --local` does not turn the check on in other projects. In
 ai-toolkit itself it does, unless the hooks directory is shared; it then prints the
 command to run.
 
-The fallback pre-commit hook of `install --local` follows the same idea. In front of
-a hook of someone else it is a block of its own. Up to 6.10.0 it renamed that hook to
-`pre-commit.backup`, and git no longer ran it. The installer now points such a file
-out and leaves it alone.
+The fallback pre-commit hook of `install --local` is a block of its own, and commands
+outside the block are kept. Up to 6.10.0 it was the whole file, and a foreign hook was
+renamed to `pre-commit.backup`, which git does not run. The installer now points such a
+backup out and leaves it alone. It replaces an old fallback only when nobody changed
+it; one with your own commands in it is refused and stays. The fallback acts in every
+repository that runs it, so it is not written through a linked `.git/hooks`.
 
-`remove` deletes the blocks from `.git/hooks`. In a shared directory it only turns
-the check off for the repository, because others may use the block. `ai-toolkit
-uninstall` removes the blocks from the global `core.hooksPath` directory too.
+`remove` deletes the blocks from `.git/hooks`. A file is deleted only when the toolkit
+created it and nothing else is in it. In a shared directory `remove` only turns the
+check off for the repository, because others may use the block. Your lists and
+`ai-toolkit.visibility` stay. `ai-toolkit uninstall --local` does the same; in a linked
+worktree it turns the check off for every worktree, because they share the setting.
+`ai-toolkit uninstall --global` removes the blocks from the global `core.hooksPath`
+directory too.
 
 ## Visibility
 
@@ -114,14 +125,16 @@ It decides in this order:
 2. For each remote on github.com it asks `gh`. A push looks only at the remote it
    goes to, the other checks at all of them. One public remote makes the
    repository public.
-3. When no remote is public and one cannot be asked (another host, no `gh`, no
-   access, no remote), `git config ai-toolkit.visibility private` decides.
-4. Without that setting the repository is treated as public, and the output says
-   `visibility unknown (reason), treated as public`.
+3. An address that cannot be asked (another host, no `gh`, no access) is private only
+   when you declared exactly that address:
+   `git config --add ai-toolkit.privateRemote <URL>`, as `git remote get-url --push`
+   prints it. A remote added later is not covered. An answer of GitHub wins.
+4. Everything else is treated as public, also a repository without a remote. The output
+   says `visibility unknown (reason), treated as public`.
 
 `install` records `public` when GitHub says so, which saves the question at each
-commit. It never records `private`, because a repository can be made public later.
-Before you do that, set `ai-toolkit.visibility` to `public` and check the files. The
+commit. `public` is the only value of `ai-toolkit.visibility`; any other stops the check
+with exit code 2. Before you make a private repository public, set it and check the files. The
 history needs its own review: commits the remote already has are not checked again.
 
 ## Limits

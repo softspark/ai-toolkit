@@ -18,8 +18,8 @@ do not matter, so ``acme shop`` also finds ``acme-shop`` and ``AcmeShop``.
 Without any name there is nothing to look for. The result is then NOT CHECKED,
 with its own exit code, never a pass. The same goes for a private repository,
 where such names are allowed. GitHub is asked through ``gh`` whether it is private;
-``git config ai-toolkit.visibility private`` answers for a host that cannot be
-asked. A repository whose visibility is unknown is treated as public.
+``git config --add ai-toolkit.privateRemote URL`` answers for one address that cannot
+be asked. Any other target of unknown visibility is treated as public.
 
 File contents and file paths are checked. The output never shows a name: it
 gives ``file:line`` and the line of the list that matched, and a name inside a
@@ -62,6 +62,7 @@ MIN_NAME_LENGTH = 3
 # Between two words of a name: a line break with indentation, a quote or comment mark, " - ".
 SEPARATOR = r"[\W_]{0,8}"
 VISIBILITY_KEY = "ai-toolkit.visibility"
+PRIVATE_REMOTE_KEY = "ai-toolkit.privateRemote"
 GITHUB_TIMEOUT_SECONDS = 10
 GITHUB_URL = re.compile(
     r"(?:https?://(?:[^@/]+@)?github\.com/|ssh://git@(?:ssh\.)?github\.com(?::\d+)?/|git@github\.com:)"
@@ -103,10 +104,10 @@ def git(root: Path, *arguments: str, stdin: bytes = b"") -> bytes:
     return result.stdout
 
 
-def git_config(root: Path, key: str) -> str:
-    """The value of a setting, empty when it is not set."""
-    result = subprocess.run(["git", "-C", str(root), "config", "--get", key], capture_output=True, check=False)
-    return result.stdout.decode("utf-8", "replace").strip()
+def git_config(root: Path, key: str) -> list[str]:
+    """The values of a setting, none when it is not set."""
+    result = subprocess.run(["git", "-C", str(root), "config", "--get-all", key], capture_output=True, check=False)
+    return result.stdout.decode("utf-8", "replace").splitlines()
 
 
 def remote_urls(root: Path, remote: str | None) -> list[str]:
@@ -138,23 +139,24 @@ def ask_github(url: str) -> tuple[bool | None, str]:
 
 
 def find_visibility(root: Path, remote: str | None) -> Visibility:
-    """Private only when the host, or without its answer the setting, says so for every remote."""
+    """Private only when every address is: the host says so, or the user declared that very address."""
     setting = git_config(root, VISIBILITY_KEY)
-    if setting not in ("", "private", "public"):
-        raise CheckError(f"git config {VISIBILITY_KEY} must be private or public")
-    if setting == "public":
+    if setting and setting[-1] != "public":
+        raise CheckError(f"git config {VISIBILITY_KEY} can only be public. For a private repository on a host"
+                         f" that cannot be asked: git config --add {PRIVATE_REMOTE_KEY} <URL of the remote>")
+    if setting:
         return Visibility(True, "")
+    declared = git_config(root, PRIVATE_REMOTE_KEY)
     unknown = "" if (urls := remote_urls(root, remote)) else "there is no remote"
     for url in dict.fromkeys(urls):
         private, reason = ask_github(url)
         if private is False:
             return Visibility(True, "")
-        unknown = unknown or reason
-    if not unknown:
-        return Visibility(False, "GitHub says it is private")
-    if setting == "private":
-        return Visibility(False, f"git config {VISIBILITY_KEY} says it is private")
-    return Visibility(True, f"visibility unknown ({unknown}), treated as public")
+        if url not in declared:
+            unknown = unknown or reason
+    if unknown:
+        return Visibility(True, f"visibility unknown ({unknown}), treated as public")
+    return Visibility(False, "GitHub or your ai-toolkit.privateRemote setting says it is private")
 
 
 def find_list(root: Path) -> Path | None:
@@ -209,7 +211,9 @@ def load_names(root: Path) -> list[Name]:
         except (OSError, UnicodeDecodeError) as error:
             raise CheckError(f"cannot read {label}: {type(error).__name__}") from error
         for name in parse_names(text, label):
-            names.setdefault(name.pattern.pattern.casefold(), name)
+            # Only ASCII: elsewhere lower case and IGNORECASE disagree, and a name would get lost.
+            pattern = name.pattern.pattern
+            names.setdefault(pattern.lower() if pattern.isascii() else pattern, name)
     return list(names.values())
 
 

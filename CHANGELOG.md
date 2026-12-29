@@ -47,7 +47,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `core.hooksPath` when one is set. The push check reads every outgoing commit. Without a list
   the result is `NOT CHECKED` with exit code 3: hooks let the commit through, and the release of
   this repository stops. A private repository is not checked, and one of unknown visibility is
-  treated as public. The command does nothing until you install it in a repository.
+  treated as public; `ai-toolkit.privateRemote` declares one address private. The hooks run an
+  installed copy of the check, never one from the working tree. The command does nothing until you install it in a repository.
   See `kb/reference/private-names.md`.
 - **New always-on rule `private-names`.** In a public repository the agent uses invented names,
   runs the check before a commit and a push, and reports a check without a list as not checked.
@@ -56,8 +57,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 - **The fallback pre-commit hook no longer sets your own hook aside.** `install --local` used to
   rename a foreign `pre-commit` to `pre-commit.backup`, and git stopped running it. The fallback
-  is now a block in front of that hook, and both run. A hook that is not a shell script stays
-  as it is, without the fallback. A `pre-commit.backup` from an earlier version is not touched:
+  is now a block in front of that hook, and both run. Commands outside the block survive an
+  update and an uninstall. A hook that is not a shell script, an older fallback you changed, and
+  a `.git/hooks` that is a link stay as they are, without the new fallback. A `pre-commit.backup` from an earlier version is not touched:
   the installer tells you how to get it back.
 - **`guard-config.sh` also covers MCP tools that write files.** Linter and formatter configs
   were protected from Edit, Write and MultiEdit only. MCP tools that read stay free.

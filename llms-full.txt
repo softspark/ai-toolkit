@@ -10912,8 +10912,8 @@ Order of a global uninstall:
 
 `uninstall --local` also removes:
 - `.softspark-toolkit.lock.json` and `.softspark-toolkit-extends.json`
-- the fallback `.git/hooks/pre-commit`. A `pre-commit.backup` is put back in its place. In a hook of someone else only the toolkit block is removed.
-- the private-names blocks in `.git/hooks/pre-commit` and `pre-push`, and the `ai-toolkit.*` Git settings of the project. `uninstall --global` also removes the blocks from the directory of a global `core.hooksPath`.
+- the fallback block in `.git/hooks/pre-commit`. The file goes only when nothing else is in it, and a `pre-commit.backup` is then put back in its place. A fallback of an older version that you changed stays.
+- the private-names blocks in `.git/hooks/pre-commit` and `pre-push`, the setting `ai-toolkit.privateNames` (in a linked worktree that turns the check off for every worktree) and the copy of the check in the git directory. `uninstall --global` also removes the blocks from the directory of a global `core.hooksPath`.
 - `CLAUDE.md` and `.claude/settings.local.json` while they are unchanged from the template. Otherwise only the `@.claude/constitution.md` import is removed, and only when no project-owned constitution text remains.
 
 It then unregisters the project.
@@ -17624,7 +17624,7 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
 The pre-commit hook blocks the commit on `1` and on any status it does not know, and prints `Pre-commit gate: conflict scan passed, quality check skipped.` instead of `Pre-commit checks passed.` on `3` or when `quality-check.sh` is not installed. Earlier versions called the advisory mode, whose pipeline (`checker | head -15 || true`) dropped the checker's status, so a crashed PHPStan still ended in "Pre-commit checks passed". A project's `.git/hooks/pre-commit` is a generated copy: run `ai-toolkit update` to refresh it.
 
-In front of a pre-commit hook of someone else the fallback is a block between two markers, and that hook still runs. A hook that cannot take the block, such as a Python script, is refused and stays as it is.
+The fallback is a block between two markers, and a hook of someone else still runs after it. A hook that cannot take the block, such as a Python script or an older fallback with commands of your own, is refused and stays as it is. So is a `.git/hooks` that is a link, because other repositories may use it.
 
 **Private names.** `ai-toolkit private-names install` adds a second block to the pre-commit and pre-push hooks of any repository, in the directory of `core.hooksPath` when one is set. It refuses names from `~/.softspark/ai-toolkit/private-names` and `.private-names`. Without a list the hook prints `NOT CHECKED` and lets the commit or push through; this is not a pass. In ai-toolkit itself the fallback installer adds the block too, unless the hooks directory is shared. See [Private Names Check](private-names.md).
 
@@ -19997,7 +19997,7 @@ selection before choosing a model. Account access varies by provider and client.
 All 44 native Claude agents declare a tier alias (18 Opus, 25 Sonnet, one Haiku).
 Thirteen set effort (12 `high`, one `xhigh`). Of 119 skills, only `orchestrate`,
 `swarm` and `workflow` set a model, each using Opus. Skill effort declarations
-comprise 13 `low`, 76 `medium`, 26 `high`, one `xhigh` and two omitted. Use the
+comprise 14 `low`, 76 `medium`, 26 `high`, one `xhigh` and two omitted. Use the
 configured role in delegation examples unless the user requests an override.
 
 | Surface | Selection contract | Toolkit behavior |
@@ -20727,7 +20727,7 @@ title: "Private Names Check"
 category: reference
 service: ai-toolkit
 tags: [private-names, public-repository, git-hooks, core-hookspath, visibility, exit-codes]
-version: "1.0.0"
+version: "1.1.0"
 created: "2026-12-29"
 last_updated: "2026-12-29"
 description: "How ai-toolkit private-names keeps names of private projects, clients, people and hosts out of public repositories: the shared and the project list, exit codes, hooks next to other hooks and core.hooksPath, and how repository visibility is decided."
@@ -20813,21 +20813,32 @@ shares between all repositories. It never changes `core.hooksPath`.
 - A tool that later rewrites the pre-push hook removes the block. The pre-commit
   hook notices that and asks you to run `install` again. When both hooks are
   rewritten, nothing notices.
-- The hooks run the check installed in `~/.softspark/ai-toolkit/scripts/`. Without
-  it they use the copy of a checkout of ai-toolkit, and elsewhere say `NOT CHECKED`.
+- The hooks run the check in `~/.softspark/ai-toolkit/scripts/`. Without it they run
+  the copy that `install` puts into `ai-toolkit/` of the git directory. They never run
+  one from the working tree, not even in ai-toolkit itself: a branch you check out
+  could change it, and it would run at your next commit.
+- `install` starts the check once. When it does not run, no hook is changed and the
+  exit code is 1. When both copies are gone later, the hooks say `NOT CHECKED` and let
+  the commit or push through.
 
 `ai-toolkit install --local` does not turn the check on in other projects. In
 ai-toolkit itself it does, unless the hooks directory is shared; it then prints the
 command to run.
 
-The fallback pre-commit hook of `install --local` follows the same idea. In front of
-a hook of someone else it is a block of its own. Up to 6.10.0 it renamed that hook to
-`pre-commit.backup`, and git no longer ran it. The installer now points such a file
-out and leaves it alone.
+The fallback pre-commit hook of `install --local` is a block of its own, and commands
+outside the block are kept. Up to 6.10.0 it was the whole file, and a foreign hook was
+renamed to `pre-commit.backup`, which git does not run. The installer now points such a
+backup out and leaves it alone. It replaces an old fallback only when nobody changed
+it; one with your own commands in it is refused and stays. The fallback acts in every
+repository that runs it, so it is not written through a linked `.git/hooks`.
 
-`remove` deletes the blocks from `.git/hooks`. In a shared directory it only turns
-the check off for the repository, because others may use the block. `ai-toolkit
-uninstall` removes the blocks from the global `core.hooksPath` directory too.
+`remove` deletes the blocks from `.git/hooks`. A file is deleted only when the toolkit
+created it and nothing else is in it. In a shared directory `remove` only turns the
+check off for the repository, because others may use the block. Your lists and
+`ai-toolkit.visibility` stay. `ai-toolkit uninstall --local` does the same; in a linked
+worktree it turns the check off for every worktree, because they share the setting.
+`ai-toolkit uninstall --global` removes the blocks from the global `core.hooksPath`
+directory too.
 
 ## Visibility
 
@@ -20838,14 +20849,16 @@ It decides in this order:
 2. For each remote on github.com it asks `gh`. A push looks only at the remote it
    goes to, the other checks at all of them. One public remote makes the
    repository public.
-3. When no remote is public and one cannot be asked (another host, no `gh`, no
-   access, no remote), `git config ai-toolkit.visibility private` decides.
-4. Without that setting the repository is treated as public, and the output says
-   `visibility unknown (reason), treated as public`.
+3. An address that cannot be asked (another host, no `gh`, no access) is private only
+   when you declared exactly that address:
+   `git config --add ai-toolkit.privateRemote <URL>`, as `git remote get-url --push`
+   prints it. A remote added later is not covered. An answer of GitHub wins.
+4. Everything else is treated as public, also a repository without a remote. The output
+   says `visibility unknown (reason), treated as public`.
 
 `install` records `public` when GitHub says so, which saves the question at each
-commit. It never records `private`, because a repository can be made public later.
-Before you do that, set `ai-toolkit.visibility` to `public` and check the files. The
+commit. `public` is the only value of `ai-toolkit.visibility`; any other stops the check
+with exit code 2. Before you make a private repository public, set it and check the files. The
 history needs its own review: commits the remote already has are not checked again.
 
 ## Limits

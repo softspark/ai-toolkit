@@ -107,7 +107,10 @@ of 2 means that the check could not run, and blocks. Every rule of the check is 
   cannot be extended safely, for example because it is a symlink or not a shell
   script, the installer says why, exits with 1 and leaves it as it is.
 - If you installed these hooks from `main` before the check had exit code 3, install
-  them again: the old ones block every commit when you have no list.
+  them again: the old ones block every commit when you have no list, and they run the
+  check from the branch you have checked out.
+- The hooks run an installed copy of the check. After you change
+  `scripts/check_private_names.py`, install them again to use your version.
 - Until the next version is released, install them again after every `ai-toolkit
   install --local` or `ai-toolkit update`. Version 6.10.0 writes its own pre-commit
   hook, which has no such check.

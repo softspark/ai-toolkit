@@ -19,7 +19,7 @@ selection before choosing a model. Account access varies by provider and client.
 All 44 native Claude agents declare a tier alias (18 Opus, 25 Sonnet, one Haiku).
 Thirteen set effort (12 `high`, one `xhigh`). Of 119 skills, only `orchestrate`,
 `swarm` and `workflow` set a model, each using Opus. Skill effort declarations
-comprise 13 `low`, 76 `medium`, 26 `high`, one `xhigh` and two omitted. Use the
+comprise 14 `low`, 76 `medium`, 26 `high`, one `xhigh` and two omitted. Use the
 configured role in delegation examples unless the user requests an override.
 
 | Surface | Selection contract | Toolkit behavior |
