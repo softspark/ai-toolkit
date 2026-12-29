@@ -20,7 +20,8 @@ from dataclasses import dataclass
 
 from _guard_args import after_options, option_values, positionals, read_files, removed_files, written_files
 from _guard_make import DOUBTFUL, certain_variables
-from _guard_shell import MAX_DEPTH, UNCERTAIN, UNKNOWN, Output, ShellReader, Simple, State, TooDeep
+from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple
+from _guard_state import UNCERTAIN, Choices, State, TooDeep
 
 GIT_TIMEOUT_SECONDS = 5
 MAX_GLOB_MATCHES = 1000
@@ -253,8 +254,17 @@ class CommandResolver:
         self._environment: list[tuple[str, str]] | None = None
 
     def read(self, text: str) -> None:
+        """Read the line once for every way it may go and collect what each one starts."""
         self._doubtful = DOUBTFUL.search(text) is not None
-        ShellReader(text, State(self._cwd), self._handle).run()
+        choices = Choices()
+        found: list[Segment] = []
+        for _ in choices.readings():
+            self.segments, self._created, self._switched = [], set(), {}
+            ShellReader(text, State(self._cwd, choices=choices), self._handle).run()
+            found += [segment for segment in self.segments if segment not in found]
+        self.segments = found
+        self.writes, self.removed, self.reads = (
+            list(dict.fromkeys(self.writes)), list(dict.fromkeys(self.removed)), list(dict.fromkeys(self.reads)))
 
     # -- wrappers ------------------------------------------------------------
 
@@ -315,9 +325,9 @@ class CommandResolver:
                 name, _, value = rest[0].partition("=")
                 self._environment.append((name, value))
             rest = rest[1:]
-        if rest[:1] in (["cd"], ["pushd"], ["popd"]) and program not in ("time", "command", "builtin"):
+        if program not in ("time", "command", "builtin"):
             # `env cd dir` moves at most a process of its own.
-            self._environment = None
+            state = state.copy()
         if program == "xargs" and rest:
             rest = rest + stdin.text.split()
         return rest, state
@@ -442,7 +452,8 @@ class CommandResolver:
         if start >= len(argv):
             return
         # Also written as ssh://user@host:port
-        remote = State(state.cwd, host=re.sub(r"^ssh://([^/:]*).*", r"\1", argv[start]))
+        remote = State(state.cwd, host=re.sub(r"^ssh://([^/:]*).*", r"\1", argv[start]),
+                       choices=state.choices)
         # ssh also accepts options between the host and the command.
         rest = argv[start:]
         rest = rest[after_options(rest, SSH_OPTIONS):]

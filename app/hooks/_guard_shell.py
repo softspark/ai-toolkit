@@ -16,106 +16,38 @@ import fnmatch
 import os
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
+
+from _guard_state import Blocks, Snapshot, State, TooDeep
 
 MAX_DEPTH = 25
-MAX_NESTED = 5000
 MAX_TRIM_LENGTH = 1000
 MAX_FILE_BYTES = 1_000_000
 UNKNOWN = "$(...)"
-UNCERTAIN = -1
 WORD_END = frozenset(" \t\n;|&<>()")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9@*]")
-# `a[0]=1 make` starts make as well.
-ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(\[[^]\s]*\])?\+?=")
+ASSIGNED_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?=\[|\+?=)")
 REDIRECT = re.compile(r"(?:[0-9]+|&)?(?:<<<|<<-|<<|<&|<>|>>|>\||>&|<(?!\()|>(?!\())")
 # Anything the shell may still change: expansions, globs, brace lists, substitutions.
 EXPANDS = re.compile(r"[$`{*?\[(]")
-RESERVED = frozenset("if then else elif do while until ! { } done fi esac function coproc".split())
-# A command, with its assignments, may still follow these.
-BEFORE_COMMAND = RESERVED | {"time", "-p", "--"}
-CLOSERS = frozenset({"}", "done", "fi", "esac"})
+OPERATOR = re.compile(r"&&|\|\||\|&|;;&|;;|;&")
+WORD_BREAK = r"(?=[\s;|&<>()]|\\\n|$)"
+KEYWORD = re.compile(r"(?:if|then|elif|else|fi|while|until|for|select|do|done|case|esac|function|coproc|time|[!{}])"
+                     + WORD_BREAK)
+# Without one of these options `time` is the keyword; with another it is a program.
+TIME_OPTIONS = re.compile(r"(?:[ \t]+(?:-p|--)(?=\s))*(?![ \t]*-)")
+PARAMETERS = re.compile(r"\([ \t]*\)")
+FUNCTION_NAME = re.compile(r"[ \t]+[^\s(){};|&<>]+(?:[ \t]*\([ \t]*\))?")
+COMPOUND = r"(?:\{|if|while|until|for|select|case)"
+COPROCESS_NAME = re.compile(rf"[ \t]+(?!{COMPOUND}\s)[A-Za-z_][A-Za-z0-9_]*[ \t]+(?=\(|{COMPOUND}\s)")
+CASE_IN = re.compile("in" + WORD_BREAK)
+ESAC = re.compile("esac" + WORD_BREAK)
+# The kind of block each keyword opens or closes; `for` and `case` need more reading.
+OPENERS = {"if": "if", "while": "loop", "until": "loop", "{": "{"}
+CLOSERS = {"fi": "if", "done": "loop", "esac": "case", "}": "{"}
 CONDITIONS = frozenset({"if", "elif", "while", "until", "!"})
 # After these words it is open whether the commands before them ran.
 BRANCHES = frozenset({"else", "elif", "fi", "done", "esac"})
-
-
-class TooDeep(ValueError):
-    """The command nests deeper than any real command does."""
-
-
-@dataclass
-class Flow:
-    """Tells which earlier commands must have succeeded for this one to run.
-
-    Commands joined by `&&` share a step. Any other separator starts a new one,
-    unless `set -e` ends the script when a lone command fails.
-    """
-
-    step: int = 0
-    last: int = 0
-    chained: bool = False
-    after_or: bool = False
-    errexit: bool = False
-    nested: int = 0
-    # Branch a switch left behind, valid only within the step it ran in.
-    certain: dict[str, tuple[int, str | None]] = field(default_factory=dict)
-
-    def new_step(self) -> None:
-        self.last += 1
-        self.step = self.last
-        self.chained = self.after_or = False
-
-    def end_command(self) -> None:
-        if not self.errexit or self.chained or self.after_or:
-            self.new_step()
-
-    def enter(self) -> tuple[Flow, dict[str, tuple[int, str | None]]]:
-        """Start a nested list; it sees what is certain in the outer step."""
-        self.nested += 1
-        if self.nested > MAX_NESTED:
-            raise TooDeep("command has too many nested parts to check")
-        outer = replace(self)
-        self.new_step()
-        self.errexit = False
-        known = {key: (self.step, branch) for key, (step, branch) in self.certain.items() if step == outer.step}
-        self.certain = dict(known)
-        return outer, known
-
-    def leave(self, outer: Flow, known: dict[str, tuple[int, str | None]]) -> None:
-        """Continue the outer step with the switches the nested list ended on."""
-        certain = dict(outer.certain)
-        for key, entry in self.certain.items():
-            if entry is known.get(key):
-                continue
-            if entry[0] == self.step and not outer.after_or:
-                certain[key] = (outer.step, entry[1])
-            else:
-                certain.pop(key, None)
-        self.step, self.chained, self.after_or = outer.step, outer.chained, outer.after_or
-        self.errexit, self.certain = outer.errexit, certain
-
-
-@dataclass
-class State:
-    """What earlier parts of the command line changed for the later ones."""
-
-    cwd: str
-    variables: dict[str, list[str]] = field(default_factory=dict)
-    host: str | None = None
-    # Container or compose service; its directories are not the ones on this disk.
-    container: str | None = None
-    previous: str = ""
-    # Step of the last `cd`: None without one, UNCERTAIN when `cwd` is only a guess.
-    moved_in: int | None = None
-    flow: Flow = field(default_factory=Flow)
-
-    def copy(self) -> State:
-        return replace(self, variables=dict(self.variables))
-
-    def is_directory_certain(self) -> bool:
-        """False when an earlier `cd` may have failed, not run or gone elsewhere."""
-        return self.moved_in is None or self.moved_in == self.flow.step
 
 
 @dataclass(frozen=True)
@@ -242,16 +174,20 @@ class ShellReader:
         self.heredocs_end = 0
         self.heredoc_line = -1
         self.line_ended = False
-        self.groups = 0
+        self.blocks = Blocks(state, text)
 
     # -- lists and pipelines -------------------------------------------------
 
     def run(self, stdin: Output | None = None, closer: str = "") -> Output:
         """Read commands up to `closer` (or the end) and return their output."""
         outer, known = self.state.flow.enter()
+        blocks, self.blocks = self.blocks, Blocks(self.state, self.text)
         try:
-            return self._list(stdin or Output(), closer)
+            outputs = self._list(stdin or Output(), closer)
+            self.blocks.separator(";", self.pos)
+            return outputs
         finally:
+            self.blocks = blocks
             self.state.flow.leave(outer, known)
 
     def _list(self, given: Output, closer: str) -> Output:
@@ -259,6 +195,7 @@ class ShellReader:
         after_command = False
         while self._skip_blank():
             if self.line_ended and after_command:
+                self.blocks.separator(";", self.pos)
                 self.state.flow.end_command()
                 after_command = False
                 feed = given
@@ -274,6 +211,7 @@ class ShellReader:
             if char == "(":
                 self.pos += 1
                 outputs.append(self._nested(feed, ")"))
+                self.blocks.take_prefix()
             else:
                 self._simple(feed, outputs)
             after_command = True
@@ -282,10 +220,13 @@ class ShellReader:
     def _operator(self) -> bool:
         """Step over a separator; True when it is a pipe."""
         flow = self.state.flow
-        operator = self.text[self.pos:self.pos + 2]
-        if operator not in ("&&", "||", "|&", ";;"):
-            operator = operator[:1]
+        found = OPERATOR.match(self.text, self.pos)
+        operator = found.group() if found else self.text[self.pos]
+        if operator == ";&" and not self.blocks.in_case():
+            operator = ";"
+        start = self.pos
         self.pos += len(operator)
+        self.blocks.separator(operator, start)
         if operator == "&&":
             flow.chained = True
         elif operator == ";":
@@ -293,6 +234,9 @@ class ShellReader:
         else:
             flow.new_step()
             flow.after_or = operator == "||"
+        if operator in (";;", ";&", ";;&") and self.blocks.in_case():
+            self.blocks.next_branch(falls_through=operator != ";;")
+            self._pattern()
         return operator in ("|", "|&")
 
     def _nested(self, stdin: Output, closer: str) -> Output:
@@ -356,41 +300,188 @@ class ShellReader:
             elif char == "#":
                 self._comment()
             elif char == "(":
-                # `name()` starts a function body, which is read as commands.
-                # It may run later or never, so `set -e` proves nothing from here.
-                self.state.flow.errexit = False
-                self.pos += 1
-                command.words.clear()
-                break
+                if self._parenthesis(command):
+                    break
             else:
-                self._argument(command)
+                self._argument(command, outputs)
         self._finish(command, outputs)
 
-    def _argument(self, command: Simple) -> None:
+    def _parenthesis(self, command: Simple) -> bool:
+        """Read a `(` that belongs to a command; True when the command ends there."""
+        parameters = PARAMETERS.match(self.text, self.pos)
+        if parameters and len(command.words) <= 1:
+            self.pos = parameters.end()
+            command.words.clear()
+            self._function()
+            return False
+        if not command.words:
+            # A subshell after a keyword, read by _list.
+            return True
+        if command.words in (["for"], ["select"]) and self.text.startswith("((", self.pos):
+            self.pos -= 1
+            self._arithmetic()
+            return False
+        self.state.flow.errexit = False
+        self.pos += 1
+        command.words.clear()
+        return True
+
+    def _function(self) -> None:
+        # Its body may run later or never, so `set -e` proves nothing from here.
+        self.state.flow.errexit = False
+        self.blocks.prefix.function = True
+        self.blocks.prefix.maybe = Snapshot.of(self.state)
+
+    def _argument(self, command: Simple, outputs: list[Output]) -> None:
         start = self.pos
-        assignment = ASSIGNMENT.match(self.text, self.pos)
-        # An array after a keyword is read as commands by _simple, which finds what it holds.
-        if assignment and (not command.words or (BEFORE_COMMAND.issuperset(command.words)
-                                                 and not self.text.startswith("(", assignment.end()))):
-            if assignment.group(2):
-                # One element says nothing certain about the array, only its substitutions run.
-                self._word()
-                command.literal = False
+        if not command.words:
+            keyword = KEYWORD.match(self.text, self.pos)
+            if keyword and not command.assignments and self._keyword(keyword.group(), command, outputs):
                 return
-            self.pos = assignment.end()
-            if self.text.startswith("(", self.pos):
-                self.pos += 1
-                values = self._array()
-            else:
-                values = [" ".join(self._word())]
-            command.assignments[assignment.group(1)] = values
-            command.environment.append((assignment.group(1), " ".join(values)))
-            if assignment.group().endswith("+="):
-                command.literal = False
-        else:
-            command.words.extend(self._word())
+            if self._assignment(command):
+                if EXPANDS.search(self.text, start, self.pos):
+                    command.literal = False
+                return
+        command.words.extend(self._word())
         if EXPANDS.search(self.text, start, self.pos):
             command.literal = False
+
+    # -- keywords ------------------------------------------------------------
+
+    def _keyword(self, word: str, command: Simple, outputs: list[Output]) -> bool:
+        """Step over a reserved word; False when it is an ordinary one here."""
+        flow, blocks, start = self.state.flow, self.blocks, self.pos
+        self.pos += len(word)
+        if word == "time":
+            options = TIME_OPTIONS.match(self.text, self.pos)
+            if options is None:
+                self.pos = start
+                return False
+            self.pos = options.end()
+            blocks.prefix.maybe = blocks.prefix.maybe or Snapshot.of(self.state)
+        elif word == "case":
+            return self._case(start)
+        elif word in ("for", "select"):
+            blocks.open("loop", start)
+            command.words.append(word)
+        elif word in OPENERS:
+            blocks.open(OPENERS[word], start)
+        elif word in ("then", "do"):
+            blocks.body()
+        elif word in ("elif", "else"):
+            blocks.next_branch(is_last=word == "else")
+        elif word in CLOSERS:
+            # `{ a; b; } | c` feeds everything the block printed to c.
+            outputs[:] = [join_outputs(outputs)]
+            blocks.close(CLOSERS[word])
+        elif word == "function":
+            name = FUNCTION_NAME.match(self.text, self.pos)
+            self.pos = name.end() if name else self.pos
+            self._function()
+        elif word == "coproc":
+            name = COPROCESS_NAME.match(self.text, self.pos)
+            self.pos = name.end() if name else self.pos
+            blocks.prefix.forked = Snapshot.of(self.state)
+        elif word == "!":
+            blocks.prefix.negated = True
+        if word in BRANCHES:
+            flow.new_step()
+        if word in CONDITIONS:
+            # `set -e` does not stop the script when a condition fails.
+            flow.chained = True
+        if word in ("!", "coproc"):
+            # `! cd x && make` runs make only when the `cd` failed, and nobody waits for a coprocess.
+            flow.after_or = True
+        return True
+
+    def _case(self, start: int) -> bool:
+        """Read `case word in` and the first pattern."""
+        self._skip_blank()
+        self._word()
+        if not self._skip_blank() or not CASE_IN.match(self.text, self.pos):
+            self.pos = start
+            return False
+        self.pos += 2
+        self.blocks.open("case", start)
+        self._pattern()
+        self.state.flow.new_step()
+        return True
+
+    def _pattern(self) -> None:
+        """Step over a case pattern and its `)`; only substitutions in it run."""
+        first, depth = True, 0
+        while self._skip_blank():
+            char, start = self.text[self.pos], self.pos
+            if first and ESAC.match(self.text, self.pos):
+                return
+            if char == ")" and depth == 0:
+                self.pos += 1
+                return
+            if char in WORD_END:
+                depth += 0 if first else {"(": 1, ")": -1}.get(char, 0)
+                self.pos += 1
+            else:
+                self._word()
+                self.pos = max(self.pos, start + 1)
+            first = False
+
+    # -- assignments ---------------------------------------------------------
+
+    def _assignment(self, command: Simple) -> bool:
+        """Read `name=value`, `name+=value` or `name[index]=value`; False when there is none."""
+        start = self.pos
+        head = ASSIGNED_NAME.match(self.text, self.pos)
+        if head is None:
+            return False
+        name, index = head.group(), None
+        self.pos = head.end()
+        if self.text.startswith("[", self.pos):
+            index = self._subscript()
+        operator = re.compile(r"\+?=").match(self.text, self.pos)
+        if operator is None:
+            self.pos = start
+            return False
+        self.pos = operator.end()
+        is_array = self.text.startswith("(", self.pos)
+        if is_array:
+            self.pos += 1
+            values = self._array()
+        else:
+            values = [" ".join(self._word())]
+        command.environment.append((name, " ".join(values)))
+        if index is not None or operator.group() == "+=":
+            command.literal = False
+            before = command.assignments.get(name) or self.state.variables.get(name) or []
+            if index is None:
+                values = [*before, *values] if is_array else ["".join([*before[:1], *values]), *before[1:]]
+            elif re.fullmatch(r"[0-9]{1,3}", index):
+                place = int(index)
+                padded = [*before, *[""] * (place - len(before))]
+                values = [*padded[:place], *values, *padded[place + 1:]]
+            else:
+                # Which element it is cannot be told, so the known ones stay.
+                return True
+        command.assignments[name] = values
+        return True
+
+    def _subscript(self) -> str | None:
+        """Read `[index]` with everything nested in it; None when it does not end."""
+        start, depth = self.pos + 1, 0
+        while self.pos < len(self.text) and self.text[self.pos] != "\n":
+            char = self.text[self.pos]
+            if char in "$`":
+                self._expansion()
+                continue
+            if char == "'":
+                self._until("'")
+                continue
+            self.pos += 2 if char == "\\" else 1
+            if char == '"':
+                self._double_quoted()
+            depth += {"[": 1, "]": -1}.get(char, 0)
+            if depth == 0:
+                return self.text[start:self.pos - 1]
+        return None
 
     def _array(self) -> list[str]:
         values: list[str] = []
@@ -459,44 +550,27 @@ class ShellReader:
         return " ".join(reader._double_quoted(closer=""))
 
     def _finish(self, command: Simple, outputs: list[Output]) -> None:
-        flow = self.state.flow
-        after_keyword = False
-        while command.words and command.words[0] in RESERVED:
-            after_keyword = True
-            word = command.words.pop(0)
-            if word == "{":
-                self.groups += 1
-            elif word == "}":
-                self.groups -= 1
-            if word in CLOSERS:
-                # `{ a; b; } | c` feeds everything the block printed to c.
-                outputs[:] = [join_outputs(outputs)]
-            if word in BRANCHES:
-                flow.new_step()
-            if word in CONDITIONS:
-                # `set -e` does not stop the script when a condition fails.
-                flow.chained = True
-            if word == "!":
-                # `! cd x && make` runs make only when the `cd` failed.
-                flow.after_or = True
-        # A group may be a function body, which runs later, elsewhere or never.
-        if self.groups:
-            command.literal = False
         words = command.words
+        if not (words or command.assignments or command.writes or command.reads):
+            # Only keywords: what they say holds for the block or command that follows.
+            return
+        prefix = self.blocks.take_prefix()
+        # A group may be a function body, which runs later, elsewhere or never.
+        if self.blocks.in_group():
+            command.literal = False
+        self.blocks.assigned = not words
         if words[:1] in (["for"], ["select"]) and len(words) > 1:
             # One pass over every value is enough to see each command.
             self.state.variables[words[1]] = words[3:]
             return
         if not words:
-            # After a keyword it may not have run, so an earlier value stays the known one.
-            if not after_keyword:
-                self.state.variables.update(command.assignments)
-            if not command.writes and not command.reads:
-                return
-        cwd = self.state.cwd
-        self.handler(command, self.state, self.depth)
-        if words:
-            outputs.append(output_of(command, cwd))
+            self.state.variables.update(command.assignments)
+        if words or command.writes or command.reads:
+            cwd = self.state.cwd
+            self.handler(command, self.state, self.depth)
+            if words:
+                outputs.append(output_of(command, cwd))
+        self.blocks.end_command(prefix, self.pos)
 
     # -- words ---------------------------------------------------------------
 
