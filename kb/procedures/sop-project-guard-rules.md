@@ -3,9 +3,9 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.4.0"
+version: "1.5.0"
 created: "2026-12-20"
-last_updated: "2026-12-20"
+last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
 ---
 
@@ -75,6 +75,7 @@ A complete example is `tests/fixtures/guards/play-reserve.json` in the
 | `container` | no, `command` only | The command must run in this container or compose service, through `docker exec`, `docker run` or their compose forms. One pattern or a list |
 | `sql` | no, command `psql` only | `"write"`: the SQL may change the database, see below |
 | `contains` | no, `command` only | Regular expression, case-insensitive, searched in the arguments and in what the command reads on stdin |
+| `unless` | no, command `make` only | Make variables and their values, for example `{"DRY_RUN": "1"}`. The rule does not apply when every one of them certainly has exactly that value, see [below](#make-variables). Since ai-toolkit 6.11.0 |
 
 All conditions of a rule must hold. When several rules match, `deny` wins.
 Unknown or repeated keys, a missing message or a bad value make the whole file
@@ -113,6 +114,83 @@ behind `&&`, `;`, a pipe, a subshell, `cd dir &&`, `make -C dir`, `git -C dir`,
 `VAR=1`, `env`, `sudo`, `timeout`, `xargs`, `bash -c`, `eval`, a git alias,
 `$(...)`, `ssh host '...'` and `docker exec`. The same words as data (a commit
 message, a `grep` pattern, an `echo`, a quoted here-document) do not match.
+
+### Make variables
+
+Assignments are left out before a pattern is compared, so `make release` also
+matches `make release DRY_RUN=1` and `DRY_RUN=0 make release`, and `contains`
+does not see them. To allow a dry run and refuse the real release, name the
+value that lifts the rule:
+
+```json
+{
+  "id": "release",
+  "command": "make release",
+  "unless": {"DRY_RUN": "1"},
+  "decision": "deny",
+  "message": "Only the owner releases. A dry run is allowed: make release VERSION=X.Y.Z DRY_RUN=1"
+}
+```
+
+| Command | Result |
+|---|---|
+| `make release VERSION=1.2.3 DRY_RUN=1`, `make DRY_RUN=1 release` | allowed |
+| `DRY_RUN=1 make release`, `env DRY_RUN=1 make release` | allowed |
+| `make -C api -f Makefile -j4 release DRY_RUN=1` | allowed |
+| `make release`, `make release DRY_RUN=0`, `make release DRY_RUN=` | denied |
+| `make release dry_run=1`, `make release VERSION="1.2.3 DRY_RUN=1"` | denied: another variable |
+
+Names and values are compared exactly, letter case included. A value is made of
+letters, digits and `_ . , : / @ % + -`. With several variables all of them must
+have their value. The rule is lifted for the whole pattern, so
+`make release*` also lets `make release-panel DRY_RUN=1` through. Other rules
+that match the same command still apply.
+
+**Any doubt keeps the rule in force:**
+
+- the variable is given more than once with different values, on the command
+  line, before the command, or earlier in the same line (`export DRY_RUN=0; …`),
+  or the session's environment has another value;
+- it is set only by an earlier command (`export DRY_RUN=1; make release`) or
+  only in the session's environment. Write it in the make command itself;
+- any word of the command holds `$`, a backtick, `(`, `{`, `*`, `?` or `[`, also in
+  quotes and also when the guard could work it out: `DRY_RUN=$D`,
+  `VERSION=$(cat version)`. Write the values out;
+- any assignment on the command line is not a plain `NAME=value`: `:=`, `::=`,
+  `?=`, `+=`, `!=`, or spaces around the `=`;
+- the command line mentions `MAKEFLAGS`, `GNUMAKEFLAGS`, `MFLAGS`,
+  `MAKEOVERRIDES` or `MAKEFILES`, or the session has one of them set, even as
+  `MAKEFLAGS=-j8`;
+- make gets an option other than `-C`, `-f`, `-j`, `-B`, `-i`, `-k`, `-n`, `-s`,
+  `-S`, `-w` and their long forms, for example `-e`, `--eval` or `--`, or
+  reads its makefile from stdin (`-f -`);
+- the command runs through `eval`, `sh -c`, `xargs`, `sudo`, `find -exec`,
+  `env -i`, `env -u`, `env -S`, `uv run`, a container or `ssh`, or inside
+  `( … )`, `{ …; }` or `$( … )`. `env NAME=value`, `time`, `nohup`, `nice`,
+  `timeout` and `command` are fine;
+- the line defines an alias or a function called `make`.
+
+**Which value make uses.** An assignment on the command line beats the
+environment, also with `make -e`, and the last one on the command line wins.
+The environment beats only `?=` in the makefile: with `DRY_RUN = 0` in the
+makefile, `DRY_RUN=1 make release` is a real release, and the guard does not read
+the makefile. Before adding `unless`, check that the makefile declares the
+variable with `?=` or not at all, without `override`, and refuses values it does
+not know.
+
+**Older versions.** ai-toolkit up to 6.10.0 does not know `unless` and treats the
+file as invalid, which blocks every shell command and file edit in the project.
+Commit the key in this order:
+
+1. Update ai-toolkit to 6.11.0 or newer on every machine that works on the
+   project, runners and Dispatch hosts included.
+2. On each of them run the check of [section 2](#2-validate-it) on a file with the
+   key; an older version answers `unknown key 'unless'`.
+3. Only then commit the key. Until that moment the rule without `unless` denies
+   the dry run too, which is the safe side.
+
+If the file arrived too early, update the toolkit on that machine; do not
+remove the rule.
 
 ### SQL that changes data
 
@@ -279,7 +357,14 @@ misses:
 
 - what a script or Makefile target does inside (`./ship.sh` that calls
   `make deploy`), so give wrappers their own rule;
+- what a makefile does with a variable that `unless` names: `DRY_RUN = 0` or
+  `override` in it, an included file, or a recipe that ignores the value. The
+  same goes for a similarly named variable (`RELEASE_DRY_RUN`) that a script reads;
+- another program in the place of make: a changed `PATH`, a function or alias
+  from the shell profile, or a sourced file that sets `MAKEFLAGS`;
 - code passed to an interpreter (`python3 -c "..."`) or downloaded and run;
+- a command with an assignment in front of it after a shell keyword:
+  `if X=1 make deploy; then`, `! X=1 make deploy`;
 - names it cannot know before the command runs: output of most `$(...)`,
   variables set elsewhere, words from `read`, and brace lists (`make {a,b}`).
   In `git push origin "$(...)"` the output is taken to be the current branch;
