@@ -11486,7 +11486,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.11.0"
+version: "1.12.0"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -11629,10 +11629,16 @@ is not known, `${T/x/y}` and similar forms, and a list in braces:
 | `make ${TARGET:-build}` | rule applies: `TARGET` may be set in the session |
 | `make -j$(nproc) build`, `make build VERSION=$V` | rule applies: without quotes the value may be several words |
 | `make -j"$(nproc)" build`, `make build VERSION="$V"`, `make "qa-$NAME"` | allowed: one word, and it cannot be `release` |
-| `make '$TARGET'`, `make "{build,release}"`, `make {1..3}` | allowed: text, or numbers only |
+| `T+=lease; make "$T"`, `make "re${T:+build}lease"` | rule applies: the session may have set `T` |
+| `bash -c "make VERSION='$V' build"` | rule applies: the inner shell reads the value as text of the command, so it can close the quotes |
+| `bash -c 'make VERSION="$V" build'` | allowed: the inner shell fills the value in, and it stays one word |
+| `make '$TARGET'`, `make "{build,release}"` | allowed: text |
 
 So write a value out, set it in the same line, or put it in quotes. `"$@"` and
-`"${LIST[@]}"` are several words in quotes too. The subcommand after `git` and `docker`
+`"${LIST[@]}"` are several words in quotes too. Quotes do not help in text that a shell or
+another program splits again: `eval`, `sh -c`, `trap`, `env -S`, `ssh`, a here-document or pipe into a
+shell, and `xargs`. A range such as `{1..3}` or `{a..c}` is written out up to 100 words; a larger
+one, or one with a step, counts as a list in braces. The subcommand after `git` and `docker`
 still decides: `git log $REF` is no `git stash drop`, `git $COMMAND` may be one. A rule
 whose words may come after other arguments has no such limit: with a rule for
 `npm publish`, `npm install $PACKAGE` counts, in quotes too.
@@ -11967,6 +11973,10 @@ misses:
   `git push origin "$(...)"` is checked as a push of the current branch;
 - the directory in `cd "$DIR"` or `git -C "$DIR"`. The guard keeps the directory it knows,
   so `branch` and `checkout` are checked there;
+- a command that a value brings into text a shell reads again: `bash -c "echo $V"` with
+  `V='x; make release'`. Only the arguments of the command as written count as open;
+- `GIT_DIR` set by an earlier `export` or by the session. In front of the command, also
+  through `env`, it names the repository for git and changes nothing for other programs;
 - a host or container in a variable (`ssh "$HOST" …`), which matches no `host` or
   `container` pattern;
 - words that come from a pattern for file names (`make rel*`) or that `xargs` gets from a
@@ -12012,7 +12022,8 @@ not among them, they count as a match.
    has (`repeat 2 make release`, `noglob make release`), all but the first directory in
    `for d in a b; do git -C $d commit; done` (with `(cd "$d" && git commit)` in the loop
    every directory is checked), all but the first remote in `for r in origin backup; do git push $r; done`,
-   because the loop is read once with all its values, and a runner whose own subcommand is an unknown value
+   because the loop is read once with all its values, a value with spaces that zsh leaves whole
+   (`T='build release'; git push x$T` has no branch there, but the guard reads two words as bash does), and a runner whose own subcommand is an unknown value
    (`C[1]='run make release'; uv ${C[1]}`): `uv run` and the like are recognised
    by their literal words.
 4. **What the command line does not show.** Scripts, makefiles, code for an interpreter,
@@ -12036,7 +12047,9 @@ A thread ends the check after 3 seconds. It cannot interrupt one long operation 
 Python itself, such as a single regular expression search, because that holds the
 interpreter lock. Then only the editor's limit for hooks remains: 600 seconds in Claude
 Code, where `onFailure: "block"` in `app/hooks.json` turns the timeout into a refusal.
-Other editors have their own limits and may run the command.
+Other editors have their own limits and may run the command. When the operation ends
+before that limit, either the refusal or the finished decision counts, although the message about
+the 3 seconds was already printed. The finished decision is a complete check, not a part of one.
 
 Commands of ordinary shape do not get there, because the guard reads them in linear
 time and stops at 1,000,000 bytes. Of 180 extreme inputs of 900 KB (one construct
