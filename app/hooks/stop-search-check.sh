@@ -45,13 +45,18 @@ flag_state() {
 }
 
 # A state directory that cannot be read may hide a flag, so it asks for the search too.
-# Only where the client says that this is not a continuation yet: without that guard
-# the turn would never end.
+# Known limitation: a client that does not send `stop_hook_active` gets no reminder then.
+# Nothing would mark its continuation, so the hook could block it again without end.
 FLAG_HIDDEN=0
 if [ ! -f "$FLAG" ]; then
-    [ "$(flag_state)" = "unknown" ] || exit 0
-    [ "$(hook_json '.stop_hook_active')" = "false" ] || exit 0
-    FLAG_HIDDEN=1
+    case "$(flag_state)" in
+        present) ;; # `-f` met a passing error: go on with the flag.
+        unknown)
+            [ "$(hook_json '.stop_hook_active')" = "false" ] || exit 0
+            FLAG_HIDDEN=1
+            ;;
+        *) exit 0 ;;
+    esac
 fi
 
 # A Stop continuation is already a recovery pass, not a new user question.

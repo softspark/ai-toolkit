@@ -262,6 +262,41 @@ stub_command() {
     [ -z "$offline" ]
 }
 
+@test "search-first: Stop check goes on when only the first look at the flag fails" {
+    printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$(FLAG_PATH)"
+    # `[ -f` is a shell builtin, so a function stands for the error. `ls` still sees the flag.
+    cat > "$TEST_TMP/first-look-fails.sh" <<'SH'
+function [ {
+    case "$*" in
+        "-f "*search-required-*) return 1 ;;
+        "! -f "*search-required-*) return 0 ;;
+    esac
+    builtin [ "$@"
+}
+SH
+    BASH_ENV="$TEST_TMP/first-look-fails.sh" AI_TOOLKIT_SEARCH_FIRST=strict run bash "$HOOKS/stop-search-check.sh" < /dev/null
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'"decision":"block"'* ]]
+    [[ "$output" == *"what is the merge-hooks dedup logic"* ]]
+    [ ! -f "$(FLAG_PATH)" ]
+}
+
+# Neither hook can take a flag it cannot reach: a repeated reminder is better than none.
+@test "search-first: two parallel Stop checks both ask when neither can reach the state" {
+    [ "$(id -u)" -ne 0 ] || skip "root ignores directory permissions"
+    local state="$TEST_TMP/.softspark/ai-toolkit/state" copy
+    printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$(FLAG_PATH)"
+    chmod 000 "$state"
+    for copy in global project; do
+        AI_TOOLKIT_SEARCH_FIRST=strict bash "$HOOKS/stop-search-check.sh" \
+            <<< '{"stop_hook_active":false}' > "$TEST_TMP/$copy.out" &
+    done
+    wait
+    chmod 700 "$state"
+    grep -q '"decision":"block"' "$TEST_TMP/global.out"
+    grep -q '"decision":"block"' "$TEST_TMP/project.out"
+}
+
 @test "search-first: Stop check stays silent when its state directory does not exist" {
     rmdir "$TEST_TMP/.softspark/ai-toolkit/state"
     AI_TOOLKIT_SEARCH_FIRST=strict run bash "$HOOKS/stop-search-check.sh" <<< '{"stop_hook_active":false}'

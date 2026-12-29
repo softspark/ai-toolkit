@@ -15,7 +15,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `stop-search-check.sh` took a file system error or lost access to the state directory for
   "no flag" and let the turn end. It now stays silent only when the flag is certainly gone,
   and otherwise asks for the search once per turn. If the directory cannot be read at all,
-  the reminder names it, also after a prompt that needed no search.
+  the reminder names it, also after a prompt that needed no search. A client that does not send
+  `stop_hook_active` gets no reminder in that one case.
 - **The contention test of the Codex pairing helper fails where it used to hang or pass.**
   Each hook has 60 seconds, after which it is killed with its children and named in the
   error. A helper that returns without an exit code fails the test too.
