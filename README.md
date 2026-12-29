@@ -6,27 +6,34 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-119-brightgreen)](app/skills/)
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
-[![Tests](https://img.shields.io/badge/tests-2147%20passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/tests-2151%20passing-success)](tests/)
 
-## What's New in v6.10.0
+## What's New in v6.11.0
 
-- **`paid-ads`, a skill for Google Ads and Meta Ads on small accounts.** It audits an export
-  or a screenshot, plans campaigns and budgets, and checks ad texts against the character
-  limits. It shows a plan before any account change and waits for a yes to that plan.
-- **Fewer repeated test runs and shorter rules.** Claude runs the full test suite once, at the
-  end, instead of after every step; it is still never skipped before a release. It checks
-  other agents' objections before acting on them, and reports a bug outside your change
-  instead of mixing it in.
-- **The exported Antigravity plugin applies its rules.** Antigravity dropped all seven,
-  because they had no `trigger`. Export and install the plugin again.
-- **`json-mode-patterns` handles `schema_enforcement_failed`** on Opus 5.6 and Sonnet 5.6,
-  which no longer guarantee a response that matches the schema.
-- **`ai-toolkit doctor` no longer warns about six Python hook helpers** on a fresh install.
+- **A project can set its own limits and gates.** `.ai-toolkit/config.json` overrides single
+  values such as file length or a gate's mode, with a written reason for each looser value,
+  and can pin the exact toolkit version. `ai-toolkit gate run` checks file size and line
+  length locally and in CI. Without the file nothing changes. See
+  [Project settings](kb/reference/project-settings.md).
+- **`ai-toolkit private-names` keeps names of private projects out of public repositories.**
+  You list the names once; after `private-names install` the Git hooks of a repository refuse
+  them. See [Private names check](kb/reference/private-names.md).
+- **Project guard rules see through more shell forms.** Commands behind `if`, assignments,
+  blocks, variables and `xargs` are found, and an argument the guard cannot resolve counts as
+  a match, so a rule can now stop a line it let through before. `unless` lifts a `make` rule
+  for a given variable: update every machine before you use that key.
+- **`extends` with a version gets exactly that version.** A range such as `@^2.0.0` asks npm
+  on each install, so it needs one install online after this upgrade.
+- **Error messages must not give away data**, neither personal data nor whether an account
+  exists. The constitution and the security rule say so.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
 ### Earlier updates
 
+- **`paid-ads`, a skill for Google Ads and Meta Ads on small accounts (v6.10.0).** It audits
+  an export or a screenshot, plans campaigns and budgets, and waits for a yes before any
+  account change.
 - **No false TypeScript errors in a fresh clone (v6.9.1).** Without the project's own `tsc`
   the quality gate and the pre-commit check skip the TypeScript check and say so.
 - **Claude Opus 5.6 (v6.9.0).** The model references and the default model map know

@@ -7,7 +7,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## Unreleased
+## v6.11.0 - Project Settings, Private Names Check and Stricter Guard Rules (2026-12-29)
+
+### After the update
+
+1. On every machine: `npm install -g @softspark/ai-toolkit@latest`, then `ai-toolkit update`.
+   The old hooks stay active until then.
+2. Write the names of your private projects and clients, one per line, into
+   `~/.softspark/ai-toolkit/private-names`. Never commit that list.
+3. In every public repository: `ai-toolkit private-names install`, then
+   `ai-toolkit private-names check`. Exit code 0 means checked and clean, 1 a name was found,
+   2 the check could not run, and 3 **not checked**, for example because there is no list. Code 3 is not a pass.
+4. Do not use `unless` in `.claude/guards.json` until every machine that opens the project runs
+   6.11.0. Older versions reject the file and block all commands in the project.
 
 ### Added
 
@@ -26,7 +38,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   a number. A value looser than the default needs a written reason of at least 20 characters
   and 3 words. `guard-config.sh` refuses agent edits to the file, through links and MCP tools
   too, and MCP calls that delete or move a folder holding it; a shell command that writes it
-  needs the owner's yes. Guards, the constitution and security checks cannot be overridden. `ai-toolkit config show` prints each value with its
+  needs the owner's yes. It follows a link the same way on macOS and Linux, also when a name ends
+  in a line break. Guards, the constitution and security checks cannot be overridden. `ai-toolkit config show` prints each value with its
   source. An invalid file turns all its values off, stricter ones too, blocks the end of a
   turn once and says what is wrong in it.
   Without the file every value is the default. See `kb/reference/project-settings.md`.
@@ -50,7 +63,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   treated as public; `ai-toolkit.privateRemote` declares one address private. The hooks run an
   installed copy of the check, never one from the working tree; when there is a list but no check
   to run, they block. The command does nothing until you install it in a repository.
-  See `kb/reference/private-names.md`.
+  See `kb/reference/private-names.md`. Skill count: 118 → 119.
 - **New always-on rule `private-names`.** In a public repository the agent uses invented names,
   runs the check before a commit and a push, and reports a check without a list as not checked.
 
@@ -70,10 +83,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **19 skill descriptions are shorter, so the skill listing fits its budget again.** With
   `paid-ads`, a fresh install of 6.10.0 listed 86 skills at about 4,021 tokens against a
   budget of 4,000, and `ai-toolkit doctor` warned that entries get cut off. The listing is
-  now about 3,799 tokens. A trigger word was removed only when the same description or
+  now about 3,862 tokens, the new `private-names` skill included. A trigger word was removed only when the same description or
   another skill already has it. In 840 sessions with Sonnet 5.6 the prompts that should
   start a skill did so 251 times out of 276, before 238, and none of the 144 that should
   not did. Method and limits: `tests/evals/skill-routing/`.
+- **Ecosystem sync** with agy 1.6.5, Auggie 1.3.1, opencode 2.7.0, Zoo Code 3.104.1 and Grok
+  Build Terminal UI 2.0.30. No generated file changes. Auggie 1.3.0 starts an MCP `command`
+  without a shell: the toolkit's templates fit, but a server you added by hand as one string
+  (`"command": "node server.js"`) has to be split into `command` and `args`. The record is
+  `kb/history/completed/ecosystem-sync-20261229.md`.
 
 ### Fixed
 
@@ -145,6 +163,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **The release SOPs run a hook the way the installer registers it.** Some hooks print
   nothing without `AI_TOOLKIT_HOOK_FORMAT=json`, so a test with the bare script looked like
   a defect. Both SOPs now take the command from `settings.json`.
+- **Two search reminders at the end of one turn.** With a global and a project install the
+  search check could block the same turn twice, once with an empty prompt, when both hooks ran
+  at the same moment on a busy machine. Only one of them does it now.
+- **The account switch signal test no longer fails at random.** It read what the test client
+  wrote after a fixed 0.15 s, too early on a busy CPU. It now waits for the client.
+
+---
 
 ## v6.10.0 - Ads Skill and Shorter Rules (2026-12-26)
 
