@@ -11571,7 +11571,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.13.2"
+version: "1.14.0"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -11925,6 +11925,44 @@ it (`grep -r x ~`), counts as reading it. Listing names (`ls`, `stat`, `test`)
 and signing in with a key (`ssh -i`, `scp -i`, `ssh-add`) stay allowed. In
 shell commands the guard sees redirections, `tee`, `cp`, `mv`, `rm`, `sed -i`,
 `dd`, `curl -o`, `wget -O`, `git checkout` and similar writers.
+
+### Name filters in a search
+
+The guard counts every word of a command as a possible path, so the `*` of `--include='*'`
+matches the rule although `grep` uses it only to choose file names. For a plain `grep` the
+guard then checks what is really there: it lists everything below the searched paths and drops
+the match when none of it is protected. With the rule for `deploy/.env.secrets`:
+
+| Command | Result |
+|---|---|
+| `grep -rn x kb --include='*'`, `grep -rn x kb --include=*`, `grep -rn x kb --include '*'` | allowed |
+| `grep -rn x --include='*'`, `grep -rn x kb deploy --include='*'` | rule applies: the current directory or `deploy` is read |
+| `grep -rn x kb --include *` | rule applies: the shell puts file names there, and `grep` takes all but the first as paths |
+
+All of these must hold, otherwise the filter still counts as a path:
+
+- The line starts with `grep`, `egrep` or `fgrep`. After `cd`, `sudo`, `env`, `xargs` or
+  another command it does not.
+- Every option is a name filter or made of these letters, which take no value:
+  `r R n l L i E F H h w x s c o v q I`. `-A 3`, `-e x`, `--`, long options and short forms
+  such as `--inc` are not on the list.
+- The filter is `--include`, `--exclude` or `--exclude-dir`, with its value behind `=` or as the
+  next word in quotes. A value in the next word must not be the name of a protected file or its
+  directory.
+- The search has no variable, substitution, brace, `~`, backslash outside quotes, or pattern in
+  a path, and no redirection except `2>/dev/null` and `2>&1`. It does not run in the background.
+- The searched paths exist, contain no `..`, are not reached through a symlink, and hold no
+  symlink and at most 5,000 files and directories.
+- `POSIXLY_CORRECT` is not set, and no file in the current directory has a name that starts
+  with `-`. Otherwise `grep` may take an option for a path.
+
+The guard looks at the files before the command runs. It does not notice a file that another
+process replaces with a symlink between the check and the search. Creating a symlink to the
+protected file itself is a command that matches the rule.
+
+`rg`, `tar`, `rsync`, `ag`, `ack`, `ugrep` and `zip` have filters too; theirs count as any other
+word of the command. When a harmless command is denied for its filter, use a filter that matches no protected name,
+such as `--include='*.md'`, or `git grep x -- kb`, which needs no filter.
 
 ## 2. Validate it
 

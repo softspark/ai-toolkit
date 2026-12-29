@@ -326,6 +326,30 @@ GUARD_RULES='{"version":1,"rules":[
     echo "$output" | grep -q "Keys are read-only."
 }
 
+@test "project guards: a name filter is not a path, the searched directory is" {
+    guarded_project '{"version":1,"rules":[{"id":"s","path":"deploy/.env.secrets","access":"any","decision":"deny","message":"Private."}]}'
+    mkdir -p "$TEST_TMP/app/deploy" "$TEST_TMP/app/kb"
+    touch "$TEST_TMP/app/deploy/.env.secrets"
+    # The helper puts the input in single quotes, so the commands use double ones.
+    for args in "kb --include=\\\"*\\\"" "kb --include=*" "kb --include \\\"*\\\""; do
+        run_hook_with_input "guard-destructive.sh" "{\"cwd\":\"$TEST_TMP/app\",\"tool_input\":{\"command\":\"grep -rn foo $args\"}}"
+        [ "$status" -eq 0 ]
+    done
+    for args in "." "" "--include=\\\"*\\\"" "--include \\\"*\\\" deploy" "kb --include *" "-C 3 kb --include=*"; do
+        run_hook_with_input "guard-destructive.sh" "{\"cwd\":\"$TEST_TMP/app\",\"tool_input\":{\"command\":\"grep -rn foo $args\"}}"
+        [ "$status" -eq 2 ]
+        echo "$output" | grep -q "Private."
+    done
+}
+
+@test "project guards: a search allowed with a name filter reads no protected file" {
+    grep --include=x x /dev/null || [ $? -eq 1 ] || skip "this grep has no name filters"
+    mkdir "$TEST_TMP/app"
+    run env -u POSIXLY_CORRECT python3 "$TOOLKIT_DIR/tests/fixtures/guard_grep_cases.py" "$TEST_TMP/app"
+    echo "$output"
+    [ "$status" -eq 0 ]
+}
+
 @test "project guards: a project without a rule file is not affected" {
     git init -q "$TEST_TMP/app"
     run_hook_with_input "guard-destructive.sh" "{\"cwd\":\"$TEST_TMP/app\",\"tool_input\":{\"command\":\"make e2e\"}}"

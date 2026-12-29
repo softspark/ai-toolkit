@@ -18,8 +18,8 @@ import shlex
 import subprocess
 from dataclasses import dataclass, field
 
-from _guard_args import (CHANGERS, NAME_ONLY, after_options, option_values, positionals, read_files, removed_files, written_files,
-                         xargs_options, xargs_words)
+from _guard_args import (CHANGERS, NAME_ONLY, Search, after_options, filtered_search, option_values, positionals, read_files,
+                         removed_files, written_files, xargs_options, xargs_words)
 from _guard_make import DOUBTFUL, certain_variables
 from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple
 from _guard_state import PART, UNCERTAIN, UNSURE, WORDS, Choices, State, TooDeep, is_open, plain, split_later
@@ -256,7 +256,12 @@ class CommandResolver:
         self.removed: list[str] = []
         # Path, and whether the command walks the directories below it.
         self.reads: list[tuple[str, bool]] = []
+        # The search with a name filter that starts the line, and what `reads` would hold for it.
+        self.search: Search | None = None
+        self.search_reads: list[tuple[str, bool]] = []
         self._cwd = cwd
+        # True until the first command of the line is read.
+        self._is_first = True
         self._created: set[str] = set()
         # Per git directory: every branch a switch in this line may have left.
         self._switched: dict[str, list[str | None]] = {}
@@ -271,10 +276,12 @@ class CommandResolver:
     def read(self, text: str) -> None:
         """Read the line once for every way it may go and collect what each one starts."""
         self._doubtful = DOUBTFUL.search(text) is not None
+        self.search = filtered_search(text)
         choices = Choices()
         found: dict[Segment, None] = {}
         for _ in choices.readings():
             self.segments, self._created, self._switched = [], set(), {}
+            self._is_first = True
             ShellReader(text, State(self._cwd, choices=choices), self._handle).run()
             found.update(dict.fromkeys(self.segments))
         self.segments = list(found)
@@ -287,6 +294,7 @@ class CommandResolver:
         for target in command.writes:
             self._write(target, state)
         self._read(command.reads, False, state)
+        is_first, self._is_first = self._is_first and depth == 0, False
         if not command.words:
             return
         self._git_dir = (command.assignments.get("GIT_DIR") or [""])[0]
@@ -295,7 +303,11 @@ class CommandResolver:
         certain = (depth == 0 and command.literal and not self._doubtful
                    and "GIT_DIR" not in command.assignments)
         self._environment = list(command.environment) if certain else None
+        before = len(self.reads)
         self._resolve(command.words, command.stdin, state, depth)
+        if is_first and self.search and command.words == self.search.words:
+            self.search_reads += self.reads[before:]
+            del self.reads[before:]
 
     def _nested(self, text: str, stdin: Output, state: State, depth: int) -> None:
         if UNSURE in text:

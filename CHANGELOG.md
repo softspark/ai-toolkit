@@ -20,6 +20,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **The contention test of the Codex pairing helper fails where it used to hang or pass.**
   Each hook has 60 seconds, after which it is killed with its children and named in the
   error. A helper that returns without an exit code fails the test too.
+- **A file name filter in a plain search no longer triggers a project rule for a file outside it.**
+  With a rule for `deploy/.env.secrets` and `"access": "any"`, `grep -rn foo kb --include='*'`
+  was denied, because the guard read the `*` as a path. It now looks through `kb` and allows the
+  command when nothing below it is protected. This covers `--include`, `--exclude` and
+  `--exclude-dir` of `grep`, `egrep` and `fgrep`, in a search that starts the line and uses only
+  simple options. Other options and other programs, such as `rg`, `tar` and `rsync`, are decided
+  as before; there, use a filter like `--include='*.md'` or `git grep x -- kb`. The
+  [guard rules](kb/procedures/sop-project-guard-rules.md#name-filters-in-a-search) list the
+  limits.
 
 ## v6.11.0 - Project Settings, Private Names Check and Stricter Guard Rules (2026-12-29)
 

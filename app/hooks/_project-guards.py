@@ -24,6 +24,7 @@ from typing import Any
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from _guard_args import searched_entries  # noqa: E402
 from _guard_commands import CommandResolver, Segment  # noqa: E402
 from _guard_rules import (  # noqa: E402
     RULE_FILE, SELF_RULE, Rule, RuleFile, command_matches, find_rule_files, is_guard_file, load_rule_file,
@@ -154,6 +155,19 @@ def check_reads(targets: list[tuple[str, bool]], project: Project) -> list[Rule]
     return hits
 
 
+def command_reads(resolver: CommandResolver, cwd: str, project: Project) -> list[Rule]:
+    """Rules for the files a command line reads.
+
+    The words of a search with a name filter count as paths, the filter too. A rule they match is
+    dropped only when no file below the searched paths is protected.
+    """
+    if resolver.search and check_reads(resolver.search_reads, project):
+        entries = searched_entries(resolver.search, cwd)
+        if entries is not None and not check_reads([(entry, True) for entry in entries], project):
+            return check_reads(resolver.reads, project)
+    return check_reads([*resolver.search_reads, *resolver.reads], project)
+
+
 def settings_keys(target: str) -> tuple[str, ...]:
     """Keys of a Claude Code settings file that can switch the guards off; () for any other file."""
     user = os.path.join(os.path.expanduser("~"), ".claude").lower()
@@ -227,7 +241,7 @@ def check_command(command: str, cwd: str, project: Project) -> tuple[list[Rule],
     resolver = CommandResolver(cwd)
     resolver.read(command)
     hits, broken = check_paths(resolver.writes, project, resolver.removed)
-    hits += [rule for rule in check_reads(resolver.reads, project) if rule not in hits]
+    hits += [rule for rule in command_reads(resolver, cwd, project) if rule not in hits]
     # What a command writes into a settings file cannot be read off the line.
     if any(settings_keys(path) for path in [*resolver.writes, *resolver.removed]):
         hits.append(SETTINGS_RULE)
