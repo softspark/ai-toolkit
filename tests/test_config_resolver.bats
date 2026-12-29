@@ -220,16 +220,48 @@ resolve_extends_of() {
     [[ "$output" == *'"version": "1.0.0"'* ]]
 }
 
-@test "resolver: an npm range asks npm, and offline uses the cache with a warning" {
+@test "resolver: an npm range asks npm, and offline uses the version it got, by name" {
     cache_npm_version 1.0.0
     stub_npm 2.1.0
     resolve_extends_of "@test/base@^2.0.0"
     [ "$status" -eq 0 ]
     [[ "$output" == *'"version": "2.1.0"'* ]]
     stub_npm fail
+    cache_npm_version 3.0.0
     resolve_extends_of "@test/base@^2.0.0"
     [ "$status" -eq 0 ]
-    [[ "$output" == *"offline"* ]]
+    [[ "$output" == *'"version": "2.1.0"'* ]]
+    [[ "$output" == *"Using cached version 2.1.0"*"offline"* ]]
+}
+
+@test "resolver: offline, a range never gets a cached version npm did not choose for it" {
+    cache_npm_version 1.0.0
+    stub_npm fail
+    resolve_extends_of "@test/base@^2.0.0"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"No cached version"* ]]
+    # Resolved for one range only, so it says nothing about another one.
+    stub_npm 2.1.0
+    resolve_extends_of "@test/base@^2.0.0"
+    [ "$status" -eq 0 ]
+    stub_npm fail
+    resolve_extends_of "@test/base@^3.0.0"
+    [ "$status" -eq 1 ]
+    # A damaged record counts as none.
+    echo '[' > "$AI_TOOLKIT_HOME/config-cache/@test/base/resolved.json"
+    resolve_extends_of "@test/base@^2.0.0"
+    [ "$status" -eq 1 ]
+    [[ "$output" != *Traceback* ]]
+}
+
+@test "resolver: v1.0.0 is the exact version 1.0.0" {
+    cache_npm_version 1.0.0
+    cache_npm_version 2.0.0
+    stub_npm fail
+    resolve_extends_of "@test/base@v1.0.0"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'"version": "1.0.0"'* ]]
+    [ ! -e "$TEST_DIR/npm.log" ]
 }
 
 @test "resolver: without a version the newest cached one wins by number" {
@@ -239,4 +271,73 @@ resolve_extends_of() {
     resolve_extends_of "@test/base"
     [ "$status" -eq 0 ]
     [[ "$output" == *'"version": "10.0.0"'* ]]
+}
+
+# ---------------------------------------------------------------------------
+# git cache: replaced only by a complete clone with a usable config
+# ---------------------------------------------------------------------------
+
+# A git whose clone writes a config with version $1; "fail" leaves half a clone,
+# "empty" a repository without the config, "broken" an unreadable config.
+stub_git() {
+    mkdir -p "$TEST_DIR/bin"
+    cat > "$TEST_DIR/bin/git" << STUB
+#!/usr/bin/env bash
+target="\${@: -1}"
+mkdir -p "\$target/.git"
+case "$1" in
+    fail) echo "could not resolve host" >&2; exit 128 ;;
+    empty) ;;
+    broken) echo '{' > "\$target/ai-toolkit.config.json" ;;
+    *) printf '{"name":"@test/base","version":"$1"}' > "\$target/ai-toolkit.config.json" ;;
+esac
+STUB
+    chmod +x "$TEST_DIR/bin/git"
+}
+
+refresh_git_base() {
+    PATH="$TEST_DIR/bin:$PATH" run python3 -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import config_resolver as resolver
+try:
+    result = resolver.resolve_extends("git+https://example.com/base.git", sys.argv[2], refresh=True)
+except resolver.ConfigResolverError as error:
+    sys.exit(f"error: {error}")
+print([config.version for config in result.configs], result.warnings)
+' "$TOOLKIT_DIR/scripts" "$TEST_DIR"
+}
+
+@test "resolver: refreshing a git base replaces the cached clone" {
+    stub_git 1.0.0
+    refresh_git_base
+    [[ "$output" == *"['1.0.0'] []"* ]]
+    stub_git 2.0.0
+    refresh_git_base
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"['2.0.0'] []"* ]]
+    [ "$(ls -A "$AI_TOOLKIT_HOME/config-cache/git" | wc -l)" -eq 1 ]
+}
+
+@test "resolver: a failed refresh keeps the cached git base and uses it" {
+    stub_git 1.0.0
+    refresh_git_base
+    stub_git fail
+    refresh_git_base
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"['1.0.0']"*"Using cached version 1.0.0"* ]]
+    [ "$(ls -A "$AI_TOOLKIT_HOME/config-cache/git" | wc -l)" -eq 1 ]
+}
+
+@test "resolver: a clone without a usable config is an error and keeps the cached one" {
+    local kind
+    stub_git 1.0.0
+    refresh_git_base
+    for kind in empty broken; do
+        stub_git "$kind"
+        refresh_git_base
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"error: "* && "$output" != *Traceback* ]]
+        grep -q '"1.0.0"' "$AI_TOOLKIT_HOME"/config-cache/git/*/ai-toolkit.config.json
+    done
 }

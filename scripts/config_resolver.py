@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -42,6 +42,8 @@ CONFIG_FILENAME = BASE_CONFIG_FILENAME
 PROJECT_CONFIG_FILENAME = _PROJECT_CONFIG
 CACHE_DIR_NAME = "config-cache"
 EXACT_NPM_VERSION = re.compile(r"\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]+)?")
+# In an npm cache directory: the version npm last chose for each range or tag.
+RESOLVED_FILENAME = "resolved.json"
 
 
 def _cache_root() -> Path:
@@ -273,18 +275,23 @@ def _resolve_npm(
     """Resolve from npm registry via npm pack."""
     package_name, version_spec = _parse_npm_source(source)
     cache_dir = _npm_cache_dir(package_name)
+    exact = version_spec if EXACT_NPM_VERSION.fullmatch(version_spec) else ""
 
     # Check cache first (unless refresh). A range or tag has to ask npm which
     # version it means, so only an exact version or none at all is served here.
-    exact = version_spec if EXACT_NPM_VERSION.fullmatch(version_spec) else ""
     if not refresh and exact == version_spec:
         cached = _find_cached_npm(cache_dir, exact)
         if cached:
-            # If we have a cached version and are offline, use it
             try:
                 return _load_cached_config(cached, source)
             except ConfigResolverError:
                 pass  # cache corrupt, re-fetch
+
+    def fall_back(reason: str) -> BaseConfig:
+        version = exact or _recorded_version(cache_dir, version_spec)
+        # A range without a record has no known version: any cached one may be outside it.
+        cached = _find_cached_npm(cache_dir, version) if version or not version_spec else None
+        return _offline_fallback(cached, source, result, reason)
 
     # Fetch via npm pack
     pack_source = f"{package_name}@{version_spec}" if version_spec else package_name
@@ -299,21 +306,17 @@ def _resolve_npm(
                 timeout=60,
             )
         except FileNotFoundError:
-            return _offline_fallback(cache_dir, source, result, "npm not found in PATH", exact)
+            return fall_back("npm not found in PATH")
         except subprocess.TimeoutExpired:
-            return _offline_fallback(cache_dir, source, result, "npm pack timed out (60s)", exact)
+            return fall_back("npm pack timed out (60s)")
 
         if proc.returncode != 0:
-            return _offline_fallback(
-                cache_dir, source, result,
-                f"npm pack failed: {proc.stderr.strip()}",
-                exact,
-            )
+            return fall_back(f"npm pack failed: {proc.stderr.strip()}")
 
         # Find the tarball
         tarballs = list(tmp_path.glob("*.tgz"))
         if not tarballs:
-            return _offline_fallback(cache_dir, source, result, "npm pack produced no tarball", exact)
+            return fall_back("npm pack produced no tarball")
 
         tarball = tarballs[0]
         version = _extract_version_from_tarball(tarball.name, package_name)
@@ -328,26 +331,42 @@ def _resolve_npm(
         dest.mkdir(parents=True, exist_ok=True)
         _extract_tarball(tarball, dest)
 
+    if staging_root is None and version_spec and not exact:
+        _record_version(cache_dir, version_spec, version)
     return _load_cached_config(dest, source, version=version)
 
 
+def _recorded_versions(cache_dir: Path) -> dict[str, str]:
+    try:
+        data = json.loads((cache_dir / RESOLVED_FILENAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _recorded_version(cache_dir: Path, version_spec: str) -> str:
+    """The version npm last chose for a range or tag; empty when unknown."""
+    version = _recorded_versions(cache_dir).get(version_spec)
+    return version if isinstance(version, str) and EXACT_NPM_VERSION.fullmatch(version) else ""
+
+
+def _record_version(cache_dir: Path, version_spec: str, version: str) -> None:
+    versions = _recorded_versions(cache_dir) | {version_spec: version}
+    # Projects are updated in parallel, so the file is replaced whole.
+    with tempfile.NamedTemporaryFile("w", dir=cache_dir, delete=False, encoding="utf-8") as handle:
+        json.dump(versions, handle, indent=2)
+    os.replace(handle.name, cache_dir / RESOLVED_FILENAME)
+
+
 def _parse_npm_source(source: str) -> tuple[str, str]:
-    """Parse 'package@version' into (package, version) tuple."""
-    # Handle scoped packages: @scope/pkg@version
-    if source.startswith("@"):
-        # Find the second @ (version separator)
-        rest = source[1:]
-        if "@" in rest.split("/", 1)[-1]:
-            # @scope/pkg@version
-            parts = source.rsplit("@", 1)
-            return parts[0], parts[1]
+    """Parse 'package@version' into (package, version); the @ of a scope is no separator."""
+    name, separator, version = source[1:].rpartition("@")
+    if not separator:
         return source, ""
-
-    if "@" in source:
-        parts = source.rsplit("@", 1)
-        return parts[0], parts[1]
-
-    return source, ""
+    # npm reads v1.0.0 as the exact version 1.0.0.
+    if EXACT_NPM_VERSION.fullmatch(version.removeprefix("v")):
+        version = version.removeprefix("v")
+    return source[0] + name, version
 
 
 def _npm_cache_dir(package_name: str) -> Path:
@@ -446,28 +465,48 @@ def _resolve_git(
         url,
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        if destination.is_dir():
-            shutil.rmtree(destination)
 
-        proc = subprocess.run(
-            ["git", "clone", "--depth", "1", url, str(destination)],
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-    except FileNotFoundError:
-        return _offline_fallback(cache_dir, source, result, "git not found in PATH")
-    except subprocess.TimeoutExpired:
-        return _offline_fallback(cache_dir, source, result, "git clone timed out (120s)")
+    def fall_back(reason: str) -> BaseConfig:
+        cached = cache_dir if (cache_dir / CONFIG_FILENAME).is_file() else None
+        return _offline_fallback(cached, source, result, reason)
 
-    if proc.returncode != 0:
-        return _offline_fallback(
-            cache_dir, source, result,
-            f"git clone failed: {proc.stderr.strip()}"
-        )
+    # Next to the destination, so that the finished clone can be renamed into place.
+    with tempfile.TemporaryDirectory(prefix=f".{cache_key}-", dir=destination.parent) as tmp:
+        clone = Path(tmp) / "clone"
+        try:
+            proc = subprocess.run(
+                ["git", "clone", "--depth", "1", url, str(clone)],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+        except FileNotFoundError:
+            return fall_back("git not found in PATH")
+        except subprocess.TimeoutExpired:
+            return fall_back("git clone timed out (120s)")
+
+        if proc.returncode != 0:
+            return fall_back(f"git clone failed: {proc.stderr.strip()}")
+
+        _load_cached_config(clone, source)  # raises before the old clone is touched
+        _swap_in(clone, destination, Path(tmp) / "previous")
 
     return _load_cached_config(destination, source)
+
+
+def _swap_in(clone: Path, destination: Path, previous: Path) -> None:
+    """Put the clone in place; when that fails, the previous one stays or comes back."""
+    try:
+        if destination.is_dir():
+            destination.rename(previous)
+        clone.rename(destination)
+    except OSError as error:
+        # Projects are updated in parallel: another run may have been faster.
+        if (destination / CONFIG_FILENAME).is_file():
+            return
+        if previous.is_dir():
+            previous.rename(destination)
+        raise ConfigResolverError(f"Cannot replace the cached config in {destination}: {error}") from error
 
 
 # ---------------------------------------------------------------------------
@@ -535,30 +574,24 @@ def _load_cached_config(
 
 
 def _offline_fallback(
-    cache_dir: Path,
+    cached: Path | None,
     source: str,
     result: ResolutionResult,
     reason: str,
-    exact_version: str = "",
 ) -> BaseConfig:
-    """Fall back to cached config when fetch fails."""
-    # A git cache is the config directory itself; an npm cache holds one per version.
-    if (cache_dir / CONFIG_FILENAME).is_file():
-        cached: Path | None = cache_dir
-    else:
-        cached = _find_cached_npm(cache_dir, exact_version)
-
-    if cached:
-        result.warnings.append(
-            f"Using cached config for '{source}' (offline). Reason: {reason}"
+    """Use the cached config when the fetch failed, and say which version that is."""
+    if cached is None:
+        raise ConfigResolverError(
+            f"Cannot resolve extends '{source}': {reason}\n"
+            f"No cached version found.\n"
+            f"Run 'ai-toolkit update --local --refresh-base' when online."
         )
-        return _load_cached_config(cached, source)
-
-    raise ConfigResolverError(
-        f"Cannot resolve extends '{source}': {reason}\n"
-        f"No cached version found.\n"
-        f"Run 'ai-toolkit update --local --refresh-base' when online."
+    config = _load_cached_config(cached, source)
+    version = f"version {config.version}" if config.version else "config"
+    result.warnings.append(
+        f"Using cached {version} for '{source}' (offline). Reason: {reason}"
     )
+    return config
 
 
 def _load_json(path: Path) -> dict[str, Any]:
