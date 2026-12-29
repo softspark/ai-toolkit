@@ -89,6 +89,8 @@ from config_resolver import (
 from config_merger import ConfigMergeError, merge_config_chain
 from config_validator import validate_project_config
 from config_lock import LOCK_FILENAME, save_lock_file
+from project_settings import load_project_settings
+from project_settings_cli import settings_problems
 
 
 # ---------------------------------------------------------------------------
@@ -728,6 +730,16 @@ def _apply_merged_config(
     return cfg
 
 
+def _require_usable_project_settings(project_dir: Path) -> None:
+    """Stop before any change when the project pins another toolkit version."""
+    problems = settings_problems(load_project_settings(project_dir))
+    if problems:
+        print("Nothing installed in this project:", file=sys.stderr)
+        for problem in problems:
+            print(f"  {problem}", file=sys.stderr)
+        sys.exit(1)
+
+
 def _get_toolkit_version() -> str:
     """Read version from package.json."""
     pkg = toolkit_dir / "package.json"
@@ -795,6 +807,8 @@ def main() -> None:
         local = True
 
     project_dir = Path.cwd() if local else target_dir
+    if local:
+        _require_usable_project_settings(project_dir)
     # --opt-in-rules replaces the stored list ('none' clears it); without the
     # flag the project's (or global install's) stored list applies.
     requested_opt_in: list[str] | None = None

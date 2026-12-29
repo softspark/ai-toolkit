@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from project_settings import load_project_settings
 from install_steps.project_registry import get_active_projects, prune_stale, register_project
 
 # install.py prints this when CLAUDE.md still holds the project's instructions
@@ -31,6 +32,17 @@ CLAUDE_MD_INSTRUCTIONS_HINT = "Kept: CLAUDE.md (project instructions;"
 def _update_project(project: dict[str, Any], install_script: str, extra_args: list[str]) -> dict:
     """Run install --local in a single project. Returns result dict."""
     project_path = project["path"]
+    # Another pinned version is the project's decision, not a failed update.
+    pin_error = load_project_settings(Path(project_path)).pin_error()
+    if pin_error:
+        return {
+            "path": project_path,
+            "success": True,
+            "skipped": pin_error,
+            "elapsed": 0,
+            "output": "",
+            "error": "",
+        }
     start = time.monotonic()
 
     # Pass saved editors from registry so update re-installs the same editors
@@ -137,9 +149,14 @@ def main() -> None:
 
             if not json_output:
                 status = "✓" if result["success"] else "✗"
+                if result.get("skipped"):
+                    status = "-"
                 path_short = result["path"].replace(str(Path.home()), "~")
                 extends_info = f" (extends: {result.get('extends', '')})" if result.get("extends") else ""
                 print(f"  {status} {path_short}{extends_info} ({result['elapsed']}s)")
+
+                if result.get("skipped"):
+                    print(f"      Skipped: {result['skipped']}")
 
                 if verbose and result["output"]:
                     for line in result["output"].strip().split("\n"):
@@ -151,7 +168,7 @@ def main() -> None:
 
     # Re-register projects sequentially (safe — no concurrent writes)
     for result in results:
-        if result["success"]:
+        if result["success"] and not result.get("skipped"):
             register_project(
                 result["path"],
                 profile=result.get("profile", "standard"),
@@ -159,8 +176,9 @@ def main() -> None:
             )
 
     # Summary
-    passed = sum(1 for r in results if r["success"])
-    failed = len(results) - passed
+    skipped = sum(1 for r in results if r.get("skipped"))
+    failed = sum(1 for r in results if not r["success"])
+    passed = len(results) - failed - skipped
     claude_md_only = sorted(
         r["path"] for r in results
         if CLAUDE_MD_INSTRUCTIONS_HINT in (r.get("output") or "")
@@ -172,12 +190,14 @@ def main() -> None:
             "total": len(results),
             "passed": passed,
             "failed": failed,
+            "skipped": skipped,
             "claude_md_instructions": claude_md_only,
         }, indent=2))
     else:
         print()
         print(f"  Updated: {passed}/{len(results)} projects" +
-              (f" ({failed} failed)" if failed else ""))
+              (f" ({failed} failed)" if failed else "") +
+              (f" ({skipped} skipped, other version pinned)" if skipped else ""))
         if claude_md_only:
             print()
             print(f"  Instructions still only in CLAUDE.md ({len(claude_md_only)}); "
