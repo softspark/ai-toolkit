@@ -27,9 +27,9 @@ changes routing: there is no account rotation or automatic paid fallback.
 
 ```bash
 ai-toolkit claude-switch init
-ai-toolkit claude-switch add infinity --share-config
+ai-toolkit claude-switch add demo-shop --share-config
 ai-toolkit claude-switch add acme-app --share-config
-ai-toolkit claude-switch bind /absolute/path/to/infinity infinity
+ai-toolkit claude-switch bind /absolute/path/to/demo-shop demo-shop
 ai-toolkit claude-switch bind /absolute/path/to/acme-app acme-app
 ```
 
@@ -98,7 +98,7 @@ profiles see changes to the shared configuration without another install.
 ## 2. Log in once per profile
 
 ```bash
-ai-toolkit claude-switch login infinity
+ai-toolkit claude-switch login demo-shop
 ai-toolkit claude-switch login acme-app
 ```
 
@@ -111,7 +111,7 @@ Launch each profile and use Claude's `/status` to verify the actual signed-in
 account and subscription:
 
 ```bash
-ai-toolkit claude-switch run --account infinity
+ai-toolkit claude-switch run --account demo-shop
 ai-toolkit claude-switch run --account acme-app
 ```
 
@@ -130,8 +130,8 @@ native Claude behavior.
 ## 3. Launch through the toolkit
 
 ```bash
-cd /absolute/path/to/infinity
-ai-toolkit claude-switch run                      # infinity profile
+cd /absolute/path/to/demo-shop
+ai-toolkit claude-switch run                      # demo-shop profile
 ai-toolkit claude-switch status
 
 cd /absolute/path/to/acme-app
@@ -139,7 +139,7 @@ ai-toolkit claude-switch run                      # acme-app profile
 
 cd /absolute/path/to/another-project
 ai-toolkit claude-switch run                      # default profile
-ai-toolkit claude-switch run --account infinity   # explicit override
+ai-toolkit claude-switch run --account demo-shop  # explicit override
 ```
 
 The launcher resolves the native Claude executable on `PATH`. Plain `claude`
@@ -166,16 +166,16 @@ profile directories and credentials remain valid.
 
 Selection checks an explicit account first, then project bindings, then the
 configured default. The longest matching directory wins. A binding for
-`/work/infinity` matches `/work/infinity/src`, but not `/work/infinity-old`.
+`/work/demo-shop` matches `/work/demo-shop/src`, but not `/work/demo-shop-old`.
 A linked Git worktree without its own matching binding inherits the binding
 of its main checkout through Git's common directory. Binding a worktree
 explicitly takes precedence.
 
 ```bash
 ai-toolkit claude-switch status --json
-ai-toolkit claude-switch status --account infinity --json
+ai-toolkit claude-switch status --account demo-shop --json
 ai-toolkit claude-switch default default
-ai-toolkit claude-switch run --account infinity -- --resume
+ai-toolkit claude-switch run --account demo-shop -- --resume
 ai-toolkit claude-switch run -- --help
 ```
 

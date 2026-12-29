@@ -83,7 +83,7 @@ def installation(tmp_path):
 @pytest.fixture
 def configured(installation):
     installation.success("init")
-    installation.success("add", "infinity")
+    installation.success("add", "demo-shop")
     installation.success("add", "acme-app")
     return installation
 
@@ -107,7 +107,7 @@ for line in sys.stdin:
         response = {"result": {"userAgent": "fake"}}
     elif request["method"] == "account/rateLimits/read":
         print("SECRET STDERR", file=sys.stderr, flush=True)
-        if home.name == "infinity":
+        if home.name == "demo-shop":
             response = {"error": {"code": -32000, "message": "Not authenticated SECRET"}}
         else:
             response = {"result": {"email": "SECRET", "rateLimits": {"limitId": "codex",
@@ -163,12 +163,12 @@ def test_custom_registry_location_is_honored(installation, tmp_path):
 
 
 def test_add_creates_private_empty_home_and_duplicate_preserves_state(configured):
-    profile = configured.profile("infinity")
+    profile = configured.profile("demo-shop")
     assert profile.stat().st_mode & 0o077 == 0
     assert list(profile.iterdir()) == []
     (profile / "auth.json").write_text("test-only-named", encoding="utf-8")
     before = configured.registry.read_bytes()
-    assert configured.run("add", "infinity").returncode != 0
+    assert configured.run("add", "demo-shop").returncode != 0
     assert configured.registry.read_bytes() == before
     assert (profile / "auth.json").read_text() == "test-only-named"
 
@@ -192,8 +192,8 @@ def test_share_config_links_only_reusable_assets(installation):
         else:
             (source / name).mkdir()
     installation.success("init")
-    installation.success("add", "infinity", "--share-config")
-    profile = installation.profile("infinity")
+    installation.success("add", "demo-shop", "--share-config")
+    profile = installation.profile("demo-shop")
     assert {path.name for path in profile.iterdir()} == set(shared)
     for name in shared:
         assert (profile / name).is_symlink()
@@ -216,9 +216,9 @@ def test_project_routing_uses_boundaries_and_deepest_match(configured):
     sibling = configured.cwd / "project-other"
     nested.mkdir(parents=True)
     sibling.mkdir()
-    configured.success("bind", str(project), "infinity")
+    configured.success("bind", str(project), "demo-shop")
     configured.success("bind", str(nested), "acme-app")
-    assert configured.status(cwd=project)["account"] == "infinity"
+    assert configured.status(cwd=project)["account"] == "demo-shop"
     assert configured.status(cwd=nested)["account"] == "acme-app"
     assert configured.status(cwd=sibling)["account"] == "default"
 
@@ -234,17 +234,17 @@ def test_git_worktree_inherits_original_project_profile(configured, tmp_path):
     ]
     for command in commands:
         subprocess.run(command, env=configured.env, check=True, capture_output=True, text=True)
-    configured.success("bind", str(repository), "infinity")
+    configured.success("bind", str(repository), "demo-shop")
     result = configured.status(cwd=worktree)
-    assert result["account"] == "infinity"
+    assert result["account"] == "demo-shop"
     assert result["source"] == "worktree"
 
 
-@pytest.mark.parametrize("selector", [["--account", "infinity"], ["--account=infinity"]])
+@pytest.mark.parametrize("selector", [["--account", "demo-shop"], ["--account=demo-shop"]])
 def test_account_override_preserves_native_arguments(configured, selector):
     arguments = ["exec", "--json", "prompt with spaces", "--", "--account", "literal"]
     result = configured.native(*selector, *arguments)
-    home = configured.profile("infinity")
+    home = configured.profile("demo-shop")
     assert result["home"] == str(home)
     assert result["argv"] == ["--no-daemon", "-c", "sqlite_home=" + json.dumps(str(home)), *arguments]
 
@@ -253,24 +253,24 @@ def test_account_override_preserves_native_arguments(configured, selector):
 def test_native_cd_flag_selects_target_project(configured, style):
     project = configured.cwd / "target"
     project.mkdir()
-    configured.success("bind", str(project), "infinity")
+    configured.success("bind", str(project), "demo-shop")
     args = ["-C" + str(project)] if style == "-Cjoined" else (
         [style + str(project)] if style in {"--cd=", "-C="} else [style, str(project)])
     result = configured.native(*args, "--help")
-    assert result["home"] == str(configured.profile("infinity"))
+    assert result["home"] == str(configured.profile("demo-shop"))
     assert result["argv"][-len(args) - 1:] == [*args, "--help"]
 
 
 def test_explicit_account_wins_over_cd_project(configured):
-    configured.success("bind", str(configured.cwd), "infinity")
+    configured.success("bind", str(configured.cwd), "demo-shop")
     result = configured.native("--account", "acme-app", "-C", str(configured.cwd))
     assert result["home"] == str(configured.profile("acme-app"))
 
 
 def test_named_profile_clears_inherited_sqlite_and_overrides_home(configured):
     configured.env.update(CODEX_HOME="inherited-home", CODEX_SQLITE_HOME="inherited-state", SWITCH_TEST_CUSTOM="keep")
-    result = configured.native("--account", "infinity")
-    assert result["home"] == str(configured.profile("infinity"))
+    result = configured.native("--account", "demo-shop")
+    assert result["home"] == str(configured.profile("demo-shop"))
     assert result["sqlite"] is None
     assert result["custom"] == "keep"
 
@@ -285,7 +285,7 @@ def test_null_default_restores_native_home_and_preserves_other_environment(confi
 @pytest.mark.parametrize("name", ["CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "OPENAI_API_KEY"])
 def test_named_profile_rejects_auth_overrides_without_printing_secret(configured, name):
     configured.env[name] = "TEST-SECRET-MUST-NOT-LEAK"
-    result = configured.run("run", "--account", "infinity")
+    result = configured.run("run", "--account", "demo-shop")
     assert result.returncode != 0
     assert name in result.stderr
     assert "TEST-SECRET-MUST-NOT-LEAK" not in result.stdout + result.stderr
@@ -303,44 +303,44 @@ def test_named_profile_rejects_auth_overrides_without_printing_secret(configured
     ["-c", '"sqlite_home"="/tmp/shared"'], ["-c", "'sqlite_home'='/tmp/shared'"],
 ])
 def test_named_profile_rejects_remote_shared_server_and_sqlite_bypasses(configured, arguments):
-    result = configured.run("run", "--account", "infinity", *arguments)
+    result = configured.run("run", "--account", "demo-shop", *arguments)
     assert result.returncode != 0, result.stdout
     assert "cannot guarantee" in result.stderr
 
 
 def test_native_prompt_after_separator_is_not_inspected_as_flags(configured):
-    result = configured.native("--account", "infinity", "exec", "--", "--remote=literal-prompt")
+    result = configured.native("--account", "demo-shop", "exec", "--", "--remote=literal-prompt")
     assert result["argv"][-3:] == ["exec", "--", "--remote=literal-prompt"]
 
 
 def test_native_flag_value_is_not_mistaken_for_daemon_subcommand(configured):
-    result = configured.native("--account", "infinity", "--model", "app", "--help")
+    result = configured.native("--account", "demo-shop", "--model", "app", "--help")
     assert result["argv"][-3:] == ["--model", "app", "--help"]
 
 
 def test_login_uses_selected_profile_without_touching_default(configured):
-    result = json.loads(configured.success("login", "infinity").stdout)
-    assert result["home"] == str(configured.profile("infinity"))
+    result = json.loads(configured.success("login", "demo-shop").stdout)
+    assert result["home"] == str(configured.profile("demo-shop"))
     assert result["argv"][-1] == "login"
     assert not (configured.home / ".codex" / "auth.json").exists()
 
 
 def test_status_includes_all_profiles_configuration_and_selected_project(configured):
-    configured.success("bind", str(configured.cwd), "infinity")
+    configured.success("bind", str(configured.cwd), "demo-shop")
     result = configured.status()
     assert result["account_count"] == 3
     assert result["default_account"] == "default"
     assert result["source"] == "project"
     rows = {row["name"]: row for row in result["accounts"]}
-    assert rows["infinity"]["selected"] is True
-    assert rows["infinity"]["projects"] == [str(configured.cwd)]
+    assert rows["demo-shop"]["selected"] is True
+    assert rows["demo-shop"]["projects"] == [str(configured.cwd)]
     assert rows["default"]["is_default"] is True
     assert all(row["usage"]["state"] == "error" for row in rows.values())
     assert all(row["usage"]["windows"] == {} for row in rows.values())
 
 
 def test_status_ignores_old_profile_cache(configured):
-    profile = configured.profile("infinity")
+    profile = configured.profile("demo-shop")
     cache = configured.registry.parent / "codex-usage" / (hashlib.sha256(str(profile).encode()).hexdigest() + ".json")
     cache.parent.mkdir()
     now = time.time()
@@ -349,8 +349,8 @@ def test_status_ignores_old_profile_cache(configured):
         "windows": {"five_hour": {"used_percentage": 42, "resets_at": now + 1800}},
     }), encoding="utf-8")
     rows = {row["name"]: row for row in configured.status()["accounts"]}
-    assert rows["infinity"]["usage"]["windows"] == {}
-    assert rows["infinity"]["usage"]["state"] == "error"
+    assert rows["demo-shop"]["usage"]["windows"] == {}
+    assert rows["demo-shop"]["usage"]["state"] == "error"
     assert rows["default"]["usage"]["state"] == "error"
     output = configured.success("status", "--verbose", "--color", "never").stdout
     assert "CODEX ACCOUNTS" in output
@@ -364,7 +364,7 @@ def test_status_ignores_old_profile_cache(configured):
 def test_status_isolates_profiles_and_continues_after_account_failure(refresh_accounts, display_args, refresh_args):
     installation = refresh_accounts
     homes = {"default": installation.home / ".codex",
-             "infinity": installation.profile("infinity"),
+             "demo-shop": installation.profile("demo-shop"),
              "acme-app": installation.profile("acme-app")}
     expected_usage = {"default": 17, "acme-app": 63}
 
@@ -375,10 +375,10 @@ def test_status_isolates_profiles_and_continues_after_account_failure(refresh_ac
         status = json.loads(result.stdout)
         assert status["account_count"] == 3
         rows = {row["name"]: row for row in status["accounts"]}
-        assert rows["infinity"]["usage"]["refresh_error"] == "not_authenticated"
-        assert rows["infinity"]["usage"]["refreshed"] is False
-        assert rows["infinity"]["usage"]["state"] == "error"
-        assert rows["infinity"]["usage"]["windows"] == {}
+        assert rows["demo-shop"]["usage"]["refresh_error"] == "not_authenticated"
+        assert rows["demo-shop"]["usage"]["refreshed"] is False
+        assert rows["demo-shop"]["usage"]["state"] == "error"
+        assert rows["demo-shop"]["usage"]["windows"] == {}
         for name, percentage in expected_usage.items():
             assert rows[name]["config_dir"] == str(homes[name])
             assert rows[name]["usage"]["refreshed"] is True
@@ -399,9 +399,9 @@ def test_status_isolates_profiles_and_continues_after_account_failure(refresh_ac
 
 
 def test_default_selection_changes_routing_without_swapping_credentials(configured):
-    configured.success("default", "infinity")
-    assert configured.status()["account"] == "infinity"
-    assert configured.native()["home"] == str(configured.profile("infinity"))
+    configured.success("default", "demo-shop")
+    assert configured.status()["account"] == "demo-shop"
+    assert configured.native()["home"] == str(configured.profile("demo-shop"))
 
 
 @pytest.mark.parametrize("content", ["{", "[]", '{"version": true}', '{"version": 2}'])
@@ -414,7 +414,7 @@ def test_invalid_registry_fails_without_traceback(configured, content):
 
 def test_registry_rejects_two_profiles_resolving_to_same_home(configured, tmp_path):
     alias = tmp_path / "same-home"
-    alias.symlink_to(configured.profile("infinity"), target_is_directory=True)
+    alias.symlink_to(configured.profile("demo-shop"), target_is_directory=True)
     raw = json.loads(configured.registry.read_text())
     raw["accounts"]["acme-app"] = str(alias)
     configured.registry.write_text(json.dumps(raw), encoding="utf-8")
@@ -433,9 +433,9 @@ def test_missing_binary_fails_actionably(configured, tmp_path):
 
 
 def test_missing_profile_home_is_not_recreated_on_launch(configured):
-    profile = configured.profile("infinity")
+    profile = configured.profile("demo-shop")
     profile.rename(profile.with_name("moved-profile"))
-    result = configured.run("run", "--account", "infinity")
+    result = configured.run("run", "--account", "demo-shop")
     assert result.returncode != 0
     assert "missing" in result.stderr
     assert not profile.exists()
@@ -443,7 +443,7 @@ def test_missing_profile_home_is_not_recreated_on_launch(configured):
 
 @pytest.mark.parametrize("argument,code", [("--fake-exit", 23), ("--fake-signal", -signal.SIGTERM)])
 def test_native_exit_status_and_signal_are_preserved(configured, argument, code):
-    assert configured.run("run", "--account", "infinity", argument).returncode == code
+    assert configured.run("run", "--account", "demo-shop", argument).returncode == code
 
 
 def test_removed_shell_init_is_rejected_without_emitting_a_shell_function(installation):

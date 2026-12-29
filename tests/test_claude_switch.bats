@@ -44,18 +44,18 @@ teardown() {
 }
 
 @test "claude-switch: binding respects caller directory and nested paths" {
-    mkdir -p "$TEST_TMP/projects/infinity/src" "$TEST_TMP/projects/infinity-other"
+    mkdir -p "$TEST_TMP/projects/demo-shop/src" "$TEST_TMP/projects/demo-shop-other"
     run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch init
     [ "$status" -eq 0 ]
-    run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch add infinity
+    run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch add demo-shop
     [ "$status" -eq 0 ]
-    run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch bind "$TEST_TMP/projects/infinity" infinity
+    run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch bind "$TEST_TMP/projects/demo-shop" demo-shop
     [ "$status" -eq 0 ]
-    cd "$TEST_TMP/projects/infinity/src"
+    cd "$TEST_TMP/projects/demo-shop/src"
     run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch status --json
     [ "$status" -eq 0 ]
-    RESULT="$output" python3 -c 'import json, os; data=json.loads(os.environ["RESULT"]); assert data["account"] == "infinity"; assert data["source"] == "project"'
-    cd "$TEST_TMP/projects/infinity-other"
+    RESULT="$output" python3 -c 'import json, os; data=json.loads(os.environ["RESULT"]); assert data["account"] == "demo-shop"; assert data["source"] == "project"'
+    cd "$TEST_TMP/projects/demo-shop-other"
     run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch status --json
     [ "$status" -eq 0 ]
     RESULT="$output" python3 -c 'import json, os; assert json.loads(os.environ["RESULT"])["account"] == "default"'
@@ -64,11 +64,11 @@ teardown() {
 @test "claude-switch: status override does not change the default" {
     run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch init
     [ "$status" -eq 0 ]
-    run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch add infinity
+    run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch add demo-shop
     [ "$status" -eq 0 ]
-    run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch status --account infinity --json
+    run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch status --account demo-shop --json
     [ "$status" -eq 0 ]
-    RESULT="$output" python3 -c 'import json, os; data=json.loads(os.environ["RESULT"]); assert data["account"] == "infinity"; assert data["source"] == "override"'
+    RESULT="$output" python3 -c 'import json, os; data=json.loads(os.environ["RESULT"]); assert data["account"] == "demo-shop"; assert data["source"] == "override"'
     run node "$TOOLKIT_DIR/bin/ai-toolkit.js" claude-switch status --json
     [ "$status" -eq 0 ]
     RESULT="$output" python3 -c 'import json, os; assert json.loads(os.environ["RESULT"])["account"] == "default"'

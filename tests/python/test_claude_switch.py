@@ -118,7 +118,7 @@ def installation(tmp_path: Path) -> Installation:
 @pytest.fixture
 def configured(installation: Installation) -> Installation:
     installation.success("init")
-    installation.success("add", "infinity")
+    installation.success("add", "demo-shop")
     installation.success("add", "acme-app")
     return installation
 
@@ -148,14 +148,14 @@ def test_init_honors_explicit_registry_location(installation, tmp_path):
 
 def test_add_creates_private_directory_and_duplicate_preserves_state(configured):
     registry = json.loads(configured.registry.read_text())
-    profile = configured.home / ".softspark/ai-toolkit/claude-profiles/infinity"
-    assert registry["accounts"]["infinity"] == str(profile)
+    profile = configured.home / ".softspark/ai-toolkit/claude-profiles/demo-shop"
+    assert registry["accounts"]["demo-shop"] == str(profile)
     assert profile.is_dir()
     assert profile.stat().st_mode & 0o077 == 0
     credential = profile / ".credentials.json"
     credential.write_text("profile-specific-account", encoding="utf-8")
     before = configured.registry.read_bytes()
-    configured.run("add", "infinity")
+    configured.run("add", "demo-shop")
     assert configured.registry.read_bytes() == before
     assert credential.read_text() == "profile-specific-account"
 
@@ -176,8 +176,8 @@ def test_share_config_links_only_explicit_reusable_assets(installation):
     for name in (*files, ".credentials.json", ".claude.json", "history.jsonl"):
         (source / name).write_text("{}", encoding="utf-8")
     installation.success("init")
-    installation.success("add", "infinity", "--share-config")
-    profile = installation.home / ".softspark/ai-toolkit/claude-profiles/infinity"
+    installation.success("add", "demo-shop", "--share-config")
+    profile = installation.home / ".softspark/ai-toolkit/claude-profiles/demo-shop"
     for name in (*directories, *files):
         assert (profile / name).is_symlink(), name
         assert (profile / name).resolve() == source / name
@@ -191,8 +191,8 @@ def test_share_config_copies_only_user_mcp_servers_from_default_account(installa
         "mcpServers": {"jira": {"type": "stdio", "command": "jira-mcp", "args": []}},
     }), encoding="utf-8")
     installation.success("init")
-    result = installation.success("add", "infinity", "--share-config")
-    profile = installation.home / ".softspark/ai-toolkit/claude-profiles/infinity"
+    result = installation.success("add", "demo-shop", "--share-config")
+    profile = installation.home / ".softspark/ai-toolkit/claude-profiles/demo-shop"
     config = profile / ".claude.json"
     assert not config.is_symlink()
     assert json.loads(config.read_text()) == {
@@ -202,7 +202,7 @@ def test_share_config_copies_only_user_mcp_servers_from_default_account(installa
     assert "Copied MCP servers" in result.stdout and "jira" in result.stdout
 
     # A later profile inherits from the current default account's config.
-    installation.success("default", "infinity")
+    installation.success("default", "demo-shop")
     installation.success("add", "second", "--share-config")
     second = installation.home / ".softspark/ai-toolkit/claude-profiles/second/.claude.json"
     assert json.loads(second.read_text())["mcpServers"] == {
@@ -229,9 +229,9 @@ def test_status_defaults_to_existing_config(configured):
 
 
 def test_status_lists_every_profile_and_its_bindings(configured):
-    project = configured.cwd / "infinity"
+    project = configured.cwd / "demo-shop"
     project.mkdir()
-    configured.success("bind", str(project), "infinity")
+    configured.success("bind", str(project), "demo-shop")
     configured.success("bind", str(configured.cwd), "acme-app")
 
     status = configured.status(cwd=project)
@@ -239,13 +239,13 @@ def test_status_lists_every_profile_and_its_bindings(configured):
     assert status["account_count"] == 3
     assert status["default_account"] == "default"
     accounts = {account["name"]: account for account in status["accounts"]}
-    assert set(accounts) == {"default", "infinity", "acme-app"}
+    assert set(accounts) == {"default", "demo-shop", "acme-app"}
     assert accounts["default"]["is_default"] is True
     assert accounts["default"]["selected"] is False
     assert accounts["default"]["config_dir"] == str(configured.home / ".claude")
     assert accounts["default"]["projects"] == []
-    assert accounts["infinity"]["selected"] is True
-    assert accounts["infinity"]["projects"] == [str(project.resolve())]
+    assert accounts["demo-shop"]["selected"] is True
+    assert accounts["demo-shop"]["projects"] == [str(project.resolve())]
     assert accounts["acme-app"]["projects"] == [str(configured.cwd.resolve())]
     assert all(account["usage"]["state"] == "error" for account in accounts.values())
     assert all(account["usage"]["windows"] == {} for account in accounts.values())
@@ -254,23 +254,23 @@ def test_status_lists_every_profile_and_its_bindings(configured):
 def test_status_override_marks_selection_without_hiding_other_profiles(configured):
     configured.success("default", "acme-app")
 
-    status = configured.status("--account", "infinity")
+    status = configured.status("--account", "demo-shop")
 
-    assert status["account"] == "infinity"
+    assert status["account"] == "demo-shop"
     assert status["source"] == "override"
     assert status["default_account"] == "acme-app"
     assert len(status["accounts"]) == 3
-    assert [account["name"] for account in status["accounts"] if account["selected"]] == ["infinity"]
+    assert [account["name"] for account in status["accounts"] if account["selected"]] == ["demo-shop"]
     assert [account["name"] for account in status["accounts"] if account["is_default"]] == ["acme-app"]
 
 
 def test_human_status_reports_unknown_usage_and_configuration(configured):
-    configured.success("bind", str(configured.cwd), "infinity")
+    configured.success("bind", str(configured.cwd), "demo-shop")
 
     result = configured.success("status")
 
     assert "3 profiles" in result.stdout
-    assert "› infinity" in result.stdout
+    assert "› demo-shop" in result.stdout
     assert "default *" in result.stdout
     assert "5h" in result.stdout and "7d" in result.stdout
     assert "Unavailable: not_authenticated" in result.stdout
@@ -328,14 +328,14 @@ def test_zero_usage_has_bar_while_missing_profiles_have_no_fake_percent(configur
 
 def test_live_usage_is_isolated_by_profile_in_status(configured):
     configured.usage("default", usage_payload(20))
-    configured.usage("infinity", usage_payload(74))
+    configured.usage("demo-shop", usage_payload(74))
     configured.usage("acme-app", usage_payload(46))
 
-    status = configured.status("--account", "infinity")
+    status = configured.status("--account", "demo-shop")
     accounts = {account["name"]: account for account in status["accounts"]}
 
     assert accounts["default"]["usage"]["windows"]["five_hour"]["used_percentage"] == 20
-    usage = accounts["infinity"]["usage"]
+    usage = accounts["demo-shop"]["usage"]
     assert usage["state"] == "live"
     assert usage["refreshed"] is True
     assert usage["observed_at"] <= time.time()
@@ -366,7 +366,7 @@ def test_every_status_fetches_changed_live_usage_without_disk_cache(configured, 
 
 def test_failed_account_does_not_fall_back_to_previous_or_other_account_usage(configured):
     configured.usage("default", usage_payload(42))
-    configured.usage("infinity", usage_payload(74))
+    configured.usage("demo-shop", usage_payload(74))
     assert configured.status()["accounts"][0]["usage"]["windows"]["five_hour"]["used_percentage"] == 42
     configured.usage("default", {"error": "authentication_expired"})
 
@@ -378,21 +378,21 @@ def test_failed_account_does_not_fall_back_to_previous_or_other_account_usage(co
     assert failure["windows"] == {}
     assert failure["observed_at"] is None
     assert failure["refresh_error"] == "authentication_expired"
-    assert accounts["infinity"]["usage"]["windows"]["five_hour"]["used_percentage"] == 74
+    assert accounts["demo-shop"]["usage"]["windows"]["five_hour"]["used_percentage"] == 74
     output = configured.success("status").stdout
     assert "Unavailable: authentication_expired" in output
     assert "74%" in output and "42%" not in output
 
 
 def test_routing_matches_longest_complete_directory_prefix(configured):
-    project = configured.cwd / "infinity"
+    project = configured.cwd / "demo-shop"
     nested = project / "nested project"
     nested.mkdir(parents=True)
-    sibling = configured.cwd / "infinity-extra"
+    sibling = configured.cwd / "demo-shop-extra"
     sibling.mkdir()
-    configured.success("bind", str(project), "infinity")
+    configured.success("bind", str(project), "demo-shop")
     configured.success("bind", str(nested), "acme-app")
-    assert configured.status(cwd=project)["account"] == "infinity"
+    assert configured.status(cwd=project)["account"] == "demo-shop"
     status = configured.status(cwd=nested)
     assert status["account"] == "acme-app"
     assert status["project"] == str(nested.resolve())
@@ -405,14 +405,14 @@ def test_bind_and_lookup_resolve_symlinks(configured):
     project.mkdir()
     link = configured.cwd / "project-link"
     link.symlink_to(project, target_is_directory=True)
-    configured.success("bind", str(link), "infinity")
+    configured.success("bind", str(link), "demo-shop")
     registry = json.loads(configured.registry.read_text())
-    assert registry["projects"] == {str(project.resolve()): "infinity"}
-    assert configured.status(cwd=link)["account"] == "infinity"
+    assert registry["projects"] == {str(project.resolve()): "demo-shop"}
+    assert configured.status(cwd=link)["account"] == "demo-shop"
 
 
 def test_default_change_and_explicit_override_take_effect(configured):
-    configured.success("bind", str(configured.cwd), "infinity")
+    configured.success("bind", str(configured.cwd), "demo-shop")
     configured.success("default", "acme-app")
     assert configured.status(cwd=configured.home)["account"] == "acme-app"
     status = configured.status("--account", "default")
@@ -422,7 +422,7 @@ def test_default_change_and_explicit_override_take_effect(configured):
 
 def test_bind_rejects_nonexistent_directory_without_mutation(configured):
     before = configured.registry.read_bytes()
-    result = configured.run("bind", str(configured.cwd / "missing"), "infinity")
+    result = configured.run("bind", str(configured.cwd / "missing"), "demo-shop")
     assert result.returncode != 0
     assert configured.registry.read_bytes() == before
 
@@ -440,17 +440,17 @@ def test_unknown_account_fails_without_launching_claude(configured, args):
 def test_named_run_replaces_inherited_profile_and_preserves_arguments(configured):
     configured.env["CLAUDE_CONFIG_DIR"] = "/inherited/unrelated-profile"
     args = ["-p", "prompt with spaces", "--model", "sonnet", "--account", "literal-value"]
-    output = json.loads(configured.success("run", "--account", "infinity", *args).stdout)
+    output = json.loads(configured.success("run", "--account", "demo-shop", *args).stdout)
     assert output["argv"] == args
     assert output["config_dir"] == str(
-        configured.home / ".softspark/ai-toolkit/claude-profiles/infinity",
+        configured.home / ".softspark/ai-toolkit/claude-profiles/demo-shop",
     )
 
 
 def test_run_does_not_leak_cli_directory_handoff_into_claude(configured):
     # bin/ai-toolkit.js passes the shell directory to its own script only.
     configured.env["AI_TOOLKIT_USER_CWD"] = "/where/the/alias/was/typed"
-    output = json.loads(configured.success("run", "--account", "infinity").stdout)
+    output = json.loads(configured.success("run", "--account", "demo-shop").stdout)
     assert output["user_cwd"] is None
 
 
@@ -461,36 +461,36 @@ def test_default_run_unsets_config_dir_for_legacy_authentication(configured):
 
 
 def test_bound_project_launches_its_account_without_explicit_override(configured):
-    configured.success("bind", str(configured.cwd), "infinity")
+    configured.success("bind", str(configured.cwd), "demo-shop")
     output = json.loads(configured.success("run", "-p", "task").stdout)
-    assert output["config_dir"].endswith("/claude-profiles/infinity")
+    assert output["config_dir"].endswith("/claude-profiles/demo-shop")
     assert output["argv"] == ["-p", "task"]
 
 
 def test_equals_override_and_separator_preserve_prompt_flags(configured):
     output = json.loads(configured.success(
-        "run", "--account=infinity", "--", "--account=literal", "-p", "task",
+        "run", "--account=demo-shop", "--", "--account=literal", "-p", "task",
     ).stdout)
-    assert output["config_dir"].endswith("/claude-profiles/infinity")
+    assert output["config_dir"].endswith("/claude-profiles/demo-shop")
     assert output["argv"] == ["--account=literal", "-p", "task"]
 
 
 def test_missing_profile_never_falls_back_to_default_login(configured):
-    profile = configured.home / ".softspark/ai-toolkit/claude-profiles/infinity"
-    profile.rename(profile.with_name("infinity-backup"))
-    result = configured.run("run", "--account", "infinity")
+    profile = configured.home / ".softspark/ai-toolkit/claude-profiles/demo-shop"
+    profile.rename(profile.with_name("demo-shop-backup"))
+    result = configured.run("run", "--account", "demo-shop")
     assert result.returncode != 0
     assert '"argv"' not in result.stdout
     assert "missing" in result.stderr.lower()
 
 
 def test_profile_symlink_cannot_alias_existing_default_login(configured):
-    profile = configured.home / ".softspark/ai-toolkit/claude-profiles/infinity"
-    profile.rename(profile.with_name("infinity-backup"))
+    profile = configured.home / ".softspark/ai-toolkit/claude-profiles/demo-shop"
+    profile.rename(profile.with_name("demo-shop-backup"))
     legacy = configured.home / ".claude"
     legacy.mkdir()
     profile.symlink_to(legacy, target_is_directory=True)
-    result = configured.run("run", "--account", "infinity")
+    result = configured.run("run", "--account", "demo-shop")
     assert result.returncode != 0
     assert '"argv"' not in result.stdout
 
@@ -501,13 +501,13 @@ def test_explicit_separator_passes_account_flag_to_claude(configured):
 
 
 def test_login_routes_auth_login_to_selected_profile(configured):
-    output = json.loads(configured.success("login", "infinity").stdout)
+    output = json.loads(configured.success("login", "demo-shop").stdout)
     assert output["argv"] == ["auth", "login"]
-    assert output["config_dir"].endswith("/claude-profiles/infinity")
+    assert output["config_dir"].endswith("/claude-profiles/demo-shop")
 
 
 @pytest.mark.parametrize("storage", ["", "/private/credential-store"])
-@pytest.mark.parametrize("arguments", [("run", "--account", "infinity"), ("login", "infinity")])
+@pytest.mark.parametrize("arguments", [("run", "--account", "demo-shop"), ("login", "demo-shop")])
 def test_named_profile_rejects_secure_storage_override_without_launching(configured, storage, arguments):
     configured.env["CLAUDE_SECURESTORAGE_CONFIG_DIR"] = storage
     result = configured.run(*arguments)
@@ -570,13 +570,13 @@ def test_malformed_registry_fails_closed(configured, contents):
 def test_invalid_registry_paths_and_references_fail_closed(configured, invalid_case):
     registry = json.loads(configured.registry.read_text())
     if invalid_case == "relative-profile":
-        registry["accounts"]["infinity"] = "relative/profile"
+        registry["accounts"]["demo-shop"] = "relative/profile"
     elif invalid_case == "shared-profile":
-        registry["accounts"]["acme-app"] = registry["accounts"]["infinity"]
+        registry["accounts"]["acme-app"] = registry["accounts"]["demo-shop"]
     elif invalid_case == "unknown-binding":
         registry["projects"][str(configured.cwd)] = "unknown"
     else:
-        registry["projects"]["relative/project"] = "infinity"
+        registry["projects"]["relative/project"] = "demo-shop"
     configured.registry.write_text(json.dumps(registry), encoding="utf-8")
     result = configured.run("run")
     assert result.returncode != 0
@@ -595,9 +595,9 @@ def test_linked_worktree_inherits_main_repository_binding(configured):
     ]
     for command in commands:
         subprocess.run(command, cwd=main, env=configured.env, check=True, capture_output=True)
-    configured.success("bind", str(main), "infinity")
+    configured.success("bind", str(main), "demo-shop")
     status = configured.status(cwd=worktree)
-    assert status["account"] == "infinity"
+    assert status["account"] == "demo-shop"
     assert status["source"] == "worktree"
     configured.success("bind", str(worktree), "acme-app")
     status = configured.status(cwd=worktree)

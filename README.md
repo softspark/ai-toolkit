@@ -154,17 +154,17 @@ client directories:
 
 ```bash
 ai-toolkit claude-switch init
-ai-toolkit claude-switch add infinity --share-config
+ai-toolkit claude-switch add demo-shop --share-config
 ai-toolkit claude-switch add acme-app --share-config
-ai-toolkit claude-switch bind /absolute/path/to/infinity infinity
+ai-toolkit claude-switch bind /absolute/path/to/demo-shop demo-shop
 ai-toolkit claude-switch bind /absolute/path/to/acme-app acme-app
-ai-toolkit claude-switch login infinity
+ai-toolkit claude-switch login demo-shop
 ai-toolkit claude-switch login acme-app
 ai-toolkit claude-switch run
 ```
 
 Run `ai-toolkit claude-switch run` from a project directory to select its account.
-Use `ai-toolkit claude-switch run --account infinity` for an explicit override.
+Use `ai-toolkit claude-switch run --account demo-shop` for an explicit override.
 Plain `claude` keeps its native behavior. Status lists all
 configured profiles and live 5-hour/7-day subscription limits as usage bars
 with reset countdowns and fetch timestamps. `status --verbose` adds configuration
@@ -183,9 +183,9 @@ project routing and compact status dashboard for Codex CLI accounts:
 
 ```bash
 ai-toolkit codex-switch init
-ai-toolkit codex-switch add infinity --share-config
-ai-toolkit codex-switch bind /absolute/path/to/infinity infinity
-ai-toolkit codex-switch login infinity
+ai-toolkit codex-switch add demo-shop --share-config
+ai-toolkit codex-switch bind /absolute/path/to/demo-shop demo-shop
+ai-toolkit codex-switch login demo-shop
 ai-toolkit codex-switch run
 ai-toolkit codex-switch status --refresh
 ```
