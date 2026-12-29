@@ -114,8 +114,8 @@ leads_to_settings() {
         # A link whose target is not there yet still decides what gets created.
         [ -L "$path" ] && [ "$hops" -lt 20 ] || return 1
         hops=$((hops + 1))
-        path=$(readlink "$path"; printf .) # the dot keeps line ends in the name
-        path="${path%$'\n'.}"
+        path=$(readlink -n "$path"; printf .) # the dot keeps line ends in the name
+        path="${path%.}"
         case "$path" in /*) ;; *) path="$folder/$path" ;; esac
     done
 }
