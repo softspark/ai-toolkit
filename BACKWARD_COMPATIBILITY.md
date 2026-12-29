@@ -66,7 +66,7 @@ state in every one of them.
 `install`, `update`, `status`, `reset`, `uninstall`, `add-rule`, `remove-rule`,
 `inject-hook`, `remove-hook`, `inject-mcp`, `remove-mcp`, `validate`, `doctor`,
 `eject`, `benchmark`, `benchmark-ecosystem`, `evaluate`, `stats`, `create`, `mcp`,
-`config`, `gate`, `projects`, `plugin`, `sync`, and the `codex-*` generators.
+`config`, `gate`, `private-names`, `projects`, `plugin`, `sync`, and the `codex-*` generators.
 
 Flags that appear in the SOPs under `kb/procedures/` are part of the surface, not
 implementation detail — `--local`, `--profile`, `--editors`, `--fix`, `--strict`,
