@@ -16,6 +16,7 @@ COPIERS = frozenset("cp mv install ln rsync scp".split())
 REMOVERS = frozenset("rm unlink shred mv chmod chown".split())
 # Short options that name a file to write, and the others that take a value.
 DOWNLOADERS = {"curl": ("ocD", "AbCdeEFhHKmPQrtTuUwxXyYz"), "wget": ("Ooa", "eiBtTwQPUlARDIX"), "sort": ("o", "ktST")}
+CHANGERS = WRITERS | COPIERS | REMOVERS | frozenset(DOWNLOADERS) | {"sed", "gsed", "perl", "dd"}
 OUTPUT_OPTIONS = ("--output", "--output-document", "--output-file", "--append-output", "--cookie-jar", "--dump-header")
 
 # Programs that use a path without showing what the file contains. The ssh tools

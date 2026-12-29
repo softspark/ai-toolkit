@@ -231,6 +231,30 @@ def test_a_costly_line_is_denied_in_time(line: str, reason: str, seconds: float,
     assert reason in result.stderr
 
 
+@pytest.mark.parametrize(("command", "expected"), [
+    ("make release" + "\n" * 300_000, "deny"),
+    ("make build" + "\n" * 300_000, "allow"),
+    ("make build" + "\n" * 2_000_000, "deny"),
+    ("make build # " + "x" * 1_000_000, "deny"),
+])
+def test_a_long_command_is_decided_in_time(command: str, expected: str, project: Path, places: Places) -> None:
+    start = time.monotonic()
+    result = bash(command, project, places)
+    assert time.monotonic() - start < 6
+    assert decision(result) == expected
+    assert ("too long to check" in result.stderr) == (len(command) > 1_000_000)
+
+
+def test_the_time_limit_needs_no_signals(project: Path) -> None:
+    line = "\n".join([*(f"if a; then v{number}=1; fi" for number in range(8)), *["echo $v1 | grep x"] * 3000])
+    payload = json.dumps({"cwd": str(project), "tool_name": "Bash", "tool_input": {"command": line}})
+    script = (f"import runpy, signal, sys; signal.__dict__.pop('setitimer', None); sys.argv = ['guards', 'command']; "
+              f"runpy.run_path({str(HOOKS / '_project-guards.py')!r}, run_name='__main__')")
+    result = subprocess.run([sys.executable, "-c", script], input=payload, capture_output=True, text=True, timeout=20)
+    assert result.returncode == 2
+    assert "took longer than" in result.stderr
+
+
 def test_a_large_array_with_an_unknown_index_is_not_copied(project: Path, places: Places) -> None:
     start = time.monotonic()
     result = bash("C=(" + "x " * 20000 + "); C[$i]=y; make build", project, places)
@@ -271,9 +295,33 @@ def test_an_unknown_array_element_may_be_what_a_rule_names(command: str, project
 
 
 @pytest.mark.parametrize("command", [
+    # unquoted, one such word may become several: part of an option, or an option's value and more
+    "C[1]='s release'; make -${C[1]}", "C[1]='Makefile release'; make -f ${C[1]}", "C[1]='4 release'; make -j ${C[1]}",
+    "C[1]='x origin main'; git push -o ${C[1]}", "C[1]='a.b=c push'; git -c ${C[1]} origin main",
+    "C[1]='f prod.secrets'; rm -${C[1]}", "C[1]='x prod.secrets'; sort -o ${C[1]}",
+    # the same in front of the program another one starts
+    "C[1]='1 make release'; env X=${C[1]}", "C[1]='root make release'; sudo -u ${C[1]}",
+    "C[1]='5 make release'; timeout ${C[1]}", "C[1]='make release'; nohup ${C[1]}",
+    "C[1]='1 make release'; echo x | xargs -n ${C[1]}", "C[1]='. -exec make release {} +'; find ${C[1]}",
+    "C[1]='box make release'; ssh ${C[1]}", "C[1]='app make release'; docker exec ${C[1]}",
+    "C[1]='-x deploy/ship.sh'; bash ${C[1]}", "C[1]='x make release'; uv run --with ${C[1]}",
+    "C[1]='make release'; \"${C[1]}\"",
+    # a name that is an array stays one
+    "C[1]=release; C=build; make ${C[1]}", "C=(x release); C=build; make ${C[1]}", "C=(make); C+=release; \"${C[@]}\"",
+    "C=(x release); for C in build; do make ${C[1]}; done", "C=(x release); export C=build; make ${C[1]}",
+    # octal in bash
+    "C=(a b c d e f g h release build clean); make ${C[010]}",
+    "C[1]='T=release'; T=build; export ${C[1]}; make $T",
+])
+def test_an_unknown_word_may_stand_for_several(command: str, project: Path, places: Places) -> None:
+    assert decision(bash(command, project, places)) == "deny"
+
+
+@pytest.mark.parametrize("command", [
     "C=(make build); \"${C[@]}\"", "C[1]=release; echo ${C[1]}", "C[1]=release; make build",
     "C[1]=x; git commit -m \"${C[1]}\"", "C=(build release); make ${C[0]}", "C[1]=x; git fetch ${C[1]}",
-    "typeset -A C; C[t]=release; ls ${C[t]}",
+    "typeset -A C; C[t]=release; ls ${C[t]}", "C[1]=x; sudo -u root ls ${C[1]}", "C[1]=x; git log ${C[1]}",
+    "C[1]=x; docker build -t ${C[1]} .", "C=(a b); C=(make build); \"${C[@]}\"", "T=release; T=build; make ${T}",
 ])
 def test_an_unknown_array_element_elsewhere_stays_free(command: str, project: Path, places: Places) -> None:
     assert decision(bash(command, project, places)) == "allow"
@@ -310,6 +358,9 @@ def test_an_unknown_array_element_elsewhere_stays_free(command: str, project: Pa
     ("C=(make build); C[-1]=release; \"${C[@]}\"", "deny"),
     ("typeset -A C; C[t]=release; make \"${C[@]}\"", "deny"),
     ("C=(make build); C[1]=clean; \"${C[@]}\"", "deny"),
+    ("T=release; T=build <missing; make $T", "deny"),
+    ("T=release; { T=build; } <missing; make $T", "deny"),
+    ("T=release; { T=build; }; ls <missing; make $T", "allow"),
     # sh reads commands where bash and zsh read an index
     ("sh -c 'foo[; make release; echo ]=x'", "deny"),
     ("foo[; make release; echo ]=x", "deny"),
@@ -349,6 +400,13 @@ def test_every_outcome_is_checked(command: str, expected: str, project: Path, pl
     ("cd {other}\ngit add .\ngit commit -m x", "allow"),
     ("ls; cd {other} && git commit -m x", "allow"),
     ("ls; cd {other} || exit 1; git commit -m x", "allow"),
+    ("cd {other} <missing && git commit -m x", "allow"),
+    # a redirection that fails keeps the command or block in front of it from running
+    ("cd {other} <missing; git commit -m x", "ask"),
+    ("cd {other} >&9; git commit -m x", "ask"),
+    ("eval 'cd {other}' <missing; git commit -m x", "ask"),
+    ("{ cd {other}; } <missing; git commit -m x", "ask"),
+    ("if true; then cd {other}; else cd {other}; fi <missing; git commit -m x", "ask"),
     # a `cd` that may fail leaves both directories open, whatever follows it
     ("cd {other} && true || git commit -m x", "ask"),
     ("cd {other} && true || true; ls; git commit -m x", "ask"),

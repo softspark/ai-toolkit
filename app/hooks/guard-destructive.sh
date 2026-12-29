@@ -10,10 +10,12 @@
 # Exit 2 = block the command. Stderr message goes to Claude as feedback.
 # Exit 0 with permissionDecision "ask" = a project rule wants the user's go.
 
-# shellcheck disable=SC2034  # INPUT is consumed via sourced _hook-io.sh
-INPUT=$(cat)
 # shellcheck source=_hook-io.sh
 source "$(dirname "$0")/_hook-io.sh"
+if ! hook_read_command_input; then
+    echo "BLOCKED: the command is longer than $HOOK_MAX_COMMAND_BYTES bytes, too long to check. Write the data to a file first." >&2
+    exit 2
+fi
 # shellcheck source=_project-guards.sh
 source "$(dirname "$0")/_project-guards.sh"
 hook_load_command

@@ -93,7 +93,8 @@ check_single_path() {
 
 # Iterate without subshell (process substitution keeps exit in main shell)
 while IFS= read -r P; do
-    [ -z "$P" ] && continue
+    # Only these are checked; a long command has thousands of other lines.
+    case "$P" in */Users/*|*/home/*) ;; *) continue ;; esac
 
     # Bash commands start with a lowercase letter — extract embedded paths
     if echo "$P" | grep -qE '^[a-z]'; then

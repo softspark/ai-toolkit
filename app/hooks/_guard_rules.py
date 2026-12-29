@@ -270,8 +270,6 @@ def _may_become(program: str, words: list[str], wanted: list[str]) -> bool:
 def _argv_matches(pattern: str, segment: Segment) -> bool:
     """True when the command is the one the rule names, or may be it for all that can be told."""
     program, *wanted = pattern.split()
-    if UNSURE in segment.argv[0]:
-        return True
     if "/" in program:
         script = os.path.normpath(os.path.join(segment.cwd, segment.argv[0]))
         if not fnmatch.fnmatchcase(script, "*/" + program.removeprefix("./")):
@@ -321,9 +319,9 @@ def _branch_matches(rule: Rule, root: str, segment: Segment) -> bool:
         same = _same_repository(segment.cwd, root)
         if same is not True:
             return same is None
-    if UNSURE in "".join(segment.argv[:2]):
-        return True
     is_push = segment.argv[:2] == ("git", "push")
+    if UNSURE in "".join(segment.argv if is_push else segment.argv[:2]):
+        return True
     for branch in push_destinations(segment) if is_push else seen_branches(segment):
         if branch is None:
             return True
@@ -363,6 +361,9 @@ def _is_lifted(rule: Rule, root: str, segment: Segment) -> bool:
 
 
 def command_matches(rule: Rule, root: str, segment: Segment) -> bool:
+    if UNSURE in segment.argv[0]:
+        # Any program, on any host.
+        return not rule.checkout or _checkout_matches(rule, root, segment)
     if not _argv_matches(rule.command, segment) or _is_lifted(rule, root, segment):
         return False
     if rule.host:
@@ -372,7 +373,8 @@ def command_matches(rule: Rule, root: str, segment: Segment) -> bool:
     if rule.container and not _any_matches((segment.container or "",), rule.container):
         return False
     if UNSURE in "\n".join([*segment.argv, segment.stdin]):
-        return not rule.branch or _branch_matches(rule, root, segment)
+        return ((not rule.branch or _branch_matches(rule, root, segment))
+                and (not rule.checkout or _checkout_matches(rule, root, segment)))
     if rule.sql and not psql_may_write(list(segment.argv), segment.stdin, segment.stdin_known):
         return False
     if rule.contains:

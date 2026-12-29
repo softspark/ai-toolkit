@@ -478,7 +478,7 @@ def test_unreadably_deep_command_is_denied(project: Path, places: Places) -> Non
 def test_missing_python_blocks_only_projects_with_rules(project: Path, places: Places, tmp_path: Path) -> None:
     tools = tmp_path / "bin"
     tools.mkdir()
-    for name in ("bash", "cat", "jq", "grep", "sed", "tr", "dirname", "basename"):
+    for name in ("bash", "cat", "head", "jq", "grep", "sed", "tr", "dirname", "basename"):
         source = shutil.which(name)
         assert source
         (tools / name).symlink_to(source)

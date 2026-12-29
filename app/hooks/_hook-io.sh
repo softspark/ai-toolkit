@@ -63,16 +63,25 @@ hook_command() {
 # shellcheck disable=SC2034  # both are read by the script that sources this file
 hook_load_command() {
     local fields
-    fields=$(hook_json "(.cwd // \"\"), ($HOOK_COMMAND_FILTER // \"\"), \"end\"")
-    HOOK_CWD="" HOOK_COMMAND=""
-    # Without the last line jq stopped halfway.
-    case "$fields" in *$'\n'end) fields="${fields%end}" ;; *) return ;; esac
-    HOOK_CWD="${fields%%$'\n'*}"
-    HOOK_COMMAND="${fields#*$'\n'}"
-    # Bash takes minutes to find that a long text has no line end to cut, so look first.
-    while [ "${HOOK_COMMAND: -1}" = $'\n' ]; do
-        HOOK_COMMAND="${HOOK_COMMAND%$'\n'}"
-    done
+    # `$(...)` cuts the line ends off the command, which stands last for that.
+    fields=$(hook_json "(.cwd // \"\"), ($HOOK_COMMAND_FILTER // \"\")")
+    HOOK_CWD="${fields%%$'\n'*}" HOOK_COMMAND=""
+    case "$fields" in *$'\n'*) HOOK_COMMAND="${fields#*$'\n'}" ;; esac
+}
+
+HOOK_MAX_COMMAND_BYTES=1000000
+
+# hook_read_command_input — set INPUT from stdin; false when it is too long to
+# check in time. Reads no more than that, so the limit costs nothing itself.
+hook_read_command_input() {
+    local LC_ALL=C
+    # The dot keeps `$(...)` from cutting line ends and tells that all was read.
+    INPUT=$(head -c $((HOOK_MAX_COMMAND_BYTES + 1)) && printf .)
+    [ -n "$INPUT" ] || return 1
+    INPUT="${INPUT%.}"
+    [ "${#INPUT}" -le "$HOOK_MAX_COMMAND_BYTES" ] && return 0
+    cat >/dev/null
+    return 1
 }
 
 hook_file_path() {

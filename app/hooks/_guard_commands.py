@@ -18,7 +18,7 @@ import shlex
 import subprocess
 from dataclasses import dataclass
 
-from _guard_args import after_options, option_values, positionals, read_files, removed_files, written_files
+from _guard_args import CHANGERS, NAME_ONLY, after_options, option_values, positionals, read_files, removed_files, written_files
 from _guard_make import DOUBTFUL, certain_variables
 from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple
 from _guard_state import UNCERTAIN, UNSURE, Choices, State, TooDeep
@@ -248,6 +248,8 @@ class CommandResolver:
         # Per git directory: every branch a switch in this line may have left.
         self._switched: dict[str, list[str | None]] = {}
         self._doubtful = False
+        # Words xargs put behind the command it starts.
+        self._added = 0
         # GIT_DIR in front of the command being read, until it is applied.
         self._git_dir = ""
         # Assignments before the command being read, None when they may be incomplete.
@@ -287,17 +289,40 @@ class CommandResolver:
             raise TooDeep("command runs text that only the shell knows")
         ShellReader(text, state, self._handle, depth + 1).run(stdin)
 
+    def _reaches(self, argv: list[str], rest: list[str], state: State) -> bool:
+        """Whether `rest`, the end of argv, is for certain where the inner command starts.
+
+        A word that only the shell knows may hold spaces and stand for several. With
+        one in front, or as the first word of `rest`, any program may run.
+        """
+        known = argv[:len(argv) - len(rest) + 1]
+        if not any(UNSURE in word for word in known):
+            return True
+        self._emit([UNSURE], Output(), state)
+        self._write(UNSURE, state)
+        self._read([UNSURE], True, state)
+        return False
+
     def _resolve(self, argv: list[str], stdin: Output, state: State, depth: int) -> None:
         while argv:
             program = os.path.basename(argv[0])
+            if UNSURE in argv[0]:
+                self._reaches(argv, argv, state)
+                return
             if program in RUNNERS and "run" in argv[1:3]:
                 self._environment = None
-                argv = argv[argv.index("run"):]
+                outer, argv = argv, argv[argv.index("run"):]
                 argv = argv[after_options(argv, "--with --project --directory --python -p"):]
+                if not self._reaches(outer, argv, state):
+                    return
             elif program in WRAPPERS:
                 if program == "command" and argv[1:2] in (["-v"], ["-V"]):
                     return
+                outer = argv
                 argv, state = self._unwrap(program, argv, stdin, state, depth)
+                # What xargs adds stands at the end of `argv` only.
+                if not self._reaches(outer, argv[:len(argv) - self._added], state):
+                    return
             else:
                 self._dispatch(program, argv, stdin, state, depth)
                 return
@@ -330,8 +355,10 @@ class CommandResolver:
         if program not in ("time", "command", "builtin"):
             # `env cd dir` moves at most a process of its own.
             state = state.copy()
+        self._added = 0
         if program == "xargs" and rest:
-            rest = rest + stdin.text.split()
+            added = stdin.text.split()
+            self._added, rest = len(added), rest + added
         return rest, state
 
     def _in_git_dir(self, state: State) -> State:
@@ -382,10 +409,12 @@ class CommandResolver:
     @staticmethod
     def _declare(word: str, state: State) -> None:
         name, separator, value = word.partition("=")
+        if UNSURE in name:
+            raise TooDeep("command sets a variable that only the shell knows")
         if "[" in name:
-            state.variables[name.partition("[")[0]] = [UNSURE]
+            state.set_array(name.partition("[")[0], None)
         elif separator:
-            state.variables[name] = [value]
+            state.set_scalar(name, [value])
 
     def _change_directory(self, program: str, argv: list[str], state: State) -> None:
         words = [word for word in argv[1:] if word == "-" or not word.startswith("-")]
@@ -407,7 +436,7 @@ class CommandResolver:
         if state.host is None and state.container is None and not os.path.isdir(path) and not self._creates(path):
             return
         # A program that ran before may have removed the directory, or not made it.
-        state.may_have_stayed = not (is_plain and not self.segments and state.host is None
+        state.may_have_failed = not (is_plain and not self.segments and state.host is None
                                      and state.container is None and os.access(path, os.X_OK))
         state.previous, state.cwd = state.cwd, path
         if (self._environment is not None and target != "-" and not state.flow.after_or
@@ -439,11 +468,14 @@ class CommandResolver:
         if program == "mkdir":
             self._add_created(positionals(argv, "-m --mode"), state)
         elif program in ("source", "."):
-            self._emit(argv[1:], stdin, state)
+            if self._reaches(argv, argv[1:], state):
+                self._emit(argv[1:], stdin, state)
         elif INTERPRETER.fullmatch(program):
             start = after_options(argv, "-W -X -r -I")
-            if not any(word in ("-c", "-m", "-e") for word in argv[1:start]):
+            if self._reaches(argv, argv[start:], state) and not any(word in ("-c", "-m", "-e") for word in argv[1:start]):
                 self._emit(argv[start:], stdin, state)
+        elif program in ("su", "find") and not self._reaches(argv, [], state):
+            return
         elif program == "su":
             for text in option_values(argv, "-c -s -g --command", ("-c", "--command")):
                 self._nested(text, stdin, state.copy(), depth)
@@ -460,6 +492,8 @@ class CommandResolver:
         inner = state.copy()
         start = after_options(argv, "-o -O +o +O --rcfile --init-file")
         options = argv[1:start]
+        if not self._reaches(argv, argv[start:], state):
+            return
         if any(re.fullmatch(r"-[a-zA-Z]*c[a-zA-Z]*", word) for word in options):
             for number, value in enumerate(argv[start + 1:]):
                 inner.variables[str(number)] = [value]
@@ -473,7 +507,7 @@ class CommandResolver:
     def _ssh(self, argv: list[str], stdin: Output, state: State, depth: int) -> None:
         self._emit(argv, stdin, state)
         start = after_options(argv, SSH_OPTIONS)
-        if start >= len(argv):
+        if not self._reaches(argv, argv[start:], state) or start >= len(argv):
             return
         # Also written as ssh://user@host:port
         remote = State(state.cwd, host=re.sub(r"^ssh://([^/:]*).*", r"\1", argv[start]),
@@ -481,6 +515,8 @@ class CommandResolver:
         # ssh also accepts options between the host and the command.
         rest = argv[start:]
         rest = rest[after_options(rest, SSH_OPTIONS):]
+        if not self._reaches(argv, rest, state):
+            return
         if rest:
             self._nested(" ".join(rest), stdin, remote, depth)
         elif stdin.exact:
@@ -498,6 +534,8 @@ class CommandResolver:
         elif inner[:1] in (["compose"], ["container"]):
             subcommand.append(inner[0])
             inner = inner[after_options(inner, CONTAINER_OPTIONS):]
+        if not self._reaches(argv, inner, state):
+            return
         self._emit([*subcommand, *inner], stdin, state)
         if inner[:1] not in (["exec"], ["run"]):
             return
@@ -507,13 +545,19 @@ class CommandResolver:
         inner = inner[1:]
         if "--" in inner[:3]:
             inner = inner[inner.index("--") + 1:]
+        if not self._reaches(argv, inner, state):
+            return
         self._resolve(inner, stdin, state, depth)
 
     def _make(self, argv: list[str], stdin: Output, state: State) -> None:
         state = state.copy()
         for directory in option_values(argv, MAKE_OPTIONS, ("-C", "--directory")):
             state.cwd = os.path.join(state.cwd, directory)
-        targets = [word for word in positionals(argv, MAKE_OPTIONS) if UNSURE in word or not VARIABLE.match(word)]
+        if any(UNSURE in word for word in argv):
+            # Options with such a word cannot be told from targets.
+            self._emit(["make", *argv[1:]], stdin, state)
+            return
+        targets = [word for word in positionals(argv, MAKE_OPTIONS) if not VARIABLE.match(word)]
         self._emit(["make", *targets], stdin, state, self._make_variables(argv, state))
 
     def _make_variables(self, argv: list[str], state: State) -> dict[str, set[str]] | None:
@@ -535,6 +579,8 @@ class CommandResolver:
         for directory in option_values(argv[:start], GIT_OPTIONS, ("-C", "--git-dir")):
             state.cwd = os.path.join(state.cwd, directory)
         command = argv[start:]
+        if not self._reaches(argv, command, state):
+            return
         alias = self._alias(argv[:start], command, state)
         if alias.startswith("!"):
             # Git runs a shell alias at the top of the work tree.
@@ -550,7 +596,7 @@ class CommandResolver:
         if command[:1] in (["switch"], ["checkout"]):
             self._switch(command, state)
         if command[:1] in (["checkout"], ["restore"], ["rm"], ["mv"]):
-            for word in positionals(command):
+            for word in [*positionals(command), *self._unsure(command)]:
                 self._write(word, state)
 
     @staticmethod
@@ -596,7 +642,7 @@ class CommandResolver:
         target = created[0] if created else names[0] if len(names) == 1 else CURRENT
         if command[-2:-1] == ["--"] and not created:
             return CURRENT
-        if "$" in target or target == "-" or "@{" in target:
+        if any(UNSURE in word for word in command) or "$" in target or target == "-" or "@{" in target:
             return None
         if not created and any(word in ("--detach", "-d") for word in command):
             return ""
@@ -644,8 +690,18 @@ class CommandResolver:
             if glob.has_magic(path):
                 self.reads += [(match, walks) for match in glob.glob(path)[:MAX_GLOB_MATCHES]]
 
+    @staticmethod
+    def _unsure(argv: list[str]) -> list[str]:
+        """The file any word may name that only the shell knows, an option included."""
+        return [UNSURE] if any(UNSURE in word for word in argv) else []
+
     def _files(self, program: str, argv: list[str], state: State) -> None:
         """Note the files a command reads, writes and removes."""
+        unsure = self._unsure(argv)
+        if program not in NAME_ONLY:
+            self._read(unsure, True, state)
+        if program in CHANGERS:
+            self._write("".join(unsure), state)
         for target in written_files(program, argv):
             self._write(target, state)
         if state.host is None:

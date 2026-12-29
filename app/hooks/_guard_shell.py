@@ -18,7 +18,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from _guard_state import UNSURE, Blocks, Snapshot, State, TooDeep
+from _guard_state import ARRAY, UNSURE, Blocks, Snapshot, State, TooDeep
 
 MAX_DEPTH = 25
 MAX_TRIM_LENGTH = 1000
@@ -71,6 +71,10 @@ class Simple:
     environment: list[tuple[str, str]] = field(default_factory=list)
     # False when the shell may still change a word or an assignment.
     literal: bool = True
+    # A redirection that fails keeps the command from running.
+    is_redirected: bool = False
+    # Names in `assignments` that become arrays.
+    arrays: set[str] = field(default_factory=set)
 
 
 Handler = Callable[[Simple, State, int], None]
@@ -327,7 +331,7 @@ class ShellReader:
         declared = ASSIGNED_NAME.match(command.words[-1])
         if declared:
             # `declare -a name=(...)`
-            self.state.variables[declared.group()] = [UNSURE]
+            self.state.set_array(declared.group(), None)
         self.pos += 1
         command.words.clear()
         # They were for this command only.
@@ -471,7 +475,8 @@ class ShellReader:
             values = [" ".join(self._word())]
         command.environment.append((name, " ".join(values)))
         appends = operator.group() == "+="
-        if index is not None:
+        was_array = name in command.arrays or name + ARRAY in self.state.variables
+        if index is not None or (was_array and not is_array):
             # Which place that is depends on the shell, the index and the gaps before it.
             command.literal, values = False, [UNSURE]
         elif appends:
@@ -479,6 +484,8 @@ class ShellReader:
             before = command.assignments.get(name) or self.state.variables.get(name) or []
             values = [*before, *values] if is_array else ["".join([*before[:1], *values]), *before[1:]]
         command.assignments[name] = values
+        if is_array or index is not None:
+            command.arrays.add(name)
         return True
 
     def _subscript(self) -> str | None:
@@ -518,6 +525,7 @@ class ShellReader:
         return values if is_sure else [UNSURE]
 
     def _redirect(self, operator: str, command: Simple) -> None:
+        command.is_redirected = True
         while self.text[self.pos:self.pos + 1] in (" ", "\t"):
             self.pos += 1
         if operator in ("<<", "<<-"):
@@ -576,9 +584,12 @@ class ShellReader:
 
     def _finish(self, command: Simple, outputs: list[Output]) -> None:
         words = command.words
+        if command.is_redirected and not words and not command.assignments:
+            self.blocks.redirected(self.pos)
         if not (words or command.assignments or command.writes or command.reads):
             # Only keywords: what they say holds for the block or command that follows.
             return
+        self.blocks.before_closed = None
         prefix = self.blocks.take_prefix()
         # A group may be a function body, which runs later, elsewhere or never.
         if self.blocks.in_group():
@@ -588,15 +599,20 @@ class ShellReader:
         self.blocks.left = words[:1] == ["exit"]
         if words[:1] in (["for"], ["select"]) and len(words) > 1:
             # One pass over every value is enough to see each command.
-            self.state.variables[words[1]] = words[3:]
+            self.state.set_scalar(words[1], words[3:])
             return
         if not words:
-            self.state.variables.update(command.assignments)
+            for name, values in command.assignments.items():
+                if name in command.arrays:
+                    self.state.set_array(name, values)
+                else:
+                    self.state.set_scalar(name, values)
         if words or command.writes or command.reads:
             cwd = self.state.cwd
             self.handler(command, self.state, self.depth)
             if words:
                 outputs.append(output_of(command, cwd))
+        self.state.may_have_failed = self.state.may_have_failed or command.is_redirected
         self.blocks.end_command(prefix, self.pos)
 
     # -- words ---------------------------------------------------------------
@@ -748,7 +764,8 @@ class ShellReader:
         if name is None:
             return [unknown]
         values = self._lookup(name.group())
-        index = re.fullmatch(r"\[([0-9]{1,6})\]", rest)
+        # `[010]` is octal in bash.
+        index = re.fullmatch(r"\[(0|[1-9][0-9]{0,5})\]", rest)
         if index and values and UNSURE not in "".join(values):
             # bash counts from 0, zsh from 1.
             places = {int(index.group(1)), max(int(index.group(1)) - 1, 0)}

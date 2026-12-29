@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import sys
+import threading
 from typing import Any
 
 sys.dont_write_bytecode = True
@@ -47,12 +47,11 @@ SETTINGS_NAMES = ("settings.json", "settings.local.json")
 TIME_BUDGET_SECONDS = 3.0
 
 
-class OutOfTime(Exception):
-    """Not an OSError or ValueError, which the readers handle as an answer."""
-
-
-def _out_of_time(_signal: int, _frame: object) -> None:
-    raise OutOfTime(f"this took longer than {TIME_BUDGET_SECONDS:g} seconds")
+def _out_of_time() -> None:
+    os.write(2, f"BLOCKED: the project's {RULE_FILE} rules could not be checked: this took longer than "
+                f"{TIME_BUDGET_SECONDS:g} seconds\n".encode())
+    # From a thread there is no other way to end the check; signals do not exist on every platform.
+    os._exit(2)
 
 
 class Project:
@@ -299,9 +298,9 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 1
     try:
-        if hasattr(signal, "setitimer"):
-            signal.signal(signal.SIGALRM, _out_of_time)
-            signal.setitimer(signal.ITIMER_REAL, TIME_BUDGET_SECONDS)
+        limit = threading.Timer(TIME_BUDGET_SECONDS, _out_of_time)
+        limit.daemon = True
+        limit.start()
         return run_hook(argv[0])
     except Exception as error:  # A rule that cannot be checked must not be skipped.
         print(f"BLOCKED: the project's {RULE_FILE} rules could not be checked: {error}", file=sys.stderr)

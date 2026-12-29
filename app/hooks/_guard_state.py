@@ -25,6 +25,8 @@ MAX_READINGS = 256
 MAX_LOOP_ENDS = 4
 # Stands for text only the shell knows; a private character no real command has.
 UNSURE = "\ue000"
+# Added to a name in `State.variables`, tells that it is an array.
+ARRAY = "["
 UNCERTAIN = -1
 TOO_MANY_WAYS = "command may run in too many ways to check"
 Option = TypeVar("Option")
@@ -139,11 +141,20 @@ class State:
     moved_in: int | None = None
     flow: Flow = field(default_factory=Flow)
     choices: Choices = field(default_factory=Choices)
-    # True after a `cd` that may have failed, until the line it is in has counted both directories.
-    may_have_stayed: bool = False
+    # True after a command that may have failed to change this state, until its line has counted both outcomes.
+    may_have_failed: bool = False
 
     def copy(self) -> State:
         return replace(self, variables=dict(self.variables))
+
+    def set_array(self, name: str, values: list[str] | None) -> None:
+        """Remember an array; None when one of its elements changed and the rest is not followed."""
+        self.variables[name] = [UNSURE] if values is None else values
+        self.variables[name + ARRAY] = []
+
+    def set_scalar(self, name: str, values: list[str]) -> None:
+        """Assign to a name; bash changes one element when it is an array, zsh all of it."""
+        self.variables[name] = [UNSURE] if name + ARRAY in self.variables else values
 
     def is_directory_certain(self) -> bool:
         """False when an earlier `cd` may have failed, not run or gone elsewhere."""
@@ -223,6 +234,8 @@ class Blocks:
         self.assigned = False
         # True after `exit` or a finished `case` branch: nothing below continues from there.
         self.left = False
+        # State from before the block that ended last, for a redirection behind it.
+        self.before_closed: Snapshot | None = None
         self._start_line()
 
     def in_case(self) -> bool:
@@ -285,7 +298,7 @@ class Blocks:
                 self._choose((position, "part"), options)
             line.operator, line.part = operator, Snapshot.of(self._state)
             return
-        if line.operator or self._state.may_have_stayed:
+        if line.operator or self._state.may_have_failed:
             self._end_part()
             self._choose((position, "chain"), [*line.passed, *line.failed] or [Snapshot.of(self._state)])
         self._start_line()
@@ -294,8 +307,8 @@ class Blocks:
         """Sort the state after one part of a chain by whether the chain goes on from it."""
         line, reached = self._line, self._reached()
         fails = [] if self.assigned else reached
-        if self._state.may_have_stayed:
-            fails, self._state.may_have_stayed = [*fails, line.part], False
+        if self._state.may_have_failed:
+            fails, self._state.may_have_failed = [*fails, line.part], False
         if line.operator == "&&":
             line.passed, line.failed = reached, [*line.failed, *fails]
         elif line.operator == "||":
@@ -360,6 +373,12 @@ class Blocks:
             self._state.flow.new_step()
             self._state.flow.after_or = True
         self._line = block.outer
+        self.before_closed = block.before
+
+    def redirected(self, position: int) -> None:
+        """`{ ...; } < file`: without the file the block did not run."""
+        if self.before_closed:
+            self._choose((position, "redirect"), [Snapshot.of(self._state), self.before_closed])
 
     def _end_loop(self, block: Block, reached: list[Snapshot]) -> None:
         ends = self._loop_ends(block)
