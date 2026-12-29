@@ -28,7 +28,31 @@ source "$(dirname "$0")/_search-capability.sh"
 # shellcheck disable=SC2034  # INPUT is consumed via sourced _hook-io.sh
 INPUT=$(cat 2>/dev/null || true)
 FLAG="$HOME/.softspark/ai-toolkit/state/search-required-$(hook_session_id).flag"
-[ -f "$FLAG" ] || exit 0
+
+# Print whether the flag is `present`, `absent` or `unknown`. `[ -e ]` answers "no" to
+# every error, lost access included. macOS and GNU `ls` word their messages differently,
+# but both end them with the text of the system error.
+flag_state() {
+    local answer
+    if answer=$(LC_ALL=C ls -d "$FLAG" 2>&1); then
+        echo present
+        return
+    fi
+    case "$answer" in
+        *': No such file or directory'|*': Not a directory') echo absent ;;
+        *) echo unknown ;;
+    esac
+}
+
+# A state directory that cannot be read may hide a flag, so it asks for the search too.
+# Only where the client says that this is not a continuation yet: without that guard
+# the turn would never end.
+FLAG_HIDDEN=0
+if [ ! -f "$FLAG" ]; then
+    [ "$(flag_state)" = "unknown" ] || exit 0
+    [ "$(hook_json '.stop_hook_active')" = "false" ] || exit 0
+    FLAG_HIDDEN=1
+fi
 
 # A Stop continuation is already a recovery pass, not a new user question.
 # Respect both clients' loop guard even if a stale flag survived the first pass.
@@ -102,15 +126,19 @@ fi
 # Build the reminder (line 2 of the flag file is the prompt) before the flag goes,
 # so that nothing slow is left between taking the flag and printing.
 PROMPT_PREVIEW=$(sed -n '2p' "$FLAG" 2>/dev/null | head -c 200)
-BLOCK=$(hook_emit_block "Stop" "Step 0 violated: you responded to a technical prompt without calling smart_query() or hybrid_search_kb() first. Per global CLAUDE.md GOLDEN RULE: search KB BEFORE answering. Prompt was: \"${PROMPT_PREVIEW}...\". Now: call the search tool, then continue your reply. Override (one-off): CLAUDE_SKIP_SEARCH_FIRST=1.")
+REASON="Step 0 violated: you responded to a technical prompt without calling smart_query() or hybrid_search_kb() first. Per global CLAUDE.md GOLDEN RULE: search KB BEFORE answering. Prompt was: \"${PROMPT_PREVIEW}...\". Now: call the search tool, then continue your reply. Override (one-off): CLAUDE_SKIP_SEARCH_FIRST=1."
+if [ "$FLAG_HIDDEN" = "1" ]; then
+    REASON="The search-first state in ~/.softspark/ai-toolkit/state cannot be read, so it is unknown whether this turn skipped a required search. If the prompt was technical and you have not called smart_query() or hybrid_search_kb(), call it now, then continue your reply. Tell the user to check the access to that directory. Override (one-off): CLAUDE_SKIP_SEARCH_FIRST=1."
+fi
+BLOCK=$(hook_emit_block "Stop" "$REASON")
 
 # One-shot: of two hooks that run at once (a global and a project install) only one
 # can unlink the flag, and only that one continues the turn. `rm` without -f reports
-# who lost. If the flag is still there, removing it failed for another reason, and a
-# repeated reminder is better than none. A signal must not land between the two steps;
-# SIGKILL still can, and then the reminder is lost.
+# who lost. If the flag is not certainly gone, removing it failed for another reason,
+# and a repeated reminder is better than none. A signal must not land between the two
+# steps; SIGKILL still can, and then the reminder is lost.
 trap '' HUP INT TERM
-if ! rm "$FLAG" 2>/dev/null && [ ! -e "$FLAG" ]; then
+if ! rm "$FLAG" 2>/dev/null && [ "$(flag_state)" = "absent" ]; then
     exit 0
 fi
 printf '%s\n' "$BLOCK"

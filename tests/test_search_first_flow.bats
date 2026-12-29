@@ -204,6 +204,71 @@ stub_file_commands() {
     [ -z "$output" ]
 }
 
+# Put one wrapper first in PATH; `$2` is its body.
+stub_command() {
+    mkdir -p "$TEST_TMP/stubs"
+    printf '#!/bin/sh\n%s\n' "$2" > "$TEST_TMP/stubs/$1"
+    chmod +x "$TEST_TMP/stubs/$1"
+}
+
+@test "search-first: Stop check blocks when access is lost while it takes the flag" {
+    [ "$(id -u)" -ne 0 ] || skip "root ignores directory permissions"
+    local state="$TEST_TMP/.softspark/ai-toolkit/state"
+    printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$(FLAG_PATH)"
+    stub_command rm "chmod 000 '$state'; exit 1"
+    AI_TOOLKIT_SEARCH_FIRST=strict PATH="$TEST_TMP/stubs:$PATH" run bash "$HOOKS/stop-search-check.sh" < /dev/null
+    chmod 700 "$state"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'"decision":"block"'* ]]
+    [[ "$output" == *"what is the merge-hooks dedup logic"* ]]
+}
+
+# `rm` fails and the flag is gone in every case, so only the answer of `ls` decides.
+# `ls` answers in the BSD (macOS) wording first, then in the GNU one.
+@test "search-first: Stop check tells a missing flag from a failed check, on macOS and GNU" {
+    local flag form reason
+    flag="$(FLAG_PATH)"
+    for form in "ls: $flag" "ls: cannot access '$flag'"; do
+        for reason in "No such file or directory" "Input/output error" "Permission denied" "Stale file handle"; do
+            printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$flag"
+            stub_command rm "/bin/rm -f '$flag'; exit 1"
+            stub_command ls "echo \"$form: $reason\" >&2; exit 1"
+            AI_TOOLKIT_SEARCH_FIRST=strict PATH="$TEST_TMP/stubs:$PATH" run bash "$HOOKS/stop-search-check.sh" < /dev/null
+            [ "$status" -eq 0 ]
+            if [ "$reason" = "No such file or directory" ]; then
+                [ -z "$output" ]
+            else
+                [[ "$output" == *'"decision":"block"'* ]]
+            fi
+        done
+    done
+}
+
+@test "search-first: Stop check asks once per turn when it cannot reach its state" {
+    [ "$(id -u)" -ne 0 ] || skip "root ignores directory permissions"
+    local state="$TEST_TMP/.softspark/ai-toolkit/state" first again unguarded offline
+    printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$(FLAG_PATH)"
+    chmod 000 "$state"
+    first=$(printf '{"stop_hook_active":false}' | AI_TOOLKIT_SEARCH_FIRST=strict bash "$HOOKS/stop-search-check.sh")
+    again=$(printf '{"stop_hook_active":true}' | AI_TOOLKIT_SEARCH_FIRST=strict bash "$HOOKS/stop-search-check.sh")
+    # An editor that does not report its continuations would be asked for ever.
+    unguarded=$(printf '{}' | AI_TOOLKIT_SEARCH_FIRST=strict bash "$HOOKS/stop-search-check.sh")
+    offline=$(printf '{"stop_hook_active":false}' | bash "$HOOKS/stop-search-check.sh")
+    chmod 700 "$state"
+    [[ "$first" == *'"decision":"block"'* ]]
+    [[ "$first" == *"cannot be read"* ]]
+    [ -z "$again" ]
+    [ -z "$unguarded" ]
+    [ -z "$offline" ]
+}
+
+@test "search-first: Stop check stays silent when its state directory does not exist" {
+    rmdir "$TEST_TMP/.softspark/ai-toolkit/state"
+    AI_TOOLKIT_SEARCH_FIRST=strict run bash "$HOOKS/stop-search-check.sh" <<< '{"stop_hook_active":false}'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+}
+
 @test "search-first: Stop check allows when Codex log shows search after flag" {
     mkdir -p "$TEST_TMP/.codex/log"
     printf '%s\n%s\n' "100" "what is the merge-hooks dedup logic and tests around it" > "$(FLAG_PATH)"

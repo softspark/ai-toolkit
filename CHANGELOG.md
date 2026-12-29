@@ -7,6 +7,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **The search reminder no longer gets lost when its flag cannot be checked.**
+  `stop-search-check.sh` took a file system error or lost access to the state directory for
+  "no flag" and let the turn end. It now stays silent only when the flag is certainly gone,
+  and otherwise asks for the search once per turn. If the directory cannot be read at all,
+  the reminder names it, also after a prompt that needed no search.
+- **The contention test of the Codex pairing helper fails where it used to hang or pass.**
+  Each hook has 60 seconds, after which it is killed with its children and named in the
+  error. A helper that returns without an exit code fails the test too.
+
 ## v6.11.0 - Project Settings, Private Names Check and Stricter Guard Rules (2026-12-29)
 
 ### After the update
