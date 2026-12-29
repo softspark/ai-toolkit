@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.12.0"
+version: "1.13.0"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -149,13 +149,21 @@ is not known, `${T/x/y}` and similar forms, and a list in braces:
 | `T+=lease; make "$T"`, `make "re${T:+build}lease"` | rule applies: the session may have set `T` |
 | `bash -c "make VERSION='$V' build"` | rule applies: the inner shell reads the value as text of the command, so it can close the quotes |
 | `bash -c 'make VERSION="$V" build'` | allowed: the inner shell fills the value in, and it stays one word |
+| `T=; make "${T+release}"` | rule applies: `T` is set, although empty. `T=; make "${T-release}"` is allowed |
+| `C=(); make "${C-release}"` | rule applies: bash takes an empty array for a name that is not set |
+| `cat targets \| xargs make`, `cat targets \| xargs -I{} make {}` | rule applies: the text comes from outside the line |
+| `echo "'release'" \| xargs make` | rule applies: `xargs` removes the quotes |
+| `echo build \| xargs make` | allowed: the text is known |
 | `make '$TARGET'`, `make "{build,release}"` | allowed: text |
 
 So write a value out, set it in the same line, or put it in quotes. `"$@"` and
 `"${LIST[@]}"` are several words in quotes too. Quotes do not help in text that a shell or
 another program splits again: `eval`, `sh -c`, `trap`, `env -S`, `ssh`, a here-document or pipe into a
 shell, and `xargs`. A range such as `{1..3}` or `{a..c}` is written out up to 100 words; a larger
-one, or one with a step, counts as a list in braces. The subcommand after `git` and `docker`
+one, or one with a step, counts as a list in braces. What `xargs` adds is known when the line
+itself writes it, with no backslash in it and without `-0`, `-d`, `-a` or `-J`; anything else counts as
+several unknown words. With `-I{}` the text of a line fills the place of `{}` as one word, so
+`cat names | xargs -I{} make "qa-{}"` is allowed. The subcommand after `git` and `docker`
 still decides: `git log $REF` is no `git stash drop`, `git $COMMAND` may be one. A rule
 whose words may come after other arguments has no such limit: with a rule for
 `npm publish`, `npm install $PACKAGE` counts, in quotes too.
@@ -492,12 +500,19 @@ misses:
   so `branch` and `checkout` are checked there;
 - a command that a value brings into text a shell reads again: `bash -c "echo $V"` with
   `V='x; make release'`. Only the arguments of the command as written count as open;
-- `GIT_DIR` set by an earlier `export` or by the session. In front of the command, also
-  through `env`, it names the repository for git and changes nothing for other programs;
+- `GIT_DIR` set by an earlier `export` or by the session, or taken away by `env -u GIT_DIR`. In front
+  of the command, also through `env`, it names the repository for git and changes nothing for other
+  programs. Like git, the guard takes a relative one from the directory of `git -C`;
+- a new value from a command it does not follow: `read T`, `printf -v T`, `mapfile`, `local T` or
+  `typeset T` without a value. When the line has set `T` before, that value still counts;
+- a shell that treats a value in its own way. The guard splits a value without quotes like bash, so
+  `T='build release'; git push $T` names a branch, while zsh pushes the current branch to one
+  remote with that name. A changed `IFS`, and `repeat` or `noglob` in zsh, are not followed either;
+- a loop over remotes, `for r in origin backup; do git push $r; done`: the second word is read as a branch;
 - a host or container in a variable (`ssh "$HOST" …`), which matches no `host` or
   `container` pattern;
-- words that come from a pattern for file names (`make rel*`) or that `xargs` gets from a
-  program or an unknown source (`printenv T | xargs make`);
+- words that come from a pattern for file names (`make rel*`);
+- a program name that `xargs` gets from text the guard does not know (`cat commands | xargs env`);
 - `printf` number and width formats, and arithmetic. `${x#a}`, `${x%a}` and `${x:-a}` are read;
 - a branch moved without `git switch` or `git checkout` (`git branch -M main`,
   `git symbolic-ref`), and push settings given inline (`git -c remote.x.push=…`);

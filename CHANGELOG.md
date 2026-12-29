@@ -59,12 +59,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `make release`, because the guard compared the text as written. A value set earlier in the
   line is still filled in. In quotes a value is one word, so `make build VERSION="$V"` stays
   allowed, while `make build VERSION=$V` is stopped: without quotes the value may be several words.
-  Quotes do not count in text that is read again (`bash -c "make VERSION='$V'"`). This can ask or
+  Quotes do not count in text that is read again (`bash -c "make VERSION='$V'"`). What `xargs` adds is
+  unknown too unless the line writes it out: `cat targets | xargs make` counts, and
+  `echo "'release'" | xargs make` is read like `xargs` does, without the quotes. This can ask or
   deny where a line was allowed before.
 - **`GIT_DIR` in front of a command no longer hides it from guard rules.** The guard took it for the
   directory of every program, so `GIT_DIR=/tmp make release` in a project that is not the
   session's own passed, and `GIT_DIR=api tee a.secrets` was checked as another file. It now
-  counts for git only, and the files a git command changes are looked up where it runs.
+  counts for git only, and the files a git command changes are looked up where it runs. A relative
+  `GIT_DIR` starts at the directory of `git -C`, as in git: `GIT_DIR=.git git -C ../app push origin main`
+  was checked against the repository of the session.
 - **Guard rules check thousands of commands behind an open branch in time.** After
   `if …; then X=1; fi`, 16,000 different commands took 7 seconds, so the 3-second limit denied them. They take
   0.3 seconds now.
