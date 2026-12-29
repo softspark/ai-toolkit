@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from _guard_args import CHANGERS, NAME_ONLY, after_options, option_values, positionals, read_files, removed_files, written_files
 from _guard_make import DOUBTFUL, certain_variables
 from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple
-from _guard_state import UNCERTAIN, UNSURE, Choices, State, TooDeep
+from _guard_state import PART, UNCERTAIN, UNSURE, WORDS, Choices, State, TooDeep, is_open, plain
 
 GIT_TIMEOUT_SECONDS = 5
 MAX_GLOB_MATCHES = 1000
@@ -74,6 +74,8 @@ CLONE_OPTIONS = (
 NEW_BRANCH_OPTIONS = ("-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan")
 # Git ignores aliases for its own commands; these need no lookup.
 GIT_COMMON = frozenset("add branch checkout commit diff fetch log merge push show status switch".split())
+# An open part of a refspec, but not `$(...)`, which is nearly always the current branch.
+OPEN_REFERENCE = re.compile(rf"[{PART}{WORDS}](?:\$\w+|\$\{{[^{{}}]*\}}|(?!{re.escape(UNKNOWN)}).*)", re.DOTALL)
 # Stands for the branch that is checked out when the command line starts.
 CURRENT = "HEAD"
 
@@ -82,6 +84,7 @@ CURRENT = "HEAD"
 class Segment:
     """One program start: what runs, where, and what it reads."""
 
+    # The words behind the program keep the marks PART and WORDS.
     argv: tuple[str, ...]
     cwd: str
     host: str | None
@@ -188,7 +191,8 @@ def _mapped(name: str, branch: str | None, mappings: list[str]) -> str:
 
 def _pushed_to(refspec: str, branch: str | None, mappings: list[str], upstream: str) -> str | None:
     # A variable that cannot be resolved may name any branch.
-    refspec = re.sub(rf"\$(\{{[^}}]*\}}|[A-Za-z0-9_]+)|{UNSURE}", "*", refspec)
+    refspec = OPEN_REFERENCE.sub("*", refspec)
+    refspec = re.sub(rf"\$(\{{[^}}]*\}}|[A-Za-z0-9_]+)|{UNSURE}", "*", plain(refspec))
     _, colon, target = refspec.lstrip("+").rpartition(":")
     if target in ("HEAD", "@", UNKNOWN):
         # `$(...)` in this place is nearly always the name of the current branch.
@@ -225,6 +229,9 @@ def push_destinations(segment: Segment) -> list[str | None]:
     if any(word in ("--all", "--branches", "--mirror") for word in words):
         return ["*"]
     refspecs = positionals(words, PUSH_OPTIONS)
+    if any(WORDS in word and not word.endswith(UNKNOWN) for word in words):
+        # Without quotes it may bring a branch along.
+        return ["*"]
     named = option_values(words, PUSH_OPTIONS, ("--repo",))
     remote = named[0] if named else refspecs.pop(0) if refspecs else ""
     settings = {} if segment.host is not None else git_config(segment.cwd)
@@ -305,6 +312,8 @@ class CommandResolver:
 
     def _resolve(self, argv: list[str], stdin: Output, state: State, depth: int) -> None:
         while argv:
+            if is_open(argv[0]):
+                argv = [plain(argv[0]), *argv[1:]]
             program = os.path.basename(argv[0])
             if UNSURE in argv[0]:
                 self._reaches(argv, argv, state)
@@ -335,7 +344,7 @@ class CommandResolver:
         if program in ("env", "sudo"):
             for directory in option_values(head, valued, ("-C", "-D", "--chdir")):
                 state = state.copy()
-                state.cwd = os.path.join(state.cwd, directory)
+                state.cwd = os.path.join(state.cwd, plain(directory))
         if program == "env":
             # The string may be followed by more words: env -S "make" deploy
             split = split_string(argv)
@@ -409,6 +418,7 @@ class CommandResolver:
     @staticmethod
     def _declare(word: str, state: State) -> None:
         name, separator, value = word.partition("=")
+        name = plain(name)
         if UNSURE in name:
             raise TooDeep("command sets a variable that only the shell knows")
         if "[" in name:
@@ -417,6 +427,7 @@ class CommandResolver:
             state.set_scalar(name, [value])
 
     def _change_directory(self, program: str, argv: list[str], state: State) -> None:
+        argv = [plain(word) for word in argv]
         words = [word for word in argv[1:] if word == "-" or not word.startswith("-")]
         # `cd a b` and `cd --no-such-option a` fail.
         is_plain = argv[1:] == words and len(words) <= 1
@@ -449,7 +460,7 @@ class CommandResolver:
                    for made in self._created)
 
     def _add_created(self, names: list[str], state: State) -> None:
-        self._created.update(os.path.normpath(os.path.join(state.cwd, name)) for name in names)
+        self._created.update(os.path.normpath(os.path.join(state.cwd, plain(name))) for name in names)
 
     @staticmethod
     def _set(argv: list[str], state: State) -> None:
@@ -510,7 +521,7 @@ class CommandResolver:
         if not self._reaches(argv, argv[start:], state) or start >= len(argv):
             return
         # Also written as ssh://user@host:port
-        remote = State(state.cwd, host=re.sub(r"^ssh://([^/:]*).*", r"\1", argv[start]),
+        remote = State(state.cwd, host=re.sub(r"^ssh://([^/:]*).*", r"\1", plain(argv[start])),
                        choices=state.choices)
         # ssh also accepts options between the host and the command.
         rest = argv[start:]
@@ -541,7 +552,7 @@ class CommandResolver:
             return
         inner = inner[after_options(inner, CONTAINER_OPTIONS):]
         state = state.copy()
-        state.container = inner[0] if inner else ""
+        state.container = plain(inner[0]) if inner else ""
         inner = inner[1:]
         if "--" in inner[:3]:
             inner = inner[inner.index("--") + 1:]
@@ -552,8 +563,8 @@ class CommandResolver:
     def _make(self, argv: list[str], stdin: Output, state: State) -> None:
         state = state.copy()
         for directory in option_values(argv, MAKE_OPTIONS, ("-C", "--directory")):
-            state.cwd = os.path.join(state.cwd, directory)
-        if any(UNSURE in word for word in argv):
+            state.cwd = os.path.join(state.cwd, plain(directory))
+        if any(UNSURE in word or WORDS in word for word in argv):
             # Options with such a word cannot be told from targets.
             self._emit(["make", *argv[1:]], stdin, state)
             return
@@ -577,7 +588,7 @@ class CommandResolver:
         outer, state = state, state.copy()
         start = after_options(argv, GIT_OPTIONS)
         for directory in option_values(argv[:start], GIT_OPTIONS, ("-C", "--git-dir")):
-            state.cwd = os.path.join(state.cwd, directory)
+            state.cwd = os.path.join(state.cwd, plain(directory))
         command = argv[start:]
         if not self._reaches(argv, command, state):
             return
@@ -591,6 +602,7 @@ class CommandResolver:
             self._git([*argv[:start], *self._words(alias), *command[1:]], stdin, outer, depth + 1)
             return
         self._emit(["git", *command], stdin, state)
+        command = [plain(word) for word in command]
         self._files("git", ["git", *command], state)
         self._add_created(created_directories(command), state)
         if command[:1] in (["switch"], ["checkout"]):
@@ -670,13 +682,13 @@ class CommandResolver:
         if UNSURE in state.cwd:
             raise TooDeep("command runs in a directory that only the shell knows")
         if argv:
-            self.segments.append(Segment(tuple(argv), state.cwd, state.host, stdin.text, self._branches(state),
-                                         stdin.exact, state.container, variables))
+            self.segments.append(Segment((plain(argv[0]), *argv[1:]), state.cwd, state.host, plain(stdin.text),
+                                         self._branches(state), stdin.exact, state.container, variables))
 
     def _write(self, target: str, state: State) -> None:
         if state.host is not None or not target:
             return
-        path = os.path.join(state.cwd, target)
+        path = os.path.join(state.cwd, plain(target))
         self.writes.append(path)
         if glob.has_magic(path):
             self.writes.extend(glob.glob(path)[:MAX_GLOB_MATCHES])
@@ -684,7 +696,7 @@ class CommandResolver:
     def _read(self, names: list[str], walks: bool, state: State) -> None:
         if state.host is not None or state.container is not None:
             return
-        for name in filter(None, names):
+        for name in filter(None, map(plain, names)):
             path = os.path.join(state.cwd, os.path.expanduser(name))
             self.reads.append((path, walks))
             if glob.has_magic(path):
@@ -697,6 +709,7 @@ class CommandResolver:
 
     def _files(self, program: str, argv: list[str], state: State) -> None:
         """Note the files a command reads, writes and removes."""
+        argv = [plain(word) for word in argv]
         unsure = self._unsure(argv)
         if program not in NAME_ONLY:
             self._read(unsure, True, state)

@@ -119,7 +119,7 @@ def test_other_commands_and_data_stay_free(command: str, project: Path, places: 
     ("T=release; T=build; make $T", "allow"),
     ("T=release && T=build; make $T", "allow"),
     ("test -f x && T=build && make $T", "allow"),
-    ("if :; then T=release; else make build $T; fi", "allow"),
+    ("T=clean; if :; then T=release; else make build $T; fi", "allow"),
     ("if :; then C=(make release); \"${C[@]}\"; fi", "deny"),
     ("if :; then C=(make release); fi", "allow"),
     # one that may have run leaves both values possible

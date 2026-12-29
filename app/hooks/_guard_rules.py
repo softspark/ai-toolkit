@@ -19,7 +19,7 @@ from typing import Any
 
 from _guard_commands import Segment, git_path, push_destinations, seen_branches
 from _guard_sql import psql_may_write
-from _guard_state import UNSURE
+from _guard_state import PART, UNSURE, WORDS, is_open, plain
 
 RULE_FILE = os.path.join(".claude", "guards.json")
 SCHEMA_VERSION = 1
@@ -284,6 +284,14 @@ def _may_become(program: str, words: list[str], wanted: list[str]) -> bool:
     return True
 
 
+def _may_be(word: str, item: str) -> bool:
+    """Whether the word is what one part of a pattern names, or can turn out to be it."""
+    if not is_open(word):
+        return fnmatch.fnmatchcase(word, item)
+    before, fixed = re.split(f"[{PART}{WORDS}]", word)[0], re.split(r"[*?\[]", item)[0]
+    return fixed.startswith(before) or (fixed != item and before.startswith(fixed))
+
+
 def _argv_matches(pattern: str, segment: Segment) -> bool:
     """True when the command is the one the rule names, or may be it for all that can be told."""
     program, *wanted = pattern.split()
@@ -302,10 +310,15 @@ def _argv_matches(pattern: str, segment: Segment) -> bool:
     if program in CONTAINER_PROGRAMS:
         fixed = 2 if words[:1] in (["compose"], ["container"]) else 1
     for _ in range(min(fixed, len(wanted))):
-        if not words or not fnmatch.fnmatchcase(words.pop(0), wanted.pop(0)):
+        if words and WORDS in words[0]:
+            return True
+        if not words or not _may_be(words.pop(0), wanted.pop(0)):
             return False
+    # Without quotes one word may become all the missing ones.
+    if any(WORDS in word for word in words):
+        return True
     remaining = iter(words)
-    return all(any(fnmatch.fnmatchcase(word, item) for word in remaining) for item in wanted)
+    return all(any(_may_be(word, item) for word in remaining) for item in wanted)
 
 
 # What git cannot tell counts as a match: a rule must not be skipped because git
@@ -337,7 +350,7 @@ def _branch_matches(rule: Rule, root: str, segment: Segment) -> bool:
         if same is not True:
             return same is None
     is_push = segment.argv[:2] == ("git", "push")
-    if UNSURE in "".join(segment.argv if is_push else segment.argv[:2]):
+    if UNSURE in "".join(segment.argv if is_push else segment.argv[:2]) or is_open("".join(segment.argv[1:2])):
         return True
     for branch in push_destinations(segment) if is_push else seen_branches(segment):
         if branch is None:
@@ -392,9 +405,11 @@ def command_matches(rule: Rule, root: str, segment: Segment) -> bool:
     if UNSURE in "\n".join([*segment.argv, segment.stdin]):
         return ((not rule.branch or _branch_matches(rule, root, segment))
                 and (not rule.checkout or _checkout_matches(rule, root, segment)))
-    if rule.sql and not psql_may_write(list(segment.argv), segment.stdin, segment.stdin_known):
+    if rule.sql and not (any(WORDS in word for word in segment.argv)
+                         or psql_may_write([plain(word) for word in segment.argv], segment.stdin, segment.stdin_known)):
         return False
-    if rule.contains:
+    # An open argument may hold any text.
+    if rule.contains and not is_open("".join(segment.argv)):
         text = " ".join(segment.argv) + "\n" + segment.stdin
         if not re.search(rule.contains, text, re.IGNORECASE):
             return False

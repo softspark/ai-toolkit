@@ -25,11 +25,34 @@ MAX_READINGS = 256
 MAX_LOOP_ENDS = 4
 # Stands for text only the shell knows; a private character no real command has.
 UNSURE = "\ue000"
+# These stand in front of text the shell replaces with something the guard cannot tell:
+# with PART it stays inside one word, with WORDS it may become any number of them.
+PART = "\ue001"
+WORDS = "\ue002"
+MARKS = PART + WORDS
+_UNMARKED = str.maketrans("", "", MARKS)
+_AS_WORDS = str.maketrans(PART, WORDS)
+_AS_PART = str.maketrans(WORDS, PART)
 # Added to a name in `State.variables`, tells that it is an array.
 ARRAY = "["
 UNCERTAIN = -1
 TOO_MANY_WAYS = "command may run in too many ways to check"
 Option = TypeVar("Option")
+
+
+def is_open(text: str) -> bool:
+    """True when the shell replaces a part of the text with something the guard cannot tell."""
+    return PART in text or WORDS in text
+
+
+def plain(text: str) -> str:
+    """The text as written, without marks."""
+    return text.translate(_UNMARKED) if is_open(text) else text
+
+
+def split_later(text: str) -> str:
+    """A value used without quotes, which may become several words."""
+    return text.translate(_AS_WORDS)
 
 
 class TooDeep(ValueError):
@@ -154,7 +177,9 @@ class State:
 
     def set_scalar(self, name: str, values: list[str]) -> None:
         """Assign to a name; bash changes one element when it is an array, zsh all of it."""
-        self.variables[name] = [UNSURE] if name + ARRAY in self.variables else values
+        # The shell splits no value here, only where it is used without quotes.
+        self.variables[name] = ([UNSURE] if name + ARRAY in self.variables
+                                else [value.translate(_AS_PART) for value in values])
 
     def is_directory_certain(self) -> bool:
         """False when an earlier `cd` may have failed, not run or gone elsewhere."""

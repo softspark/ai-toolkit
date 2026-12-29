@@ -18,7 +18,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from _guard_state import ARRAY, UNSURE, Blocks, Snapshot, State, TooDeep
+from _guard_state import ARRAY, MARKS, PART, UNSURE, WORDS, Blocks, Snapshot, State, TooDeep, is_open, plain, split_later
 
 MAX_DEPTH = 25
 MAX_TRIM_LENGTH = 1000
@@ -30,6 +30,12 @@ ASSIGNED_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?=\[|\+?=)")
 REDIRECT = re.compile(r"(?:[0-9]+|&)?(?:<<<|<<-|<<|<&|<>|>>|>\||>&|<(?!\()|>(?!\())")
 # Anything the shell may still change: expansions, globs, brace lists, substitutions.
 EXPANDS = re.compile(r"[$`{*?\[(]")
+# `$?`, `${#name}` and the like give a number or option letters, never a name.
+COUNTED = re.compile(r"\$\{(?:#[A-Za-z0-9_@*\[\]]*|[?$!-])\}")
+# zsh changes how a value is split with a sign in front of its name.
+ZSH_FLAG = re.compile(r"\$[=~^]+(?=[A-Za-z_{])")
+# Gives numbers or single letters.
+RANGE = re.compile(r"\{(?:[-+0-9]+\.\.[-+0-9]+|[A-Za-z]\.\.[A-Za-z])(?:\.\.[-+0-9]+)?\}")
 OPERATOR = re.compile(r"&&|\|\||\|&|;;&|;;|;&")
 WORD_BREAK = r"(?=[\s;|&<>()]|\\\n|$)"
 KEYWORD = re.compile(r"(?:if|then|elif|else|fi|while|until|for|select|do|done|case|esac|function|coproc|time|[!{}])"
@@ -92,6 +98,7 @@ def read_text(path: str) -> str:
 
 def file_output(path: str) -> Output:
     """Content of a file; not exact when the file cannot be read in full here."""
+    path = plain(path)
     known = path == os.devnull or (os.access(path, os.R_OK) and os.path.isfile(path)
                                    and os.path.getsize(path) <= MAX_FILE_BYTES)
     return Output(read_text(path), known)
@@ -266,7 +273,7 @@ class ShellReader:
             if char == "\n":
                 self._newline()
                 self.line_ended = True
-            elif char in " \t\r":
+            elif char in " \t\r" or char in MARKS:
                 self.pos += 1
             elif self.text.startswith("\\\n", self.pos):
                 self.pos += 2
@@ -622,6 +629,9 @@ class ShellReader:
     def _word(self) -> list[str]:
         """Read one word; unquoted expansions may turn it into several."""
         fields, empty = [""], True
+        # For each open `{`, whether a separator followed it; a list in braces becomes several words.
+        braces: list[bool] = []
+        is_list = False
         while self.pos < len(self.text):
             char = self.text[self.pos]
             if char in WORD_END:
@@ -644,17 +654,25 @@ class ShellReader:
                 self.pos += 1 if char == '"' else 2
                 self._append(fields, self._double_quoted())
             elif char in "$`":
-                values = self._expansion()
+                values = [split_later(value) for value in self._expansion()]
                 split = [part for value in values for part in value.split()]
                 self._append(fields, split or [""])
                 empty = empty and not split
                 continue
             else:
+                if char == "{":
+                    braces.append(False)
+                elif braces and (char == "," or self.text.startswith("..", self.pos)):
+                    braces[-1] = True
+                elif braces and char == "}":
+                    is_list = braces.pop() or is_list
                 fields[-1] += char
                 self.pos += 1
             empty = empty and self.pos == before
         if fields == [""] and empty:
             return []
+        if is_list and not RANGE.fullmatch(fields[0]):
+            fields[-1] += WORDS
         if fields[0] == "~" or fields[0].startswith("~/"):
             fields[0] = os.path.expanduser("~") + fields[0][1:]
         return fields
@@ -699,7 +717,7 @@ class ShellReader:
         return fields
 
     def _expansion(self) -> list[str]:
-        """Read `$...` or a backtick part and return the words it stands for."""
+        """Read `$...` or a backtick part and return the words it stands for, marked where they are not known."""
         text = self.text
         if text[self.pos] == "`":
             match = re.compile(r"`((?:[^`\\]|\\.)*)`?", re.DOTALL).match(text, self.pos)
@@ -717,14 +735,20 @@ class ShellReader:
             return self._braced()
         name = NAME.match(text, self.pos + 1)
         if name is None:
+            flag = ZSH_FLAG.match(text, self.pos)
             self.pos += 1
-            return ["$"]
+            return [PART + "$"] if flag else ["$"]
         self.pos = name.end()
-        return self._lookup(name.group()) or ["$" + name.group()]
+        return self._lookup(name.group()) or [self._unknown("$" + name.group())]
+
+    @staticmethod
+    def _unknown(source: str) -> str:
+        """An expansion as written, with its mark; `"$@"` gives several words in quotes too."""
+        return source if COUNTED.fullmatch(source) else (WORDS if "@" in source else PART) + source
 
     @staticmethod
     def _known(output: Output) -> list[str]:
-        return [output.text if output.exact and output.text else UNKNOWN]
+        return [output.text if output.exact and output.text else PART + UNKNOWN]
 
     def _arithmetic(self) -> list[str]:
         """Read `$((...))`; commands inside it run, its value is not needed."""
@@ -762,7 +786,7 @@ class ShellReader:
         name = NAME.match(self.text, start + 2)
         self.pos = name.end() if name else start + 2
         rest = " ".join(self._double_quoted(closer="}"))
-        unknown = self.text[start:self.pos]
+        unknown = self._unknown(self.text[start:self.pos])
         if name is None:
             return [unknown]
         values = self._lookup(name.group())
@@ -774,7 +798,7 @@ class ShellReader:
             return self.state.choices.pick((self.text, start, "index"), [values[place:place + 1] or [""]
                                                                          for place in sorted(places)])
         found = self._parameter(values, rest, unknown)
-        if values and rest[:2] in (":-", ":=") and "$" in "".join(values):
+        if values and rest[:2] in (":-", ":=") and ("$" in "".join(values) or is_open("".join(values))):
             # A value that is not known here may be empty.
             return self.state.choices.pick((self.text, start, "default"), [found, [rest[2:]]])
         return found
@@ -795,12 +819,13 @@ class ShellReader:
         sign = operator.group()
         is_empty = values is None or (sign[0] == ":" and not any(values))
         if sign[-1] in "-=":
-            return [word] if is_empty else values or [""]
+            # A name not set in this line may still have a value.
+            return [unknown[0] + word] if values is None else [word] if is_empty else values
         if sign[-1] == "+":
             return [""] if values is not None and is_empty else [word]
         if values is None or sign[-1] == "?" or any(len(value) > MAX_TRIM_LENGTH for value in values):
             return values or [unknown]
-        return [trim(value, sign, word) for value in values]
+        return [(PART if is_open(value) else "") + trim(value, sign, word) for value in values]
 
     def _lookup(self, name: str) -> list[str] | None:
         if name in self.state.variables:

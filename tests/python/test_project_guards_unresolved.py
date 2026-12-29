@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
+# Source: https://github.com/softspark/ai-toolkit
+"""Project guard rules: an argument the guard cannot resolve may be the one a rule names.
+
+Every decision test runs the real hook script like test_project_guards.py.
+Run: npm run test:py
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from test_project_guards import Places, bash, decision, git, places, rule, write_rules  # noqa: F401
+
+
+@pytest.fixture(scope="module")
+def project(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A repository on branch `feat`, so a branch rule matches only when the command names `main`."""
+    root = tmp_path_factory.mktemp("unresolved")
+    (root / ".claude").mkdir()
+    (root / "api").mkdir()
+    git(root, "init", "-q", "-b", "feat")
+    git(root, "commit", "-q", "--allow-empty", "-m", "init")
+    rules = [rule(command="make release", unless={"DRY_RUN": "1"}), rule(command="make image-*"),
+             rule(command="git push", branch="main"), rule(command="git stash drop"),
+             rule(command="docker compose down"), rule(command="deploy/ship.sh prod"),
+             rule(command="psql", sql="write"), rule(command="tool", contains="--force"), rule(path="api/*.secrets")]
+    found = [{**json.loads(text)["rules"][0], "id": f"r{number}"} for number, text in enumerate(rules)]
+    write_rules(root, json.dumps({"version": 1, "rules": found}))
+    return root
+
+
+def decided(command: str, project: Path, places: Places) -> str:  # noqa: F811
+    return decision(bash(command, project, places))
+
+
+@pytest.mark.parametrize("command", [
+    # function parameters
+    "f() { make $1; }; f release", "f() { make \"$1\"; }; f release", "f() { make \"$@\"; }; f release",
+    "f() { make $*; }; f release", "f() { make ${1:-build}; }; f release", "function f { make $1; }; f release",
+    "f() { git push \"$@\"; }; f origin main", "set -- release; make $1",
+    # variables: never set here, set after the function, changed by a form that is not followed
+    "make $TARGET", "make \"$TARGET\"", "make ${TARGET}", "make ${TARGET:-build}", "make \"${TARGETS[@]}\"",
+    "f() { make $T; }; T=release; f", "read T <<< release; make $T", "T=xelease; make ${T/x/r}",
+    "T=xrelease; make ${T:1}", "N=release; T=N; make ${!T}", "T=$OTHER; make $T", "T=$OTHER; make ${T#x}",
+    "export T=$OTHER; make \"$T\"", "for t in $LIST; do make $t; done", "T=release; make $=T",
+    # command substitutions
+    "make $(cat target.txt)", "make \"$(cat target.txt)\"", "make `cat target.txt`", "make \"`cat target.txt`\"",
+    "make $(git describe)", "make $(<target.txt)", "T=$(next-target); make $T",
+    # brace lists
+    "make {build,release}", "make {release,}", "make re{lease,build}", "make {a,{b,release}}", "make {\"build\",release}",
+    "for t in {build,release}; do make $t; done", "make rel{e..e}ase", "git push origin {feat,main}",
+    # inside a word, and as a value that may be several words
+    "make re\"$REST\"", "make ${A}lease", "make -j$JOBS build", "make VERSION=$V build", "make -C $DIR build",
+    # behind wrappers and in nested shells
+    "sudo make $T", "env X=1 make $T", "bash -c \"make $T\"", "bash -c 'make $T'", "eval \"make $T\"",
+    "echo $T | xargs make", "ssh box \"make $T\"", "docker compose exec app make $T", "if make $T; then :; fi",
+    "bash -c \"make ${T:-build}\"", "cat <<EOF | bash\nmake $T\nEOF",
+    # the subcommand itself, other programs, conditions
+    "git stash $ACTION", "git $COMMAND", "docker compose $ACTION", "docker $COMMAND", "deploy/ship.sh $TARGET",
+    "make \"image-$NAME\"", "make \"$NAME\"", "git push $ARGS", "git push origin ${B/x/m}", "psql $ARGS",
+    "tool \"$OPTION\"", "tool --mode=$MODE",
+])
+def test_an_unresolved_argument_may_be_what_a_rule_names(command: str, project: Path,
+                                                         places: Places) -> None:  # noqa: F811
+    assert decided(command, project, places) == "deny"
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    ("git $COMMAND", "deny"), ("f() { git \"$@\"; }; f push origin main", "deny"), ("git \"$COMMAND\" origin", "deny"),
+    ("git push -q \"$REMOTE\"", "allow"), ("git push", "allow"), ("git log \"$REF\"", "allow"),
+])
+def test_an_unresolved_subcommand_may_push_any_branch(command: str, expected: str, tmp_path: Path,
+                                                      places: Places) -> None:  # noqa: F811
+    (tmp_path / ".claude").mkdir()
+    git(tmp_path, "init", "-q", "-b", "feat")
+    write_rules(tmp_path, rule(command="git push", branch="main"))
+    assert decided(command, tmp_path, places) == expected
+
+
+@pytest.mark.parametrize("command", [
+    # quotes that keep the shell from expanding
+    "make '$T'", "make '$(cat target.txt)'", "make '`cat target.txt`'", "make '{build,release}'",
+    "make \"{build,release}\"", "make \\$T", "make \\{build,release\\}", "f() { make '$1'; }; f release",
+    "git stash '$ACTION'", "tool '$OPTION'",
+    # braces that are no list, and ranges, which give numbers or letters only
+    "make {}", "make {build}", "make {build,release", "make a}b,c{", "make {1..3}", "for i in {1..3}; do make $i; done",
+    # numbers only
+    "make $?", "make $#", "make ${#T}", "make $$", "make $((1 + N))",
+])
+def test_text_the_shell_does_not_expand_stays_free(command: str, project: Path, places: Places) -> None:  # noqa: F811
+    assert decided(command, project, places) == "allow"
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    ("T=build; make $T", "allow"), ("T=release; make $T", "deny"), ("T=build; make \"$T\" -j4", "allow"),
+    ("T=build && make ${T}", "allow"), ("export T=build; make $T", "allow"), ("T=build; make ${T:-release}", "allow"),
+    ("T=; make ${T:-build}", "allow"), ("T=; make ${T:-release}", "deny"), ("T=build.txt; make ${T%.txt}", "allow"),
+    ("A=(lint build); make \"${A[@]}\"", "allow"), ("A=(lint release); make \"${A[@]}\"", "deny"),
+    ("for t in lint build; do make $t; done", "allow"), ("for t in lint release; do make $t; done", "deny"),
+    ("make $(echo build)", "allow"), ("make `echo build`", "allow"), ("make $(echo release)", "deny"),
+    ("bash -c 'make $1' _ build", "allow"), ("bash -c 'make $1' _ release", "deny"),
+    ("make -C $PWD build", "allow"), ("T=$OTHER; T=build; make $T", "allow"),
+])
+def test_a_value_set_earlier_in_the_line_is_still_resolved(command: str, expected: str, project: Path,
+                                                           places: Places) -> None:  # noqa: F811
+    assert decided(command, project, places) == expected
+
+
+@pytest.mark.parametrize("command", [
+    # other programs and other subcommands
+    "echo $T", "ls {a,b}", "npm run $T", "git log $REF", "git add {a,b}", "git commit -m \"$MESSAGE\"",
+    "docker compose exec app $COMMAND", "docker run $IMAGE", "docker build {a,b}", "deploy/other.sh $T", "cd $D && make build",
+    # a quoted value is one word, and this one cannot be the word of the rule
+    "make VERSION=\"$V\" build", "make build VERSION=\"$(git describe)\"", "make -C \"$DIR\" build", "make -j\"$(nproc)\" build",
+    "make \"qa-$NAME\"", "git push origin \"feat/$TICKET\"", "git push \"$REMOTE\" feat",
+    "git push origin \"$(git branch --show-current)\"", "deploy/ship.sh \"test-$N\"",
+    # the default of an unset name is still what other checks see
+    "cat ${F:-notes.txt}", "psql \"$DATABASE\" -c 'SELECT 1'",
+])
+def test_an_unresolved_value_elsewhere_stays_free(command: str, project: Path, places: Places) -> None:  # noqa: F811
+    assert decided(command, project, places) == "allow"
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    ("make release DRY_RUN=1", "allow"), ("make build DRY_RUN=1", "allow"), ("make release", "deny"),
+    ("make release DRY_RUN=1 VERSION=\"$V\"", "deny"), ("make release DRY_RUN=$D", "deny"), ("make $T DRY_RUN=1", "deny"),
+    ("make build DRY_RUN=1 VERSION=\"$V\"", "allow"), ("make release DRY_RUN=1; make $T", "deny"),
+    ("D=$X; make release DRY_RUN=1", "allow"), ("echo $X {a,b} && make release DRY_RUN=1", "allow"),
+])
+def test_unless_needs_every_word_written_out(command: str, expected: str, project: Path,
+                                             places: Places) -> None:  # noqa: F811
+    assert decided(command, project, places) == expected
+
+
+@pytest.mark.parametrize("command", [
+    "cat > ${F:-api/a.secrets}", "cd ${D:-api} && touch a.secrets", "touch \"api/$NAME.secrets\"", "${M:-make} release",
+    "bash -c \"${C:-make release}\"", "bash -c \"${C:-X=1 make release}\"", "git ${G:-stash} drop",
+    "echo ${C:-make release} | sh", "tee < x ${F:-api/a.secrets}",
+])
+def test_a_default_value_is_still_checked(command: str, project: Path, places: Places) -> None:  # noqa: F811
+    assert decided(command, project, places) == "deny"
+
+
+@pytest.mark.parametrize(("line", "expected"), [
+    ("f() { echo $1; }; f release", "release"), ("echo {build,release}", "build release"),
+    ("echo '{build,release}' '$1'", "{build,release} $1"), ("echo {build} {1..3}", "{build} 1 2 3"),
+    ("V='1 release'; echo x$V", "x1 release"), ("V='1 release'; printf '[%s]' x\"$V\"", "[x1 release]"),
+    ("echo {\"build\",release} \"{a,b}\"", "build release {a,b}"),
+])
+def test_bash_expands_what_the_guard_calls_unresolved(line: str, expected: str) -> None:
+    result = subprocess.run(["bash", "-c", line], capture_output=True, text=True, check=True, timeout=10)
+    assert result.stdout.strip() == expected
