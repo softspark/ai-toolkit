@@ -30,9 +30,10 @@ Usage:
     check_private_names.py                    tracked files, and new ones git does not ignore
     check_private_names.py --staged           what the next commit would contain
     check_private_names.py --outgoing REMOTE  every commit of HEAD that REMOTE does not have yet
-    check_private_names.py --pre-push REMOTE URL
+    check_private_names.py --pre-push REMOTE --url URL
                                               every commit REMOTE does not have yet; takes the
-                                              arguments and ref lines git gives a pre-push hook
+                                              arguments and ref lines git gives a pre-push hook.
+                                              Hooks of an older version give no URL
 
 Exit codes: 0 checked and nothing found, 1 a name was found, 2 the check could not
 run, 3 NOT CHECKED (no names to look for, or a private repository).
@@ -383,12 +384,12 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--staged", action="store_true", help="check what the next commit would contain")
     mode.add_argument("--outgoing", metavar="REMOTE", help="check every commit of HEAD that REMOTE does not have")
-    mode.add_argument("--pre-push", nargs=2, metavar=("REMOTE", "URL"),
+    mode.add_argument("--pre-push", metavar="REMOTE",
                       help="check every commit REMOTE does not have; reads pre-push ref lines from stdin")
+    parser.add_argument("--url", metavar="URL", default="", help="with --pre-push: the address git pushes to")
     arguments = parser.parse_args()
-    remote, url = arguments.pre_push or (arguments.outgoing, "")
     try:
-        return run(arguments.staged, remote, arguments.outgoing is not None, url)
+        return run(arguments.staged, arguments.outgoing or arguments.pre_push, arguments.outgoing is not None, arguments.url)
     except CheckError as error:
         print(f"private-names: the check could not run: {error}", file=sys.stderr)
     except OSError as error:  # without the file name, which could hold a private name

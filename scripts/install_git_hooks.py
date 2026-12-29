@@ -123,7 +123,7 @@ CHECK_FILES = ("check_private_names.py", "paths.py")
 CHECK_COPY = "ai-toolkit"  # in the git directory
 CHECK_OWNER = "# Source: https://github.com/softspark/ai-toolkit"  # in the header of each file
 # How the hooks start the check, as --help shows it. An older check lacks one of these.
-CHECK_OPTIONS = ("--staged", "--pre-push REMOTE URL")
+CHECK_OPTIONS = ("--staged", "--pre-push REMOTE", "--url URL")
 TREE_CHECK = "scripts/check_private_names.py"
 # Never one from the working tree: any branch can change it, and it would run at each commit.
 _FIND_CHECK = """\
@@ -187,7 +187,7 @@ NAMES_BLOCKS = {
     "pre-push": _names_block(f"""\
     AITK_REFS=$(cat)
     {_CAN_CHECK}
-        printf '%s\\n' "$AITK_REFS" | python3 -B "$AITK_CHECK" --pre-push "$1" "$2" || AITK_STATUS=$?
+        printf '%s\\n' "$AITK_REFS" | python3 -B "$AITK_CHECK" --pre-push="$1" --url="$2" || AITK_STATUS=$?
         if [ "$AITK_STATUS" -ne 0 ] && [ "$AITK_STATUS" -ne 3 ]; then
             echo "ERROR: The private-names check failed (see above), nothing was pushed." >&2
             exit 1

@@ -388,13 +388,29 @@ def test_pre_push_from_a_linked_worktree_without_the_script(pushable: Path) -> N
 def test_pre_push_with_a_remote_commit_that_was_not_fetched(pushable: Path) -> None:
     head = execute(pushable, "git", "rev-parse", "HEAD").stdout.strip()
     line = f"refs/heads/main {head} refs/heads/main {'1' * 40}\n"
-    result = subprocess.run([sys.executable, str(SCRIPT), "--pre-push", "origin", "/remote.git"], cwd=pushable, env=ENVIRONMENT,
+    result = subprocess.run([sys.executable, str(SCRIPT), "--pre-push", "origin"], cwd=pushable, env=ENVIRONMENT,
                             input=line, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
 
 
+def test_a_hook_from_before_the_url_argument_still_checks_pushes(pushable: Path) -> None:
+    """Such hooks run the check of the checkout, so they meet a newer one as soon as it is pulled."""
+    old_block = f"""#!/bin/sh
+AITK_REFS=$(cat)
+printf '%s\\n' "$AITK_REFS" | python3 '{SCRIPT}' --pre-push="$1" || exit 1
+"""
+    write_hook(pushable, old_block.encode())
+    commit(pushable, "clean\n")
+    allowed = push(pushable)
+    assert allowed.returncode == 0, allowed.stderr
+    commit(pushable, "zebra harbor\n")
+    refused = push(pushable)
+    assert refused.returncode != 0
+    assert "notes.md:1: matches" in refused.stderr
+
+
 def test_unexpected_pre_push_input_is_an_error(pushable: Path) -> None:
-    result = subprocess.run([sys.executable, str(SCRIPT), "--pre-push", "origin", "/remote.git"], cwd=pushable, env=ENVIRONMENT,
+    result = subprocess.run([sys.executable, str(SCRIPT), "--pre-push", "origin"], cwd=pushable, env=ENVIRONMENT,
                             input="nonsense\n", capture_output=True, text=True, check=False)
     assert result.returncode == 2
 
