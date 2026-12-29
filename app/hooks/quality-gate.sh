@@ -12,7 +12,7 @@
 # systemMessage on exit 0), never a block.
 # Strict profile also runs mypy. PHPStan remains advisory by default.
 # A project sets the mode of each check (off, warn, block) and turns on the
-# toolkit's size gates in .ai-toolkit/config.json.
+# toolkit's size gates in .ai-toolkit/config.json. An invalid one blocks a stop once.
 
 # shellcheck source=_profile-check.sh
 source "$(dirname "$0")/_profile-check.sh"
@@ -64,12 +64,12 @@ warn_skipped() {
 # agent whose tools cannot run the checker (a read-only reviewer has no shell)
 # would otherwise loop.
 gate_fail() {
-    local label="$1"
+    local label="$1" advice="${2:-Fix it before completing.}"
     if [ "$(hook_json '.stop_hook_active // false')" = "true" ]; then
         warn_skipped "QUALITY GATE STILL FAILED: ${label}. Not blocking again; report it."
         exit 0
     fi
-    echo "QUALITY GATE FAILED: ${label}. Fix it before completing." >&2
+    echo "QUALITY GATE FAILED: ${label}. ${advice}" >&2
     exit 2
 }
 
@@ -139,7 +139,7 @@ size_gates_for_session_edits() {
     case "$status" in
         0) case "$output" in *": warning, "*) warn_skipped "QUALITY GATE WARNING: $output" ;; esac ;;
         1) echo "$output" >&2; gate_fail "size limits exceeded" ;;
-        # 2: an invalid file, already reported below through PROJECT_SETTINGS_INVALID.
+        # 2: an invalid file, which has its own block at the end.
         2) ;;
         *) warn_skipped "QUALITY GATE SKIPPED: the size gates could not run: $output" ;;
     esac
@@ -196,7 +196,7 @@ cohesion_for_session_edits() {
 }
 
 if load_project_settings; then
-    [ -z "$PROJECT_SETTINGS_WRONG_VERSION" ] || warn_skipped "PROJECT SETTINGS: $PROJECT_SETTINGS_WRONG_VERSION"
+    [ -z "$PROJECT_SETTINGS_WARNING" ] || warn_skipped "PROJECT SETTINGS: $PROJECT_SETTINGS_WARNING"
     [ -z "$PROJECT_SETTINGS_INVALID" ] || warn_skipped "PROJECT SETTINGS: $PROJECT_SETTINGS_INVALID"
 fi
 
@@ -262,6 +262,14 @@ elif [ -f go.mod ]; then
     if [ "$mode" != "off" ] && require_command go; then
         run_checked "$mode" "Go vet issues" "tail -10" go vet ./...
     fi
+fi
+
+# Last, so that the gates above also ran on the continuation, where this only
+# reports. A completed task has no such continuation and would block for good,
+# because the agent must not edit the file.
+if [ -n "$PROJECT_SETTINGS_INVALID" ] && [ "$(hook_json '.hook_event_name // empty')" != "TaskCompleted" ]; then
+    gate_fail ".ai-toolkit/config.json is invalid" \
+        "Only the owner edits it: tell them what is wrong (see PROJECT SETTINGS above) and propose the corrected content."
 fi
 
 exit 0

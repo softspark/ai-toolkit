@@ -361,7 +361,7 @@ In repositories with a test cohesion map, the gate first runs the tests mapped t
 
 PHPStan is an advisory exception: the gate delegates `quality-check.sh --php-only` before its blocking checks. PHP findings are shown without blocking; the shared checkers still run once.
 
-**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version or an invalid file is reported as `PROJECT SETTINGS`. The size gates also run under a wrong version; an invalid file means the defaults, so they are off. Without the file nothing changes. See [Project Settings](project-settings.md).
+**Project settings.** `gates.<name>.mode` in `.ai-toolkit/config.json` sets each checker to `off`, `warn` or `block`, PHPStan included. A `warn` failure is reported as `QUALITY GATE WARNING`. With `gates.fileSize.mode` or `gates.lineLength.mode` on, the gate also checks the size of the files edited in this session (`scripts/project_gate.py`). A wrong pinned version is reported as `PROJECT SETTINGS`, and the size gates still run. An invalid file means the defaults; after the other gates it blocks the stop once (`QUALITY GATE FAILED: .ai-toolkit/config.json is invalid`) with the problems in the file. On `TaskCompleted` it only warns. Without the file nothing changes. See [Project Settings](project-settings.md).
 
 Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 

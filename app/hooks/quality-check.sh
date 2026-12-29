@@ -229,7 +229,7 @@ check_main_and_php() {
 }
 
 if [ "$BLOCKING" -eq 1 ]; then
-    for problem in "$PROJECT_SETTINGS_WRONG_VERSION" "$PROJECT_SETTINGS_INVALID"; do
+    for problem in "$PROJECT_SETTINGS_WARNING" "$PROJECT_SETTINGS_INVALID"; do
         [ -z "$problem" ] || say "$problem"
     done
 fi

@@ -11,7 +11,7 @@
 # shellcheck disable=SC2034  # the PROJECT_SETTINGS_* results are read by the sourcing hook
 
 PROJECT_SETTINGS_VALUES=""
-PROJECT_SETTINGS_WRONG_VERSION=""
+PROJECT_SETTINGS_WARNING=""
 PROJECT_SETTINGS_INVALID=""
 PROJECT_SETTINGS_FILE=""
 PROJECT_SETTINGS_SCRIPTS=""
@@ -51,20 +51,21 @@ _project_settings_locate() {
 }
 
 # Fails when the project has no config file. Of a file that exists it may set
-# PROJECT_SETTINGS_WRONG_VERSION (another toolkit is pinned, the values apply) and
-# PROJECT_SETTINGS_INVALID (the defaults apply), one line each.
+# PROJECT_SETTINGS_WARNING (another toolkit is pinned, or this machine cannot read
+# the file) and PROJECT_SETTINGS_INVALID (the content is wrong, so the defaults
+# apply), one line each.
 load_project_settings() {
     local line lines
     find_project_settings || return 1
     if ! command -v python3 >/dev/null 2>&1 || ! _project_settings_locate ||
         ! lines=$(python3 "$PROJECT_SETTINGS_SCRIPTS/project_settings.py" hook-values 2>/dev/null); then
-        PROJECT_SETTINGS_INVALID=".ai-toolkit/config.json could not be read, so the toolkit defaults apply. Run: ai-toolkit config show"
+        PROJECT_SETTINGS_WARNING=".ai-toolkit/config.json could not be read, so the toolkit defaults apply. Run: ai-toolkit config show"
         return 0
     fi
     while IFS= read -r line; do
         case "$line" in
             '') ;;
-            '?'*) PROJECT_SETTINGS_WRONG_VERSION="${line#?}" ;;
+            '?'*) PROJECT_SETTINGS_WARNING="${line#?}" ;;
             '!'*) PROJECT_SETTINGS_INVALID="${line#!}" ;;
             *) PROJECT_SETTINGS_VALUES="$PROJECT_SETTINGS_VALUES$line"$'\n' ;;
         esac

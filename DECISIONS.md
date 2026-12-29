@@ -29,8 +29,10 @@ changed from outside. `.ai-toolkit/config.json` now overrides single values.
   and shell commands that write it need the owner's yes.
 - **A wrong version warns at the end of a turn and the size gates still run.** An
   outdated machine must not be a way around them. `gate run` in CI fails instead.
-- **Hooks fall back to the defaults on an invalid file, commands fail.** A typo should
-  not stop a session, and CI should not pass on it.
+- **On an invalid file hooks use the defaults and block the end of a turn once.** The
+  size gates are off by default, so a warning alone would let a typo switch them off
+  unnoticed. Once is enough: the agent cannot edit the file, only report it. Commands
+  fail, so CI does not pass on it.
 - **New gates are off by default.** An upgrade changes nothing for a project
   without the file.
 

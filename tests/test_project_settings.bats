@@ -325,13 +325,71 @@ assert {"key", "value", "source", "default", "loosened", "reason", "description"
     [[ "$output" != *PHPStan* ]]
 }
 
-@test "quality-gate: an invalid file keeps the default gates and says so" {
+# The gate for one hook event, given as extra JSON fields.
+gate_event() {
+    run bash -c "echo '{\"session_id\":\"s1\",$1}' | PATH='$TEST_TMP/bin:$PATH' bash '$HOOKS_DIR/quality-gate.sh' 2>'$TEST_TMP/stderr'"
+}
+
+@test "quality-gate: an invalid file blocks the stop once and says what is wrong" {
+    local content
+    for content in '{"version":1,"settings":{"files.maxLine":700}}' '{' '{"version":1,"toolkit":"v6.11.0"}'; do
+        configure "$content"
+        gate_event '"hook_event_name":"Stop","stop_hook_active":false'
+        [ "$status" -eq 2 ] || { echo "not blocked: $content"; return 1; }
+        [ -z "$output" ]
+        grep -q "QUALITY GATE FAILED: .ai-toolkit/config.json is invalid" "$TEST_TMP/stderr"
+        grep -q "PROJECT SETTINGS: .*config.json is invalid, so the toolkit defaults apply: ." "$TEST_TMP/stderr"
+        gate_event '"hook_event_name":"Stop","stop_hook_active":true'
+        [ "$status" -eq 0 ] || { echo "loops: $content"; return 1; }
+        [[ "$output" == *systemMessage*"is invalid"* ]]
+    done
+    configure '{"version":1,"settings":{"files.maxLine":700}}'
+    gate_event '"hook_event_name":"Stop"'
+    grep -q "did you mean 'files.maxLines'" "$TEST_TMP/stderr"
+}
+
+@test "quality-gate: a valid file, no file and a wrong version do not block the stop" {
+    configure "{\"version\":1,\"toolkit\":\"$VERSION\"}"
+    gate_event '"hook_event_name":"Stop"'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    rm .ai-toolkit/config.json
+    gate_event '"hook_event_name":"Stop"'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    configure '{"version":1,"toolkit":"0.0.1"}'
+    gate_event '"hook_event_name":"Stop"'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"pins ai-toolkit 0.0.1"* ]]
+}
+
+@test "quality-gate: an invalid file does not shield the default gates on the second stop" {
     stub ruff 1
     touch ruff.toml setup.py
     configure '{"version":1,"settings":{"gates.ruff.mode":"off"}}'
-    stop_gate
+    gate_event '"hook_event_name":"Stop"'
     [ "$status" -eq 2 ]
     grep -q "PROJECT SETTINGS: .*loosens the toolkit default" "$TEST_TMP/stderr"
+    grep -q "ruff found errors" "$TEST_TMP/stderr"
+    gate_event '"hook_event_name":"Stop","stop_hook_active":true'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"STILL FAILED: ruff found errors"* ]]
+}
+
+@test "quality-gate: an invalid file only warns when a task completes" {
+    configure '{'
+    gate_event '"hook_event_name":"TaskCompleted"'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *systemMessage*"is invalid"* ]]
+}
+
+@test "quality-gate: a file that cannot be checked here is a warning" {
+    configure '{"version":1}'
+    printf '#!/usr/bin/env bash\nexit 1\n' > "$TEST_TMP/bin/python3"
+    chmod +x "$TEST_TMP/bin/python3"
+    gate_event '"hook_event_name":"Stop"'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"could not be read"* ]]
 }
 
 @test "quality-check --blocking: warn lets a commit through and off is a skip" {

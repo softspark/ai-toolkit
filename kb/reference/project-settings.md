@@ -168,8 +168,19 @@ Releases up to 6.10.0 do not know the file and ignore it, the pin included.
 ## When the file is invalid
 
 Commands fail and list every problem. Hooks use the toolkit defaults for all
-settings and say so, at session start and at the end of a turn. The size gates are
-off by default, so they do not run then. A half-valid file is never applied in part.
+settings, and a half-valid file is never applied in part. The size gates are off by
+default, so they do not run then. That is why the file does not pass in silence:
+
+| When | Result |
+|------|--------|
+| Session start | Warning that names each problem |
+| End of a turn in Claude Code | Blocked once, with each problem as the reason. The other gates run first. The agent tells the owner, who corrects the file. The second attempt of the same turn goes through with a warning |
+| A task is marked completed | Warning, because a block there would repeat until the file is corrected |
+
+A file written for a newer toolkit can be invalid here too, when it uses a setting
+this version does not know. The reason then also names the pinned version. A missing
+file never blocks. If the check itself cannot run, for example without `python3`,
+that is a warning.
 
 ## Overriding more than a value
 
