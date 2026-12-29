@@ -48,7 +48,8 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   the result is `NOT CHECKED` with exit code 3: hooks let the commit through, and the release of
   this repository stops. A private repository is not checked, and one of unknown visibility is
   treated as public; `ai-toolkit.privateRemote` declares one address private. The hooks run an
-  installed copy of the check, never one from the working tree. The command does nothing until you install it in a repository.
+  installed copy of the check, never one from the working tree; when there is a list but no check
+  to run, they block. The command does nothing until you install it in a repository.
   See `kb/reference/private-names.md`.
 - **New always-on rule `private-names`.** In a public repository the agent uses invented names,
   runs the check before a commit and a push, and reports a check without a list as not checked.

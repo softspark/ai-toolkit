@@ -30,8 +30,9 @@ Usage:
     check_private_names.py                    tracked files, and new ones git does not ignore
     check_private_names.py --staged           what the next commit would contain
     check_private_names.py --outgoing REMOTE  every commit of HEAD that REMOTE does not have yet
-    check_private_names.py --pre-push REMOTE  every commit REMOTE does not have yet;
-                                              reads the ref lines git gives a pre-push hook
+    check_private_names.py --pre-push REMOTE URL
+                                              every commit REMOTE does not have yet; takes the
+                                              arguments and ref lines git gives a pre-push hook
 
 Exit codes: 0 checked and nothing found, 1 a name was found, 2 the check could not
 run, 3 NOT CHECKED (no names to look for, or a private repository).
@@ -138,8 +139,11 @@ def ask_github(url: str) -> tuple[bool | None, str]:
     return answer, "" if answer is not None else "gh could not read the repository"
 
 
-def find_visibility(root: Path, remote: str | None) -> Visibility:
-    """Private only when every address is: the host says so, or the user declared that very address."""
+def find_visibility(root: Path, remote: str | None, url: str = "") -> Visibility:
+    """Private only when every address is: the host says so, or the user declared that very address.
+
+    ``url`` is where git really pushes. ``remote`` may be an address that ``insteadOf`` rewrites.
+    """
     setting = git_config(root, VISIBILITY_KEY)
     if setting and setting[-1] != "public":
         raise CheckError(f"git config {VISIBILITY_KEY} can only be public. For a private repository on a host"
@@ -147,12 +151,17 @@ def find_visibility(root: Path, remote: str | None) -> Visibility:
     if setting:
         return Visibility(True, "")
     declared = git_config(root, PRIVATE_REMOTE_KEY)
-    unknown = "" if (urls := remote_urls(root, remote)) else "there is no remote"
-    for url in dict.fromkeys(urls):
-        private, reason = ask_github(url)
+    urls = remote_urls(root, remote)
+    if url:
+        # A named remote can have more addresses. The push to the first one updates the tracking
+        # branch, so the check for the next one would find nothing new: each of them counts.
+        urls = [url] if urls == [remote] else [url, *urls]
+    unknown = "" if urls else "there is no remote"
+    for address in dict.fromkeys(urls):
+        private, reason = ask_github(address)
         if private is False:
             return Visibility(True, "")
-        if url not in declared:
+        if address not in declared:
             unknown = unknown or reason
     if unknown:
         return Visibility(True, f"visibility unknown ({unknown}), treated as public")
@@ -337,7 +346,7 @@ def not_checked(reason: str) -> int:
     return NOT_CHECKED
 
 
-def run(staged: bool, remote: str | None, outgoing: bool) -> int:
+def run(staged: bool, remote: str | None, outgoing: bool, url: str) -> int:
     root = Path(os.fsdecode(git(Path.cwd(), "rev-parse", "--show-toplevel").rstrip(b"\n")))
     names = load_names(root)
     if not names:
@@ -346,7 +355,7 @@ def run(staged: bool, remote: str | None, outgoing: bool) -> int:
     ref_lines = ""
     if remote is not None:
         ref_lines = outgoing_ref_line(root, remote) if outgoing else sys.stdin.read()
-    visibility = find_visibility(root, remote)
+    visibility = find_visibility(root, remote, url)
     if not visibility.public:
         return not_checked(f"private names are allowed in this repository, {visibility.note}")
     if remote is not None:
@@ -374,11 +383,12 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--staged", action="store_true", help="check what the next commit would contain")
     mode.add_argument("--outgoing", metavar="REMOTE", help="check every commit of HEAD that REMOTE does not have")
-    mode.add_argument("--pre-push", metavar="REMOTE",
+    mode.add_argument("--pre-push", nargs=2, metavar=("REMOTE", "URL"),
                       help="check every commit REMOTE does not have; reads pre-push ref lines from stdin")
     arguments = parser.parse_args()
+    remote, url = arguments.pre_push or (arguments.outgoing, "")
     try:
-        return run(arguments.staged, arguments.outgoing or arguments.pre_push, arguments.outgoing is not None)
+        return run(arguments.staged, remote, arguments.outgoing is not None, url)
     except CheckError as error:
         print(f"private-names: the check could not run: {error}", file=sys.stderr)
     except OSError as error:  # without the file name, which could hold a private name

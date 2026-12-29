@@ -318,7 +318,7 @@ The pre-commit hook blocks the commit on `1` and on any status it does not know,
 
 The fallback is a block between two markers, and a hook of someone else still runs after it. A hook that cannot take the block, such as a Python script or an older fallback with commands of your own, is refused and stays as it is. So is a `.git/hooks` that is a link, because other repositories may use it.
 
-**Private names.** `ai-toolkit private-names install` adds a second block to the pre-commit and pre-push hooks of any repository, in the directory of `core.hooksPath` when one is set. It refuses names from `~/.softspark/ai-toolkit/private-names` and `.private-names`. Without a list the hook prints `NOT CHECKED` and lets the commit or push through; this is not a pass. In ai-toolkit itself the fallback installer adds the block too, unless the hooks directory is shared. See [Private Names Check](private-names.md).
+**Private names.** `ai-toolkit private-names install` adds a second block to the pre-commit and pre-push hooks of any repository, in the directory of `core.hooksPath` when one is set. It refuses names from `~/.softspark/ai-toolkit/private-names` and `.private-names`. Without a list the hook prints `NOT CHECKED` and lets the commit or push through; this is not a pass. With a list but no check it can run, it blocks. In ai-toolkit itself the fallback installer adds the block too, unless the hooks directory is shared. See [Private Names Check](private-names.md).
 
 ### Stop (session save) — `save-session.sh`
 

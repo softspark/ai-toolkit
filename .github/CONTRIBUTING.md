@@ -95,7 +95,8 @@ python3 scripts/check_private_names.py                # checks all files now
 A match is reported as `file:line` with the line of your list, without the name
 itself. Without a list the check prints `NOT CHECKED` and exits with 3: you can still
 commit and push, but nothing was checked, so do not report it as passed. An exit code
-of 2 means that the check could not run, and blocks. Every rule of the check is in
+of 2 means that the check could not run, and blocks. So does a hook that finds a list but
+no check to run. Every rule of the check is in
 `kb/reference/private-names.md`.
 
 - The pre-push hook checks all files of every commit the remote does not have yet,
@@ -109,8 +110,9 @@ of 2 means that the check could not run, and blocks. Every rule of the check is 
 - If you installed these hooks from `main` before the check had exit code 3, install
   them again: the old ones block every commit when you have no list, and they run the
   check from the branch you have checked out.
-- The hooks run an installed copy of the check. After you change
-  `scripts/check_private_names.py`, install them again to use your version.
+- The hooks run an installed copy of the check: the one in
+  `~/.softspark/ai-toolkit/scripts/`, else the one in the git directory. After you
+  change `scripts/check_private_names.py`, install them again to refresh the second one.
 - Until the next version is released, install them again after every `ai-toolkit
   install --local` or `ai-toolkit update`. Version 6.10.0 writes its own pre-commit
   hook, which has no such check.

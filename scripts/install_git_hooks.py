@@ -15,7 +15,8 @@ here), so other repositories that share the directory notice nothing.
 
 The hooks run the check installed with the toolkit, else the copy this script puts
 into ``ai-toolkit/`` of the git directory. They never run one from the working tree,
-which any checked out branch can change.
+which any checked out branch can change. When neither can run, they refuse if there is
+a list of names, and say NOT CHECKED if there is none.
 
 An existing hook belongs to someone else. Each part is a block between two markers,
 in front of that hook, and leaves its arguments, its input and its exit code alone.
@@ -34,7 +35,6 @@ import argparse
 import hashlib
 import os
 import re
-import shutil
 import stat
 import subprocess
 import sys
@@ -42,6 +42,7 @@ import tempfile
 from pathlib import Path
 
 from check_private_names import PRIVATE_REMOTE_KEY, VISIBILITY_KEY, CheckError, find_visibility
+from paths import TOOLKIT_DATA_DIR
 
 # Up to 6.10.0 the fallback was the whole file. Only an unchanged one is ours: these are
 # the SHA-256 sums of all texts it ever had. Any other text holds commands of the user.
@@ -120,16 +121,37 @@ NAMES_KEY = "ai-toolkit.privateNames"
 CREATED_HOOK = "#!/bin/sh\n# Created by ai-toolkit\n"
 CHECK_FILES = ("check_private_names.py", "paths.py")
 CHECK_COPY = "ai-toolkit"  # in the git directory
+CHECK_OWNER = "# Source: https://github.com/softspark/ai-toolkit"  # in the header of each file
+# How the hooks start the check, as --help shows it. An older check lacks one of these.
+CHECK_OPTIONS = ("--staged", "--pre-push REMOTE URL")
+TREE_CHECK = "scripts/check_private_names.py"
 # Never one from the working tree: any branch can change it, and it would run at each commit.
 _FIND_CHECK = """\
-    AITK_CHECK="${AI_TOOLKIT_HOME:-$HOME/.softspark/ai-toolkit}/scripts/check_private_names.py"
+    AITK_HOME="${AI_TOOLKIT_HOME:-${SOFTSPARK_HOME:-$HOME/.softspark}/ai-toolkit}"
+    AITK_GIT=$(git rev-parse --path-format=absolute --git-common-dir)
+    AITK_CHECK="$AITK_HOME/scripts/check_private_names.py"
     if [ ! -f "$AITK_CHECK" ]; then
-        AITK_CHECK="$(git rev-parse --path-format=absolute --git-common-dir)/ai-toolkit/check_private_names.py"
+        AITK_CHECK="$AITK_GIT/ai-toolkit/check_private_names.py"
     fi
     AITK_STATUS=0
 """
+_CAN_CHECK = 'if [ -f "$AITK_CHECK" ] && command -v python3 >/dev/null 2>&1; then'
+# The lists are those of load_names(). One that cannot be read counts as a list with names.
 _NO_CHECK = """\
-        echo "private-names: NOT CHECKED: the check is not installed, nothing was looked for. Run: ai-toolkit private-names install" >&2
+        AITK_LIST="$(git rev-parse --show-toplevel)/.private-names"
+        if [ ! -e "$AITK_LIST" ] && [ ! -L "$AITK_LIST" ]; then
+            AITK_LIST="$(dirname "$AITK_GIT")/.private-names"
+        fi
+        for AITK_LIST in "$AITK_HOME/private-names" "$AITK_LIST"; do
+            if [ -e "$AITK_LIST" ] || [ -L "$AITK_LIST" ]; then
+                LC_ALL=C grep -q '^[[:space:]]*[^#[:space:]]' "$AITK_LIST" 2>/dev/null || [ $? -ne 1 ] || continue
+                echo "ERROR: private-names: there is a list of names, but the check or python3 is missing, so git stops here." >&2
+                echo "   Install python3 if it is missing, then run: ai-toolkit private-names install" >&2
+                exit 1
+            fi
+        done
+        unset AITK_LIST
+        echo "private-names: NOT CHECKED: there is no list of names, and the check or python3 is missing." >&2
 """
 
 
@@ -140,7 +162,7 @@ def _names_block(action: str) -> str:
 # ~/.softspark/ai-toolkit/private-names and .private-names, only in a repository with
 # git config {NAMES_KEY} true. To remove it, delete this block.
 if [ "$(git config --local --type=bool --get {NAMES_KEY} 2>/dev/null)" = true ]; then
-{_FIND_CHECK}{action}    unset AITK_CHECK AITK_STATUS
+{_FIND_CHECK}{action}    unset AITK_HOME AITK_GIT AITK_CHECK AITK_STATUS
 fi
 {NAMES_END}
 """
@@ -149,7 +171,7 @@ fi
 # Exit code 3 of the check means NOT CHECKED (it printed why) and blocks nothing.
 NAMES_BLOCKS = {
     "pre-commit": _names_block(f"""\
-    if [ -f "$AITK_CHECK" ]; then
+    {_CAN_CHECK}
         python3 -B "$AITK_CHECK" --staged || AITK_STATUS=$?
         if [ "$AITK_STATUS" -ne 0 ] && [ "$AITK_STATUS" -ne 3 ]; then
             echo "ERROR: The private-names check failed (see above), nothing was committed." >&2
@@ -164,8 +186,8 @@ NAMES_BLOCKS = {
     # A hook that follows may read the ref lines too, so the block hands them back.
     "pre-push": _names_block(f"""\
     AITK_REFS=$(cat)
-    if [ -f "$AITK_CHECK" ]; then
-        printf '%s\\n' "$AITK_REFS" | python3 -B "$AITK_CHECK" --pre-push="$1" || AITK_STATUS=$?
+    {_CAN_CHECK}
+        printf '%s\\n' "$AITK_REFS" | python3 -B "$AITK_CHECK" --pre-push "$1" "$2" || AITK_STATUS=$?
         if [ "$AITK_STATUS" -ne 0 ] && [ "$AITK_STATUS" -ne 3 ]; then
             echo "ERROR: The private-names check failed (see above), nothing was pushed." >&2
             exit 1
@@ -247,24 +269,39 @@ def read_hook(hook: Path) -> str:
     return text
 
 
-def with_names_check(hook: Path) -> str:
+def current_hook(hook: Path) -> str:
+    """The hook to extend. An unchanged fallback of an older version becomes the current one."""
     text = read_hook(hook) if os.path.lexists(hook) else CREATED_HOOK
+    if not is_legacy_fallback(text):
+        return text
+    names = split_block(text, NAMES_BEGIN, NAMES_END) is not None
+    text = put_block(CREATED_HOOK, FALLBACK_BEGIN, FALLBACK_BLOCK, FALLBACK_END)
+    return put_block(text, NAMES_BEGIN, NAMES_BLOCKS["pre-commit"], NAMES_END) if names else text
+
+
+def runs_tree_check(line: str) -> bool:
+    """A command with the check of the checkout, as hooks from before the installed check have it."""
+    return TREE_CHECK in line and not line.lstrip().startswith("#") and not re.search(r"\.softspark|AI_TOOLKIT_HOME", line)
+
+
+def with_names_check(hook: Path) -> str:
+    text = current_hook(hook)
+    if any(map(runs_tree_check, drop_block(text, NAMES_BEGIN, NAMES_END).splitlines())):
+        raise HookRefusal(f"it runs {TREE_CHECK} from the working tree, which any branch can change."
+                          " Take that call out of it")
     return put_block(text, NAMES_BEGIN, NAMES_BLOCKS[hook.name], NAMES_END)
 
 
 def with_fallback(hook: Path) -> str:
-    text = read_hook(hook) if os.path.lexists(hook) else CREATED_HOOK
-    if is_legacy_fallback(text):
-        names = split_block(text, NAMES_BEGIN, NAMES_END) is not None
-        text = put_block(CREATED_HOOK, NAMES_BEGIN, NAMES_BLOCKS["pre-commit"], NAMES_END) if names else CREATED_HOOK
-    elif any(LEGACY_MARKER in line for line in drop_block(text, NAMES_BEGIN, NAMES_END).splitlines()[:3]):
+    text = current_hook(hook)
+    if any(LEGACY_MARKER in line for line in drop_block(text, NAMES_BEGIN, NAMES_END).splitlines()[:3]):
         raise HookRefusal("it is the fallback of an older version with changes of your own."
                           " Keep only your commands in it, below a #!/bin/sh line")
     return put_block(text, FALLBACK_BEGIN, FALLBACK_BLOCK, FALLBACK_END)
 
 
 def write_hook(hook: Path, text: str) -> None:
-    """Replace the file in one step, so that a failure leaves the old one."""
+    """Replace the file in one step, so that a failure leaves the old one and no link is followed."""
     mode = stat.S_IMODE(hook.stat().st_mode) if hook.exists() else 0o755
     descriptor, temporary = tempfile.mkstemp(dir=hook.parent, prefix=f".{hook.name}-")
     try:
@@ -361,23 +398,60 @@ def set_names_check(repository: Repository, enabled: bool) -> bool:
     return value == ("true" if enabled else "")
 
 
+def foreign_check_copy(repository: Repository) -> list[Path]:
+    """What is in the place of the copy and is not a file of the toolkit. A link never is one."""
+    if repository.check_copy.is_symlink():
+        return [repository.check_copy]
+    foreign = []
+    for path in (repository.check_copy / name for name in CHECK_FILES):
+        if os.path.lexists(path) and (path.is_symlink() or not path.is_file()
+                                      or CHECK_OWNER.encode() not in path.read_bytes().splitlines()[:5]):
+            foreign.append(path)
+    return foreign
+
+
 def copy_check(repository: Repository) -> str:
-    """Put the check into the git directory and start it once as a hook would. Returns the problem, if any."""
+    """Put the check into the git directory. Returns the problem, if any."""
     try:
+        if foreign := foreign_check_copy(repository):
+            return f"{foreign[0]} is a link or not a file of ai-toolkit. Move it away and run this again"
         repository.check_copy.mkdir(exist_ok=True)
         for name in CHECK_FILES:
-            shutil.copyfile(Path(__file__).resolve().parent / name, repository.check_copy / name)
-        command = ["python3", "-B", str(repository.check_copy / CHECK_FILES[0]), "--help"]
-        result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, check=False)
+            write_hook(repository.check_copy / name, (Path(__file__).resolve().parent / name).read_text(encoding="utf-8"))
     except OSError as error:
-        return error.strerror or type(error).__name__
-    return "" if result.returncode == 0 else f"python3 ended with {result.returncode}"
+        return f"cannot copy the check: {error.strerror}"
+    return ""
+
+
+def try_check(repository: Repository) -> str:
+    """Start the check the hooks will choose, see _FIND_CHECK. Returns the problem, if any."""
+    installed = TOOLKIT_DATA_DIR / "scripts" / CHECK_FILES[0]
+    check = installed if installed.is_file() else repository.check_copy / CHECK_FILES[0]
+    try:
+        result = subprocess.run(["python3", "-B", str(check), "--help"], stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, check=False,
+                                env=os.environ | {"PYTHON_COLORS": "0"})  # plain text to look for the options in
+    except OSError as error:
+        return f"the check does not run (python3: {error.strerror})"
+    advice = ". Run: ai-toolkit update" if check == installed else ""
+    if result.returncode != 0:
+        return f"the check does not run ({check} ended with {result.returncode}){advice}"
+    if any(option not in result.stdout for option in CHECK_OPTIONS):
+        return f"the check does not fit these hooks ({check} is of another version){advice}"
+    return ""
 
 
 def remove_check_copy(repository: Repository) -> None:
-    for name in CHECK_FILES:
-        (repository.check_copy / name).unlink(missing_ok=True)
-    if repository.check_copy.is_dir() and not any(repository.check_copy.iterdir()):
+    """Delete the files of the toolkit, never anything else and never through a link."""
+    foreign = foreign_check_copy(repository)
+    for path in foreign:
+        print(f"  Kept: {path} (a link or not a file of ai-toolkit)")
+    if repository.check_copy in foreign or not repository.check_copy.is_dir():
+        return
+    for path in (repository.check_copy / name for name in CHECK_FILES):
+        if path not in foreign:
+            path.unlink(missing_ok=True)
+    if not any(repository.check_copy.iterdir()):
         repository.check_copy.rmdir()
 
 
@@ -386,8 +460,8 @@ def install_names_check(target: Path) -> int:
     if not repository.found:
         print(f"  ERROR: {target} is not a git repository with a working tree", file=sys.stderr)
         return 1
-    if problem := copy_check(repository):
-        print(f"  ERROR: the check does not run ({problem}), so no hook was changed", file=sys.stderr)
+    if problem := copy_check(repository) or try_check(repository):
+        print(f"  ERROR: no hook was changed: {problem}", file=sys.stderr)
         return 1
     if not repository.own_hooks:
         print(f"  core.hooksPath or a link points to {repository.hooks}. The check goes in front of the hooks there and does\n"

@@ -17626,7 +17626,7 @@ The pre-commit hook blocks the commit on `1` and on any status it does not know,
 
 The fallback is a block between two markers, and a hook of someone else still runs after it. A hook that cannot take the block, such as a Python script or an older fallback with commands of your own, is refused and stays as it is. So is a `.git/hooks` that is a link, because other repositories may use it.
 
-**Private names.** `ai-toolkit private-names install` adds a second block to the pre-commit and pre-push hooks of any repository, in the directory of `core.hooksPath` when one is set. It refuses names from `~/.softspark/ai-toolkit/private-names` and `.private-names`. Without a list the hook prints `NOT CHECKED` and lets the commit or push through; this is not a pass. In ai-toolkit itself the fallback installer adds the block too, unless the hooks directory is shared. See [Private Names Check](private-names.md).
+**Private names.** `ai-toolkit private-names install` adds a second block to the pre-commit and pre-push hooks of any repository, in the directory of `core.hooksPath` when one is set. It refuses names from `~/.softspark/ai-toolkit/private-names` and `.private-names`. Without a list the hook prints `NOT CHECKED` and lets the commit or push through; this is not a pass. With a list but no check it can run, it blocks. In ai-toolkit itself the fallback installer adds the block too, unless the hooks directory is shared. See [Private Names Check](private-names.md).
 
 ### Stop (session save) — `save-session.sh`
 
@@ -20727,7 +20727,7 @@ title: "Private Names Check"
 category: reference
 service: ai-toolkit
 tags: [private-names, public-repository, git-hooks, core-hookspath, visibility, exit-codes]
-version: "1.1.0"
+version: "1.2.0"
 created: "2026-12-29"
 last_updated: "2026-12-29"
 description: "How ai-toolkit private-names keeps names of private projects, clients, people and hosts out of public repositories: the shared and the project list, exit codes, hooks next to other hooks and core.hooksPath, and how repository visibility is decided."
@@ -20789,6 +20789,10 @@ it with the rest of the toolkit data before it deletes the directory.
 | 2 | The check could not run | blocks | stops with 1 |
 | 3 | `NOT CHECKED`: no names to look for, or a private repository | continues | stops with 3 |
 
+When no check can be started (no installed copy, or no `python3`), a hook decides by the
+lists: with a name in one of them it blocks and says what to run, without any it prints
+`NOT CHECKED` and continues.
+
 Code 3 lets a contributor without a list commit and push. It is not a pass: the
 output says `NOT CHECKED` and why. Report it that way.
 
@@ -20817,9 +20821,15 @@ shares between all repositories. It never changes `core.hooksPath`.
   the copy that `install` puts into `ai-toolkit/` of the git directory. They never run
   one from the working tree, not even in ai-toolkit itself: a branch you check out
   could change it, and it would run at your next commit.
-- `install` starts the check once. When it does not run, no hook is changed and the
-  exit code is 1. When both copies are gone later, the hooks say `NOT CHECKED` and let
-  the commit or push through.
+- An unchanged fallback pre-commit hook of an older version, which can hold such a call,
+  is replaced by the current one. Any other hook that runs
+  `scripts/check_private_names.py` is refused until you take the call out.
+- `install` starts the check the hooks will choose. When that one does not run or is of
+  another version, no hook is changed and the exit code is 1. For the one in
+  `~/.softspark/ai-toolkit/scripts/`, run `ai-toolkit update`.
+- `install` and `remove` write and delete only files of the toolkit in `ai-toolkit/` of
+  the git directory. When a link or a foreign file is in their place, `install` stops
+  with exit code 1 and `remove` leaves it there.
 
 `ai-toolkit install --local` does not turn the check on in other projects. In
 ai-toolkit itself it does, unless the hooks directory is shared; it then prints the
@@ -20848,7 +20858,8 @@ It decides in this order:
 1. `git config ai-toolkit.visibility public` means public, and nobody is asked.
 2. For each remote on github.com it asks `gh`. A push looks only at the remote it
    goes to, the other checks at all of them. One public remote makes the
-   repository public.
+   repository public. A push hook looks at the address git really pushes to, after
+   `insteadOf`, and at the other push addresses of a named remote.
 3. An address that cannot be asked (another host, no `gh`, no access) is private only
    when you declared exactly that address:
    `git config --add ai-toolkit.privateRemote <URL>`, as `git remote get-url --push`
@@ -20866,6 +20877,9 @@ history needs its own review: commits the remote already has are not checked aga
 - Commit messages, branch names, tags, UTF-16 and compressed files are not checked.
 - Only listed names are found. An entry written as one lowercase word (`acmeshop`)
   does not find `acme-shop`.
+- A push skips the commits that the remote-tracking branches have. When a remote fetches
+  from a private address and pushes to a public one, those can hold commits the public
+  one never got. Use two remotes there.
 - `git commit --no-verify` and `git push --no-verify` skip the hooks.
 
 ---

@@ -302,14 +302,70 @@ def test_a_contributor_without_a_list_can_commit_and_push(box: Sandbox) -> None:
         assert "NOT CHECKED" in result.stderr
 
 
-def test_without_the_installed_check_the_hooks_say_not_checked(box: Sandbox) -> None:
+def without_the_check(box: Sandbox) -> None:
+    """Install the hooks, then take away both copies of the check."""
     assert box.install().returncode == 0
-    box.shared_list("Zebra Harbor\n")
     shutil.rmtree(box.data / "scripts")
     shutil.rmtree(box.repo / ".git/ai-toolkit")
+
+
+@pytest.mark.parametrize("text", [None, "", "# none\n\n  # nor here\n"])
+def test_without_the_check_and_without_names_the_hooks_say_not_checked(box: Sandbox, text: str | None) -> None:
+    without_the_check(box)
+    if text is not None:
+        box.shared_list(text)
+        box.write(".private-names", text)
     for result in (box.commit("zebra harbor\n"), box.push()):
         assert result.returncode == 0, result.stderr
         assert "NOT CHECKED" in result.stderr
+
+
+@pytest.mark.parametrize("place", ["shared", "moved", "project"])
+def test_without_the_check_a_list_of_names_blocks(box: Sandbox, place: str) -> None:
+    without_the_check(box)
+    if place == "project":
+        box.write(".private-names", "# ours\n  Zebra Harbor\n")
+    else:
+        box.shared_list("# ours\nZebra Harbor\n")
+    if place == "moved":
+        box.data.parent.rename(box.home / "moved")
+        box.environment["SOFTSPARK_HOME"] = str(box.home / "moved")
+    before = box.git("rev-parse", "HEAD")
+    refused = box.commit("clean\n")
+    assert refused.returncode != 0
+    assert "ai-toolkit private-names install" in refused.stderr and "NOT CHECKED" not in refused.stderr
+    assert box.git("rev-parse", "HEAD") == before
+    box.unchecked_commit("clean again\n")
+    assert box.push().returncode != 0
+    assert box.git("ls-remote", "origin", "refs/heads/main").split()[0] == before
+
+
+def test_without_the_check_a_linked_worktree_uses_the_list_of_the_main_checkout(box: Sandbox) -> None:
+    without_the_check(box)
+    box.write(".private-names", "Zebra Harbor\n")
+    linked = box.repo.parent / "linked"
+    box.git("worktree", "add", "-q", str(linked))
+    command = ("git", "-C", str(linked), "commit", "-q", "--allow-empty", "-m", "change")
+    assert box.execute(*command).returncode != 0
+    (linked / ".private-names").write_text("# none here\n", encoding="utf-8")  # replaces the other one
+    assert box.execute(*command).returncode == 0
+
+
+@pytest.mark.parametrize("names", [None, "Zebra Harbor\n"])
+def test_without_python_only_a_contributor_without_a_list_can_commit(box: Sandbox, names: str | None) -> None:
+    assert box.install().returncode == 0
+    if names:
+        box.shared_list(names)
+    tools = box.home / "tools"
+    tools.mkdir()
+    for tool in ("git", "sh", "cat", "grep", "dirname"):
+        path = shutil.which(tool)
+        assert path
+        (tools / tool).symlink_to(path)
+    box.environment["PATH"] = str(tools)
+    committed = box.commit("clean\n")
+    assert (committed.returncode == 0) is (names is None), committed.stderr
+    assert ("NOT CHECKED" in committed.stderr) is (names is None)
 
 
 def test_a_check_that_cannot_run_blocks(box: Sandbox) -> None:
@@ -332,9 +388,7 @@ def test_the_hooks_never_run_a_check_from_the_working_tree(box: Sandbox) -> None
         shutil.rmtree(directory)
         box.write("notes.md", "seed again\n")
         box.git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "seed again")
-    unchecked = box.commit("last\n")
-    assert unchecked.returncode == 0
-    assert "NOT CHECKED" in unchecked.stderr
+    assert box.commit("last\n").returncode != 0  # there is a list, and nothing that can check it
     assert not (box.home / "ran").exists()
 
 
@@ -354,6 +408,110 @@ def test_install_changes_no_hook_when_the_check_cannot_run(box: Sandbox) -> None
     assert "the check does not run" in result.stderr
     assert not box.hook("pre-commit").exists() and not box.hook("pre-push").exists()
     assert box.execute("git", "config", "ai-toolkit.privateNames").returncode == 1
+
+
+def snapshot(directory: Path) -> dict[str, bytes]:
+    return {str(path.relative_to(directory)): path.read_bytes() for path in directory.rglob("*") if path.is_file()}
+
+
+@pytest.mark.parametrize("names", ["ai-toolkit", "ai-toolkit/check_private_names.py", "ai-toolkit/paths.py"])
+def test_install_and_remove_never_follow_a_link_of_the_check_copy(box: Sandbox, names: str) -> None:
+    """A link into the working tree would let any checked out branch replace the check."""
+    assert box.install().returncode == 0
+    copy, planted = box.repo / ".git" / names, box.repo / "tracked"
+    copy.rename(planted)
+    copy.symlink_to(planted)
+    hooks = snapshot(box.repo / ".git/hooks")
+    before = snapshot(planted) if planted.is_dir() else planted.read_bytes()
+    result = box.install()
+    assert result.returncode == 1
+    assert "link" in result.stderr and "Traceback" not in result.stderr
+    assert snapshot(box.repo / ".git/hooks") == hooks
+    assert box.install("--remove-private-names").returncode == 0
+    assert (snapshot(planted) if planted.is_dir() else planted.read_bytes()) == before
+    assert copy.is_symlink()
+
+
+def test_uninstall_does_not_follow_a_link_of_the_check_copy(box: Sandbox) -> None:
+    assert box.install().returncode == 0
+    planted = box.repo / "tracked"
+    (box.repo / ".git/ai-toolkit").rename(planted)
+    (box.repo / ".git/ai-toolkit").symlink_to(planted)
+    before = snapshot(planted)
+    result = uninstall(box, "--local", "--target", str(box.repo))
+    assert "Traceback" not in result.stderr
+    assert snapshot(planted) == before
+
+
+@pytest.mark.parametrize("name", ["check_private_names.py", "paths.py"])
+def test_a_foreign_file_in_the_place_of_the_check_copy_is_kept(box: Sandbox, name: str) -> None:
+    foreign = box.repo / ".git/ai-toolkit" / name
+    foreign.parent.mkdir()
+    foreign.write_text("mine = True\n", encoding="utf-8")
+    result = box.install()
+    assert result.returncode == 1
+    assert name in result.stderr
+    assert box.install("--remove-private-names").returncode == 0
+    assert snapshot(foreign.parent) == {name: b"mine = True\n"}
+
+
+def test_install_replaces_an_older_copy_without_writing_through_a_hard_link(box: Sandbox) -> None:
+    assert box.install().returncode == 0
+    copy, tracked = box.repo / ".git/ai-toolkit/check_private_names.py", box.repo / "tracked.py"
+    older = copy.read_text(encoding="utf-8") + "# older\n"
+    copy.write_text(older, encoding="utf-8")
+    os.link(copy, tracked)
+    assert box.install().returncode == 0
+    assert copy.read_bytes() == (SCRIPTS / "check_private_names.py").read_bytes()
+    assert tracked.read_text(encoding="utf-8") == older
+
+
+@pytest.mark.parametrize("state", ["broken", "incomplete", "old"])
+def test_install_tries_the_check_the_hooks_will_run(box: Sandbox, state: str) -> None:
+    installed = box.data / "scripts/check_private_names.py"
+    if state == "broken":
+        installed.write_text("raise SystemExit(1)\n", encoding="utf-8")
+    elif state == "incomplete":
+        (box.data / "scripts/paths.py").unlink()
+    else:
+        installed.write_text("print('usage: check_private_names.py [--staged | --pre-push REMOTE]')\n", encoding="utf-8")
+    result = box.install()
+    assert result.returncode == 1
+    assert str(installed) in result.stderr and "ai-toolkit update" in result.stderr
+    assert not box.hook("pre-commit").exists() and not box.hook("pre-push").exists()
+    shutil.copy(SCRIPTS / "check_private_names.py", installed)
+    shutil.copy(SCRIPTS / "paths.py", installed.parent)
+    assert box.install().returncode == 0
+
+
+def test_a_push_to_a_rewritten_address_is_judged_by_where_it_goes(box: Sandbox) -> None:
+    box.shared_list("Zebra Harbor\n")
+    assert box.install().returncode == 0
+    private, public = "https://git.example.com/acme/acme-app", str(box.repo.parent / "remote.git")
+    box.git("config", "ai-toolkit.privateRemote", private)
+    box.git("config", f"url.{public}.insteadOf", private)
+    box.unchecked_commit("zebra harbor\n")
+    refused = box.execute("git", "push", private, "HEAD:refs/heads/new")
+    assert refused.returncode != 0
+    assert "notes.md:1: matches" in refused.stderr
+    box.git("config", "ai-toolkit.privateRemote", public)
+    allowed = box.execute("git", "push", private, "HEAD:refs/heads/new")
+    assert allowed.returncode == 0, allowed.stderr
+    assert "NOT CHECKED" in allowed.stderr
+
+
+def test_a_public_push_address_after_a_private_one_is_checked(box: Sandbox) -> None:
+    """The first push updates the tracking branch, so the second one would find nothing new."""
+    box.shared_list("Zebra Harbor\n")
+    assert box.install().returncode == 0
+    private, public = str(box.repo.parent / "remote.git"), str(box.repo.parent / "public.git")
+    box.git("init", "-q", "--bare", public)
+    box.git("remote", "set-url", "--add", "--push", "origin", private)
+    box.git("remote", "set-url", "--add", "--push", "origin", public)
+    box.git("config", "ai-toolkit.privateRemote", private)
+    box.unchecked_commit("zebra harbor\n")
+    assert box.push().returncode != 0
+    assert box.git("ls-remote", public) == ""
 
 
 # What pushed() reads: every ref of the push, not HEAD.
@@ -606,6 +764,51 @@ def test_an_unchanged_fallback_of_an_older_version_is_replaced_and_removed(box: 
     hook = box.write_hook("pre-commit", LEGACY)
     assert uninstall(box, "--local", "--target", str(box.repo)).returncode == 0
     assert not hook.exists()
+
+
+# What the fallback of main had between 6.10.0 and the installed check.
+TREE_CALL = """# 2. In a repository that carries the private-names check (ai-toolkit itself),
+# refuse a commit that contains a name from the git-ignored .private-names list.
+if [ -f scripts/check_private_names.py ] && [ -f .private-names.example ]; then
+    if ! python3 scripts/check_private_names.py --staged; then
+        echo "ERROR: The private-names check failed (see above)."
+        exit 1
+    fi
+fi
+
+# 3. Run the global"""
+LEGACY_WITH_CALL = LEGACY.replace("# 2. Run the global", TREE_CALL)
+
+
+def plant_a_check(box: Sandbox) -> None:
+    (box.repo / "scripts").mkdir()
+    box.write("scripts/check_private_names.py", f"open({str(box.home / 'ran')!r}, 'w')\nraise SystemExit(1)\n")
+    box.write(".private-names.example", "")
+    box.git("add", ".")
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_the_names_check_replaces_a_fallback_that_runs_the_working_tree(box: Sandbox, shared: bool) -> None:
+    directory = box.global_hooks() if shared else None
+    hook = box.write_hook("pre-commit", LEGACY_WITH_CALL, directory)
+    plant_a_check(box)
+    result = box.install()
+    assert result.returncode == 0, result.stderr
+    assert "scripts/check_private_names.py --staged" not in hook.read_text(encoding="utf-8")
+    committed = box.commit("clean\n")
+    assert committed.returncode == 0, committed.stderr  # a contributor without a list
+    assert "Running pre-commit quality gate" in committed.stderr
+    assert not (box.home / "ran").exists()
+
+
+@pytest.mark.parametrize("text", [LEGACY_WITH_CALL + "echo mine\n",
+                                  "#!/bin/sh\necho mine\npython3 scripts/check_private_names.py --staged\n"])
+def test_a_changed_hook_that_runs_the_working_tree_is_refused(box: Sandbox, text: str) -> None:
+    hook = box.write_hook("pre-commit", text)
+    result = box.install()
+    assert result.returncode == 1
+    assert "REFUSED: .git/hooks/pre-commit" in result.stderr and "working tree" in result.stderr
+    assert hook.read_text(encoding="utf-8") == text
 
 
 @pytest.mark.parametrize("own", ["prefix", "suffix"])
