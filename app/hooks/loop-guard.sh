@@ -11,12 +11,15 @@
 # loops that the /repeat circuit breaker (which only counts FAILURES) misses.
 # Skipped in minimal profile; honours AI_TOOLKIT_DISABLED_HOOKS.
 #
-# Tunables: AI_TOOLKIT_LOOP_WINDOW (default 6), AI_TOOLKIT_LOOP_THRESHOLD (3).
+# Tunables: AI_TOOLKIT_LOOP_WINDOW (default 6), AI_TOOLKIT_LOOP_THRESHOLD (3), else
+# loopGuard.window and loopGuard.threshold in the project's .ai-toolkit/config.json.
 
 # shellcheck source=_profile-check.sh
 source "$(dirname "$0")/_profile-check.sh"
 # shellcheck source=_hook-io.sh
 source "$(dirname "$0")/_hook-io.sh"
+# shellcheck source=_project-settings.sh
+source "$(dirname "$0")/_project-settings.sh"
 
 # shellcheck disable=SC2034  # INPUT is consumed via sourced _hook-io.sh
 INPUT=$(cat)
@@ -40,8 +43,9 @@ STATE_DIR="${HOME}/.softspark/ai-toolkit/sessions"
 mkdir -p "$STATE_DIR" 2>/dev/null || exit 0
 LOG="${STATE_DIR}/${SID}-actions.log"
 
-WINDOW="${AI_TOOLKIT_LOOP_WINDOW:-6}"
-THRESHOLD="${AI_TOOLKIT_LOOP_THRESHOLD:-3}"
+load_project_settings || true
+WINDOW="${AI_TOOLKIT_LOOP_WINDOW:-$(project_setting loopGuard.window 6)}"
+THRESHOLD="${AI_TOOLKIT_LOOP_THRESHOLD:-$(project_setting loopGuard.threshold 3)}"
 
 # Store only a short hash of "tool|identity" — never the raw payload.
 HASH=$(printf '%s|%s' "$TOOL_NAME" "$IDENT" | { shasum -a 256 2>/dev/null || sha256sum 2>/dev/null; } | cut -c1-16)

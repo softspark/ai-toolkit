@@ -83,6 +83,7 @@ EXPECTED_HOOKS = [
     "_guard_state.py",
     "_project-guards.py",
     "_project-guards.sh",
+    "_project-settings.sh",
     "_session-handoff.py",
     "_hook-io.sh",
     "_locate-toolkit.sh",

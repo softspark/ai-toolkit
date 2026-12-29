@@ -172,6 +172,7 @@ HELPER_ASSETS = frozenset(
         "_profile-check.sh",
         "_project-guards.py",
         "_project-guards.sh",
+        "_project-settings.sh",
         "_prompt-intent.py",
         "_search-capability.sh",
         "_session-handoff.py",

@@ -3,7 +3,8 @@
 # Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
 # Source: https://github.com/softspark/ai-toolkit
 #
-# guard-config.sh — Block edits to linter/formatter config files unless explicitly requested.
+# guard-config.sh — Block edits to linter/formatter config files unless explicitly requested,
+# and to the project's toolkit settings, which only the owner changes.
 #
 # Fires on: PreToolUse (Edit|Write|MultiEdit)
 # Exit 2 = block the tool call. Stderr message goes to Claude as feedback.
@@ -44,6 +45,22 @@ case "$BASENAME" in
         fi
         ;;
 esac
+
+# .ai-toolkit/config.json can loosen the gates that judge the agent's own work.
+# Compared without case, as macOS opens the file, and through a linked folder.
+is_project_settings() {
+    local folder
+    [ "$(printf '%s' "$BASENAME" | tr '[:upper:]' '[:lower:]')" = "config.json" ] || return 1
+    for folder in "$(dirname "$FILE_PATH")" "$(cd "$(dirname "$FILE_PATH")" 2>/dev/null && pwd -P)"; do
+        [ "$(basename "$folder" | tr '[:upper:]' '[:lower:]')" = ".ai-toolkit" ] && return 0
+    done
+    return 1
+}
+
+if is_project_settings; then
+    echo "Config file protection: .ai-toolkit/config.json sets the project's gates and toolkit version. Only the owner edits it: show them the change you propose and why." >&2
+    exit 2
+fi
 
 if [ "$BLOCKED" -eq 1 ]; then
     echo "Config file protection: ${BASENAME} is protected. Use explicit instruction to modify config files." >&2

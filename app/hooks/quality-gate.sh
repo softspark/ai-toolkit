@@ -10,7 +10,9 @@
 # only reports the failure. Skipped when TOOLKIT_HOOK_PROFILE=minimal.
 # A missing checker or test runner is a warning (stderr, plus a Claude Code
 # systemMessage on exit 0), never a block.
-# Strict profile also runs mypy. PHPStan remains advisory.
+# Strict profile also runs mypy. PHPStan remains advisory by default.
+# A project sets the mode of each check (off, warn, block) and turns on the
+# toolkit's size gates in .ai-toolkit/config.json.
 
 # shellcheck source=_profile-check.sh
 source "$(dirname "$0")/_profile-check.sh"
@@ -18,6 +20,8 @@ source "$(dirname "$0")/_profile-check.sh"
 source "$(dirname "$0")/_locate-toolkit.sh"
 # shellcheck source=_hook-io.sh
 source "$(dirname "$0")/_hook-io.sh"
+# shellcheck source=_project-settings.sh
+source "$(dirname "$0")/_project-settings.sh"
 
 INPUT=""
 if [ ! -t 0 ]; then
@@ -69,10 +73,12 @@ gate_fail() {
     exit 2
 }
 
-run_required() {
-    local label="$1"
-    local preview_cmd="$2"
-    shift 2
+# run_checked MODE LABEL PREVIEW COMMAND... — MODE is warn or block.
+run_checked() {
+    local mode="$1"
+    local label="$2"
+    local preview_cmd="$3"
+    shift 3
 
     local tmp
     tmp="$(mktemp "${TMPDIR:-/tmp}/ai-toolkit-quality.XXXXXX")"
@@ -81,8 +87,14 @@ run_required() {
     eval "$preview_cmd" <"$tmp"
     rm -f "$tmp"
 
-    if [ $exit_code -ne 0 ]; then
-        gate_fail "$label"
+    [ $exit_code -eq 0 ] || gate_result "$mode" "$label"
+}
+
+gate_result() {
+    if [ "$1" = "warn" ]; then
+        warn_skipped "QUALITY GATE WARNING: $2. Not blocking: this project set the check to warn."
+    else
+        gate_fail "$2"
     fi
 }
 
@@ -108,6 +120,31 @@ require_local_tsc() {
     done
 }
 
+# Paths edited in this session, one per line.
+session_edits() {
+    [ -n "$TOOLKIT_DIR" ] && command -v python3 >/dev/null 2>&1 || return 0
+    python3 "$TOOLKIT_DIR/scripts/session_state.py" list "${SESSION_ARGS[@]}" 2>/dev/null
+}
+
+# The toolkit's file size and line length gates, for files edited in this session.
+# Both are off by default, so a project without a config file never gets here.
+size_gates_for_session_edits() {
+    local edits output status
+    [ -f "$PROJECT_SETTINGS_SCRIPTS/project_gate.py" ] || return 0
+    [ "$(project_setting gates.fileSize.mode off)$(project_setting gates.lineLength.mode off)" != "offoff" ] || return 0
+    edits=$(session_edits)
+    [ -n "$edits" ] || return 0
+    output=$(printf '%s\n' "$edits" | python3 "$PROJECT_SETTINGS_SCRIPTS/project_gate.py" run --files-from - 2>&1)
+    status=$?
+    case "$status" in
+        0) case "$output" in *": warning, "*) warn_skipped "QUALITY GATE WARNING: $output" ;; esac ;;
+        1) echo "$output" >&2; gate_fail "size limits exceeded" ;;
+        # 2: a wrong version or an invalid file, which load_project_settings reported.
+        2) ;;
+        *) warn_skipped "QUALITY GATE SKIPPED: the size gates could not run: $output" ;;
+    esac
+}
+
 cohesion_for_session_edits() {
     # Run cohesion-mapped tests for every path touched this session.
     # Used by projects that ship a test-cohesion-map.json (e.g. ai-toolkit).
@@ -115,8 +152,7 @@ cohesion_for_session_edits() {
     command -v python3 >/dev/null 2>&1 || return 0
 
     local edits
-    edits=$(python3 "$TOOLKIT_DIR/scripts/session_state.py" list \
-        "${SESSION_ARGS[@]}" 2>/dev/null)
+    edits=$(session_edits)
     [ -z "$edits" ] && return 0
 
     # shellcheck disable=SC2206  # word-splitting is intentional, paths have no spaces
@@ -159,6 +195,10 @@ cohesion_for_session_edits() {
     rm -f "$tmp"
 }
 
+if load_project_settings && [ -n "$PROJECT_SETTINGS_PROBLEMS" ]; then
+    warn_skipped "PROJECT SETTINGS: $PROJECT_SETTINGS_PROBLEMS"
+fi
+
 # Cohesion-driven branch (ai-toolkit-style repos): runs ONLY tests mapped to
 # files edited in this session via .claude/test-cohesion-map.json (or the
 # toolkit default at app/hooks/test-cohesion-map.json).
@@ -172,8 +212,18 @@ fi
 # this before the blocking checks so mixed PHP/Dart or PHP/Go projects retain
 # their advisory PHP pass even when the other checker fails.
 if [ -f composer.json ]; then
-    bash "$(dirname "$0")/quality-check.sh" --php-only
+    if [ "$(project_setting gates.phpstan.mode warn)" = "block" ]; then
+        bash "$(dirname "$0")/quality-check.sh" --php-only --blocking
+        case $? in
+            1) gate_fail "PHPStan found errors" ;;
+            3) warn_skipped "QUALITY GATE SKIPPED: PHPStan did not run." ;;
+        esac
+    else
+        bash "$(dirname "$0")/quality-check.sh" --php-only
+    fi
 fi
+
+size_gates_for_session_edits
 
 if [ -f pyproject.toml ] || [ -f setup.py ]; then
     # Lint only what the project itself configured. A bare pyproject.toml
@@ -182,26 +232,34 @@ if [ -f pyproject.toml ] || [ -f setup.py ]; then
     # gate red on findings the project never signed up for (v4.32.0 postmortem:
     # 348 findings in a repo whose ruff rule set lives in a package.json script).
     if [ -f ruff.toml ] || [ -f .ruff.toml ] || grep -qs '^\[tool\.ruff' pyproject.toml; then
-        if require_command ruff; then
-            run_required "ruff found errors" "head -30" ruff check .
+        mode=$(project_setting gates.ruff.mode block)
+        if [ "$mode" != "off" ] && require_command ruff; then
+            run_checked "$mode" "ruff found errors" "head -30" ruff check .
         fi
     fi
-    if [ -d src ] && [ "$PROFILE" = "strict" ]; then
+    mode=$(project_setting gates.mypy.mode profile)
+    if [ "$mode" = "profile" ]; then
+        [ "$PROFILE" = "strict" ] && mode="block" || mode="off"
+    fi
+    if [ -d src ] && [ "$mode" != "off" ]; then
         if require_command mypy; then
-            run_required "mypy found type errors" "tail -5" mypy --strict src/
+            run_checked "$mode" "mypy found type errors" "tail -5" mypy --strict src/
         fi
     fi
 elif [ -f package.json ] && [ -f tsconfig.json ]; then
-    if require_command npx && require_local_tsc; then
-        run_required "TypeScript compilation errors" "tail -10" npx tsc --noEmit
+    mode=$(project_setting gates.typescript.mode block)
+    if [ "$mode" != "off" ] && require_command npx && require_local_tsc; then
+        run_checked "$mode" "TypeScript compilation errors" "tail -10" npx tsc --noEmit
     fi
 elif [ -f pubspec.yaml ]; then
-    if require_command dart; then
-        run_required "Dart analysis issues" "tail -10" dart analyze
+    mode=$(project_setting gates.dart.mode block)
+    if [ "$mode" != "off" ] && require_command dart; then
+        run_checked "$mode" "Dart analysis issues" "tail -10" dart analyze
     fi
 elif [ -f go.mod ]; then
-    if require_command go; then
-        run_required "Go vet issues" "tail -10" go vet ./...
+    mode=$(project_setting gates.go.mode block)
+    if [ "$mode" != "off" ] && require_command go; then
+        run_checked "$mode" "Go vet issues" "tail -10" go vet ./...
     fi
 fi
 

@@ -45,6 +45,8 @@ PLUGIN_SCRIPT_FILES = (
     "claude_antigravity_capability.py",
     "claude_codex_capability.py",
     "paths.py",
+    "project_gate.py",
+    "project_settings.py",
     "secret_column_check.py",
     "session_state.py",
     "test_cohesion.py",

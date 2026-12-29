@@ -132,6 +132,8 @@ HOOK_RUNTIME_SCRIPTS: tuple[str, ...] = (
     "claude_antigravity_capability.py",
     "claude_codex_capability.py",
     "paths.py",
+    "project_gate.py",
+    "project_settings.py",
     "session_state.py",
     "session_token_stats.py",
     "test_cohesion.py",

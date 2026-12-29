@@ -1,0 +1,325 @@
+#!/usr/bin/env bats
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2024-2026 Lukasz Krzemien (biuro@softspark.eu)
+# Source: https://github.com/softspark/ai-toolkit
+#
+# .ai-toolkit/config.json seen from outside: CLI, install, update and hooks.
+# Rules of the file itself: tests/python/test_project_settings.py and test_project_gate.py.
+
+TOOLKIT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
+HOOKS_DIR="$TOOLKIT_DIR/app/hooks"
+CLI="$TOOLKIT_DIR/bin/ai-toolkit.js"
+VERSION="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$TOOLKIT_DIR/package.json")"
+
+setup() {
+    TEST_TMP="$(mktemp -d)"
+    export HOME="$TEST_TMP/home"
+    export AI_TOOLKIT_DIR="$TOOLKIT_DIR"
+    unset AI_TOOLKIT_HOME AI_TOOLKIT_DISABLED_HOOKS AI_TOOLKIT_LOOP_WINDOW AI_TOOLKIT_LOOP_THRESHOLD
+    unset AI_TOOLKIT_PHPSTAN_MEMORY AI_TOOLKIT_HOOK_FORMAT AI_TOOLKIT_HOOK_QUIET AI_TOOLKIT_HOOK_VERBOSE
+    export TOOLKIT_HOOK_PROFILE="standard"
+    PROJECT="$TEST_TMP/project"
+    mkdir -p "$HOME/.softspark/ai-toolkit" "$HOME/.claude" "$PROJECT/.ai-toolkit" "$TEST_TMP/bin"
+    cd "$PROJECT"
+    git init -q
+}
+
+teardown() {
+    cd /
+    rm -rf "$TEST_TMP"
+}
+
+configure() {
+    printf '%s\n' "$1" > "$PROJECT/.ai-toolkit/config.json"
+}
+
+# An executable $1 that logs its arguments and exits $2.
+stub() {
+    printf '#!/usr/bin/env bash\necho "$*" >> "%s/args.log"\nexit %s\n' "$TEST_TMP" "$2" > "$TEST_TMP/bin/$1"
+    chmod +x "$TEST_TMP/bin/$1"
+}
+
+lines() {
+    local i
+    for ((i = 0; i < $2; i++)); do echo "x = $i"; done > "$PROJECT/$1"
+}
+
+edited() {
+    python3 "$TOOLKIT_DIR/scripts/session_state.py" append --tool Edit --path "$PROJECT/$1" --session-id s1
+}
+
+# stdout in $output, stderr in $TEST_TMP/stderr
+stop_gate() {
+    run bash -c "echo '{\"session_id\":\"s1\"}' | PATH='$TEST_TMP/bin:$PATH' bash '$HOOKS_DIR/quality-gate.sh' 2>'$TEST_TMP/stderr'"
+}
+
+guard_config() {
+    run bash -c "echo '{\"tool_input\":{\"file_path\":\"$1\"}}' | bash '$HOOKS_DIR/guard-config.sh'"
+}
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+
+@test "config show: lists values with their source and reason" {
+    configure '{"version":1,"settings":{"files.maxLines":700},"reasons":{"files.maxLines":"Generated forms stay together."}}'
+    AI_TOOLKIT_LOOP_WINDOW=9 run node "$CLI" config show
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"700  (project, default 500)"* ]]
+    [[ "$output" == *"loosened: Generated forms stay together."* ]]
+    [[ "$output" == *"9  (environment AI_TOOLKIT_LOOP_WINDOW, default 6)"* ]]
+    [[ "$output" == *"120  (default)"* ]]
+}
+
+@test "config show --json: is machine-readable and reports problems with exit 2" {
+    configure '{"version":1,"toolkit":"0.0.1"}'
+    run node "$CLI" config show --json
+    [ "$status" -eq 2 ]
+    printf '%s' "$output" | python3 -c '
+import json, sys
+data = json.load(sys.stdin)
+assert data["toolkit"]["pinned"] == "0.0.1" and len(data["problems"]) == 1
+assert {"key", "value", "source", "default", "loosened", "reason", "description"} == set(data["settings"][0])
+'
+}
+
+@test "config get: prints one value, and fails on an invalid file or an unknown key" {
+    run node "$CLI" config get files.maxLines
+    [ "$status" -eq 0 ]
+    [ "$output" = "500" ]
+    run node "$CLI" config get files.nothing
+    [ "$status" -eq 2 ]
+    configure '{"version":1,"settings":{"files.maxLines":0}}'
+    run node "$CLI" config get files.maxLines
+    [ "$status" -eq 2 ]
+}
+
+@test "config check and validate: cover the settings file without .softspark-toolkit.json" {
+    run node "$CLI" config check
+    [ "$status" -eq 2 ]
+    configure "{\"version\":1,\"toolkit\":\"$VERSION\"}"
+    run node "$CLI" config check
+    [ "$status" -eq 0 ]
+    run node "$CLI" config validate
+    [ "$status" -eq 0 ]
+    configure '{"version":1,"toolkit":"0.0.1"}'
+    run node "$CLI" config check
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"pins ai-toolkit 0.0.1"* ]]
+    run node "$CLI" config validate
+    [ "$status" -eq 1 ]
+}
+
+@test "config validate: names fields of .softspark-toolkit.json that have no effect" {
+    echo '{"agents":{"disabled":["data-analyst"]}}' > .softspark-toolkit.json
+    run node "$CLI" config validate
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"'agents' has no effect"* ]]
+    [[ "$output" != *"'overrides' has no effect"* ]]
+}
+
+@test "gate run: exit code reaches the shell through the CLI" {
+    lines big.py 11
+    configure '{"version":1,"settings":{"files.maxLines":10,"gates.fileSize.mode":"block"}}'
+    run node "$CLI" gate run
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"big.py: 11 lines, limit 10"* ]]
+    configure '{"version":1,"settings":{"nope":1}}'
+    run node "$CLI" gate run
+    [ "$status" -eq 2 ]
+}
+
+# ---------------------------------------------------------------------------
+# Install and update
+# ---------------------------------------------------------------------------
+
+@test "install --local: another pinned version stops before anything is written" {
+    configure '{"version":1,"toolkit":"0.0.1"}'
+    run python3 "$TOOLKIT_DIR/scripts/install.py" --local --no-global
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Nothing installed in this project"* ]]
+    [ ! -e .claude ]
+    [ ! -e "$HOME/.softspark/ai-toolkit/projects.json" ]
+}
+
+@test "install --local: the pinned version installs and leaves the settings file alone" {
+    configure "{\"version\":1,\"toolkit\":\"$VERSION\"}"
+    cp .ai-toolkit/config.json "$TEST_TMP/before.json"
+    run python3 "$TOOLKIT_DIR/scripts/install.py" --local --no-global
+    [ "$status" -eq 0 ]
+    [ -d .claude ]
+    cmp .ai-toolkit/config.json "$TEST_TMP/before.json"
+}
+
+@test "update_projects: skips a project that pins another version without failing" {
+    python3 "$TOOLKIT_DIR/scripts/install.py" --local --no-global >/dev/null
+    configure '{"version":1,"toolkit":"0.0.1"}'
+    mv .claude "$TEST_TMP/claude-before"
+    run python3 "$TOOLKIT_DIR/scripts/update_projects.py"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Skipped: This project pins ai-toolkit 0.0.1"* ]]
+    [[ "$output" == *"Updated: 0/1 projects (1 skipped, other version pinned)"* ]]
+    [ ! -e .claude ]
+}
+
+# ---------------------------------------------------------------------------
+# Hooks
+# ---------------------------------------------------------------------------
+
+@test "quality-gate: an oversized file edited in the session blocks the stop" {
+    lines big.py 11
+    lines other.py 11
+    edited big.py
+    configure '{"version":1,"settings":{"files.maxLines":10,"gates.fileSize.mode":"block"}}'
+    stop_gate
+    [ "$status" -eq 2 ]
+    grep -q "big.py: 11 lines, limit 10" "$TEST_TMP/stderr"
+    run grep -q "other.py" "$TEST_TMP/stderr"
+    [ "$status" -eq 1 ]
+}
+
+@test "quality-gate: a size gate set to warn reaches the user and does not block" {
+    lines big.py 11
+    edited big.py
+    configure '{"version":1,"settings":{"files.maxLines":10,"gates.fileSize.mode":"warn"}}'
+    stop_gate
+    [ "$status" -eq 0 ]
+    [[ "$output" == *systemMessage*"big.py: 11 lines"* ]]
+}
+
+@test "quality-gate: without a settings file a huge file passes in silence" {
+    lines big.py 2000
+    edited big.py
+    stop_gate
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    [ ! -s "$TEST_TMP/stderr" ]
+}
+
+@test "quality-gate: ruff follows its mode" {
+    stub ruff 1
+    touch ruff.toml setup.py
+    stop_gate
+    [ "$status" -eq 2 ]
+    configure '{"version":1,"settings":{"gates.ruff.mode":"warn"},"reasons":{"gates.ruff.mode":"Old findings are cleaned up first."}}'
+    stop_gate
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"QUALITY GATE WARNING: ruff found errors"* ]]
+    rm "$TEST_TMP/args.log"
+    configure '{"version":1,"settings":{"gates.ruff.mode":"off"},"reasons":{"gates.ruff.mode":"Ruff runs in its own CI job here."}}'
+    stop_gate
+    [ "$status" -eq 0 ]
+    [ ! -e "$TEST_TMP/args.log" ]
+}
+
+@test "quality-gate: mypy can block outside the strict profile" {
+    stub mypy 1
+    touch setup.py
+    mkdir src
+    stop_gate
+    [ "$status" -eq 0 ]
+    [ ! -e "$TEST_TMP/args.log" ]
+    configure '{"version":1,"settings":{"gates.mypy.mode":"block"}}'
+    stop_gate
+    [ "$status" -eq 2 ]
+}
+
+@test "quality-gate: PHPStan blocks only when the project says so, with its memory limit" {
+    touch composer.json
+    mkdir -p vendor/bin
+    stub phpstan 1
+    cp "$TEST_TMP/bin/phpstan" vendor/bin/phpstan
+    stop_gate
+    [ "$status" -eq 0 ]
+    configure '{"version":1,"settings":{"gates.phpstan.mode":"block","phpstan.memory":"2G"}}'
+    stop_gate
+    [ "$status" -eq 2 ]
+    grep -q "PHPStan found errors" "$TEST_TMP/stderr"
+    tail -1 "$TEST_TMP/args.log" | grep -q -- "--memory-limit=2G"
+}
+
+@test "quality-gate: an invalid file keeps the default gates and says so" {
+    stub ruff 1
+    touch ruff.toml setup.py
+    configure '{"version":1,"settings":{"gates.ruff.mode":"off"}}'
+    stop_gate
+    [ "$status" -eq 2 ]
+    grep -q "PROJECT SETTINGS: .*loosens the toolkit default" "$TEST_TMP/stderr"
+}
+
+@test "quality-check --blocking: warn lets a commit through and off is a skip" {
+    stub ruff 1
+    touch ruff.toml setup.py
+    configure '{"version":1,"settings":{"gates.ruff.mode":"warn"},"reasons":{"gates.ruff.mode":"Old findings are cleaned up first."}}'
+    PATH="$TEST_TMP/bin:$PATH" run bash "$HOOKS_DIR/quality-check.sh" --blocking
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"ruff: FAILED"*"not blocking"* ]]
+    configure '{"version":1,"settings":{"gates.ruff.mode":"off"},"reasons":{"gates.ruff.mode":"Ruff runs in its own CI job here."}}'
+    PATH="$TEST_TMP/bin:$PATH" run bash "$HOOKS_DIR/quality-check.sh" --blocking
+    [ "$status" -eq 3 ]
+}
+
+@test "quality-check --blocking: PHPStan's default mode written out does not free commits" {
+    touch composer.json
+    mkdir -p vendor/bin
+    stub phpstan 1
+    cp "$TEST_TMP/bin/phpstan" vendor/bin/phpstan
+    configure '{"version":1,"settings":{"gates.phpstan.mode":"warn"}}'
+    run bash "$HOOKS_DIR/quality-check.sh" --blocking
+    [ "$status" -eq 1 ]
+}
+
+@test "loop-guard: takes the threshold of the project" {
+    configure '{"version":1,"settings":{"loopGuard.threshold":2}}'
+    local input='{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"make same"}}'
+    for _ in 1 2; do
+        run bash -c "echo '$input' | AI_TOOLKIT_HOOK_FORMAT=json bash '$HOOKS_DIR/loop-guard.sh'"
+    done
+    [[ "$output" == *"repeated 2x"* ]]
+}
+
+@test "session-start: names another pinned version, and is silent when it matches" {
+    configure '{"version":1,"toolkit":"0.0.1"}'
+    run bash -c "echo '{}' | bash '$HOOKS_DIR/session-start.sh'"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"This project pins ai-toolkit 0.0.1"* ]]
+    configure "{\"version\":1,\"toolkit\":\"$VERSION\"}"
+    run bash -c "echo '{}' | bash '$HOOKS_DIR/session-start.sh'"
+    [[ "$output" != *"pins ai-toolkit"* ]]
+}
+
+@test "deployed hooks: read the settings and the installed version without the package" {
+    local runtime="$HOME/.softspark/ai-toolkit"
+    mkdir -p "$runtime/hooks" "$runtime/scripts"
+    cp "$HOOKS_DIR"/*.sh "$runtime/hooks/"
+    python3 -c '
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1] + "/scripts")
+from install_steps.hooks import _copy_hook_runtime_scripts
+_copy_hook_runtime_scripts(Path(sys.argv[2]))' "$TOOLKIT_DIR" "$runtime/scripts"
+    echo '{"installed_version":"1.2.3"}' > "$runtime/state.json"
+    configure '{"version":1,"toolkit":"1.2.3","settings":{"files.maxLines":10,"gates.fileSize.mode":"block"}}'
+    lines big.py 11
+    edited big.py
+    HOOKS_DIR="$runtime/hooks"
+    stop_gate
+    [ "$status" -eq 2 ]
+    grep -q "big.py: 11 lines, limit 10" "$TEST_TMP/stderr"
+    run grep -q "pins ai-toolkit" "$TEST_TMP/stderr"
+    [ "$status" -eq 1 ]
+}
+
+@test "guard-config: blocks the settings file, also by other spellings, and nothing else" {
+    ln -s .ai-toolkit "$PROJECT/linked"
+    local path
+    for path in "$PROJECT/.ai-toolkit/config.json" ".ai-toolkit/config.json" "$PROJECT/.AI-Toolkit/Config.json" \
+        "$PROJECT/linked/config.json" "$PROJECT/.ai-toolkit/./config.json"; do
+        guard_config "$path"
+        [ "$status" -eq 2 ] || { echo "not blocked: $path"; return 1; }
+    done
+    for path in "$PROJECT/.ai-toolkit/autonomous.json" "$PROJECT/config.json"; do
+        guard_config "$path"
+        [ "$status" -eq 0 ] || { echo "blocked: $path"; return 1; }
+    done
+}

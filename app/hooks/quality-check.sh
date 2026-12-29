@@ -12,8 +12,9 @@
 #   (default)   Advisory, for the Stop hook. Surfaces the first 15 lines of the
 #               checker output and always exits 0: it must not block Claude from
 #               returning a response. The checker's status is dropped on purpose.
-#   --php-only  Advisory PHP pass delegated by quality-gate. Retains the normal
-#               Python/TypeScript precedence but never falls back to Dart/Go.
+#   --php-only  PHP pass delegated by quality-gate, advisory unless --blocking is
+#               given too. Retains the normal Python/TypeScript precedence but
+#               never falls back to Dart/Go.
 #   --blocking  Gate, for the git pre-commit hook. Exit codes:
 #                 0  the checker ran and passed
 #                 1  the checker failed or crashed (its name and exit code are printed)
@@ -21,17 +22,22 @@
 #                    configured, or hook disabled. The reason is printed as
 #                    "skipped (reason)". A skip is never a pass.
 #
+# A project's .ai-toolkit/config.json may set the mode of a check: "off" skips it,
+# and "warn" lets the commit through after a failure (for PHPStan only "off" does).
+#
 # Env:
 #   AI_TOOLKIT_PHPSTAN_MEMORY  --memory-limit for host PHPStan (default 1G). The
 #                              host php.ini default (128M) crashes parallel workers.
+#                              Overrides phpstan.memory of the project.
 
 BLOCKING=0
 PHP_ONLY=0
-if [ "${1:-}" = "--blocking" ]; then
-    BLOCKING=1
-elif [ "${1:-}" = "--php-only" ]; then
-    PHP_ONLY=1
-fi
+for arg in "$@"; do
+    case "$arg" in
+        --blocking) BLOCKING=1 ;;
+        --php-only) PHP_ONLY=1 ;;
+    esac
+done
 
 if [ "$BLOCKING" -eq 1 ]; then
     # _profile-check.sh ends the shell to skip. Probe it in a subshell so a
@@ -45,6 +51,8 @@ fi
 
 # shellcheck source=_profile-check.sh
 source "$(dirname "$0")/_profile-check.sh"
+# shellcheck source=_project-settings.sh
+source "$(dirname "$0")/_project-settings.sh"
 
 # The gate already owns Python/TypeScript checks. Preserve their precedence
 # over PHP, including bare Python projects that did not configure Ruff.
@@ -103,12 +111,27 @@ show_output() {
     fi
 }
 
-# run_checker <label> <crash-regex|""> <command> [args...]
+checker_failed() {
+    [ "$1" = "warn" ] || exit 1
+    say "not blocking: this project set the check to warn"
+    exit 0
+}
+
+# run_checker <setting> <label> <crash-regex|""> <command> [args...]
 # Advisory: prints the first 15 lines and returns. Blocking: exits the script
 # with 0 (passed), 1 (failed or crashed) or 3 (could not run).
 run_checker() {
-    local label="$1" crash_re="$2"
-    shift 2
+    local setting="$1" label="$2" crash_re="$3" mode
+    shift 3
+
+    mode=$(project_setting "$setting" block)
+    # "warn" is PHPStan's default and is about the end of a turn: commits stay blocked.
+    [ "$setting:$mode" = "gates.phpstan.mode:warn" ] && mode="block"
+    if [ "$mode" = "off" ]; then
+        [ "$BLOCKING" -eq 1 ] || return 0
+        say "$label: skipped ($setting is off in .ai-toolkit/config.json)"
+        exit 3
+    fi
 
     if [ "$BLOCKING" -eq 0 ]; then
         "$@" 2>&1 | head -15
@@ -132,18 +155,22 @@ run_checker() {
         show_output "$out"
         rm -f "$out"
         say "$label: FAILED (exit $rc)"
-        exit 1
+        checker_failed "$mode"
     fi
     if [ -n "$crash_re" ] && grep -Eq "$crash_re" "$out"; then
         show_output "$out"
         rm -f "$out"
         say "$label: FAILED (crash reported in the output, although the exit code was 0)"
-        exit 1
+        checker_failed "$mode"
     fi
     rm -f "$out"
     say "$label: passed"
     exit 0
 }
+
+if load_project_settings && [ "$BLOCKING" -eq 1 ] && [ -n "$PROJECT_SETTINGS_PROBLEMS" ]; then
+    say "$PROJECT_SETTINGS_PROBLEMS"
+fi
 
 if [ -f pyproject.toml ] || [ -f setup.py ]; then
     # Gate only on what the project configured: a bare pyproject.toml says
@@ -154,25 +181,25 @@ if [ -f pyproject.toml ] || [ -f setup.py ]; then
         say "ruff: skipped (not configured: no ruff.toml, .ruff.toml or [tool.ruff] in pyproject.toml)"
         exit 3
     fi
-    run_checker "ruff" "" ruff check .
+    run_checker gates.ruff.mode "ruff" "" ruff check .
 elif [ -f package.json ] && [ -f tsconfig.json ]; then
     if ! has_local_tsc; then
         say "tsc: skipped (not installed in this project: no node_modules/.bin/tsc)"
         [ "$BLOCKING" -eq 1 ] && exit 3
         exit 0
     fi
-    run_checker "tsc" "" npx tsc --noEmit
+    run_checker gates.typescript.mode "tsc" "" npx tsc --noEmit
 elif [ -f composer.json ] && { PHPSTAN_TARGET="$(phpstan_make_target)" || [ -f vendor/bin/phpstan ]; }; then
     if [ -n "$PHPSTAN_TARGET" ]; then
-        run_checker "PHPStan (make $PHPSTAN_TARGET)" "$PHPSTAN_CRASH_RE" make -s "$PHPSTAN_TARGET"
+        run_checker gates.phpstan.mode "PHPStan (make $PHPSTAN_TARGET)" "$PHPSTAN_CRASH_RE" make -s "$PHPSTAN_TARGET"
     else
-        run_checker "PHPStan" "$PHPSTAN_CRASH_RE" \
-            vendor/bin/phpstan analyse "--memory-limit=${AI_TOOLKIT_PHPSTAN_MEMORY:-1G}"
+        run_checker gates.phpstan.mode "PHPStan" "$PHPSTAN_CRASH_RE" \
+            vendor/bin/phpstan analyse "--memory-limit=${AI_TOOLKIT_PHPSTAN_MEMORY:-$(project_setting phpstan.memory 1G)}"
     fi
 elif [ "$PHP_ONLY" -eq 0 ] && [ -f pubspec.yaml ]; then
-    run_checker "dart analyze" "" dart analyze
+    run_checker gates.dart.mode "dart analyze" "" dart analyze
 elif [ "$PHP_ONLY" -eq 0 ] && [ -f go.mod ]; then
-    run_checker "go vet" "" go vet ./...
+    run_checker gates.go.mode "go vet" "" go vet ./...
 fi
 
 if [ "$BLOCKING" -eq 1 ]; then

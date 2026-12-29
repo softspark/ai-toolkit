@@ -14,6 +14,8 @@ source "$(dirname "$0")/_locate-toolkit.sh"
 source "$(dirname "$0")/_session-paths.sh"
 # shellcheck source=_hook-io.sh
 source "$(dirname "$0")/_hook-io.sh"
+# shellcheck source=_project-settings.sh
+source "$(dirname "$0")/_project-settings.sh"
 
 emit_context() {
     [ "${AI_TOOLKIT_HOOK_QUIET:-0}" = "1" ] && return 0
@@ -79,6 +81,12 @@ if [ -n "$VERSION_MSG" ]; then
     elif command -v powershell.exe >/dev/null 2>&1; then
         powershell.exe -Command "[void](New-Object -ComObject WScript.Shell).Popup('$VERSION_MSG_SAFE',5,'ai-toolkit',64)" 2>/dev/null &
     fi
+fi
+
+# 2a. Another toolkit version than the project pins, or invalid project settings.
+# Always shown unless quiet: the gates of this session may not be the project's.
+if load_project_settings && [ -n "$PROJECT_SETTINGS_PROBLEMS" ] && [ "${AI_TOOLKIT_HOOK_QUIET:-0}" != "1" ]; then
+    printf 'AI Toolkit project settings: %s\n' "$PROJECT_SETTINGS_PROBLEMS"
 fi
 
 # 3. Load session context (if available)
