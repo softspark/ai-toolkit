@@ -11486,7 +11486,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.8.0"
+version: "1.9.0"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -11612,17 +11612,21 @@ any branch. After a `case` with a plain `*)` branch the earlier value is not cou
 **Which directory a command runs in.** A `cd` that may not have run or may have
 failed leaves both directories to check until the end of the line: after
 `x && cd dir; git commit`, after `||`, a branch, a loop or a function body, and
-when a program ran before it in the line (`git fetch; cd dir; git commit`). Write
+when a program ran before it in the line (`git fetch; cd dir; git commit`) or it has
+a redirection, which may fail (`cd dir 2>/dev/null; git commit`). Write
 `cd dir && git commit` or `cd dir || exit 1` to leave one. A `cd` to an existing
 directory at the start of the line counts as done.
 
-**Values that count as unknown.** Some values are not followed. Where such a value is
-the program, the subcommand or an argument of a command that a rule names, the
-rule applies as if it matched; anywhere else it changes nothing. Unknown are:
+**Values that count as unknown.** Some values are not followed. Where such a value
+stands anywhere in a command that a rule names, also inside a word or as the value
+of an option, the rule applies as if it matched: without quotes the value may be
+several words. In front of the program that `sudo`, `env`, `ssh`, `docker exec` or
+another wrapper starts, any program may run, so every rule applies. In other
+commands an unknown value changes nothing. Unknown are:
 
-- an array after an assignment to one element (`C[1]=x`, `C=([2]=x)`,
-  `declare C[1]=x`, `unset 'C[1]'`), and after `declare -a C=(…)`;
-- an element with any index but a plain number (`${C[$i]}`, `${C[-1]}`); for a
+- an array after any change but `C=(…)` and `C+=(…)`: `C[1]=x`, `C=([2]=x)`,
+  `C=x`, `C+=x`, `declare C[1]=x`, `unset 'C[1]'`, and after `declare -a C=(…)`;
+- an element with any index but a plain number (`${C[$i]}`, `${C[-1]}`, `${C[010]}`); for a
   number both the element bash and the one zsh takes are checked;
 - a variable that a loop still changes after four different results, as in
   `for i in …; do T=${T}x; done`. The number of passes is not counted.
@@ -11637,6 +11641,7 @@ outcomes and pass the rest. It denies a command line, with the reason, when:
 
 - the values and directories left open allow more than 256 combinations;
 - the check takes longer than 3 seconds, so it ends before an editor stops the hook;
+- the tool call is longer than 1,000,000 bytes. This holds in every project;
 - a loop still changes the directory after four different results. Use a
   subshell in the loop: `(cd "$d" && …)`;
 - a directory or the text for `eval` or `bash -c` holds an unknown value;
