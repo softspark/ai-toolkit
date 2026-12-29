@@ -54,6 +54,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   256 ways, takes longer than 3 seconds to check or has a separator in an array index is denied,
   not checked in part. What the rules still miss is listed in
   `kb/procedures/sop-project-guard-rules.md`.
+- **An argument the guard cannot resolve now counts as a match.** `f() { make $1; }; f release`,
+  `make "$TARGET"`, `make $(cat target)` and `make {build,release}` passed a rule for
+  `make release`, because the guard compared the text as written. A value set earlier in the
+  line is still filled in. In quotes a value is one word, so `make build VERSION="$V"` stays
+  allowed, while `make build VERSION=$V` is stopped: without quotes the value may be several words. This
+  can ask or deny where a line was allowed before.
 - **The guards decide on a very long command in seconds.** Before, bash needed 8 seconds for
   20,000 lines and minutes for 100,000, long enough for an editor to stop the hook. A shell
   command of more than 1,000,000 bytes is denied, in projects without rules too. The limit

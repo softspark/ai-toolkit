@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.10.0"
+version: "1.11.0"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -124,7 +124,7 @@ earlier value: after `T=build; if …; then T=deploy; make $T` the target is
 a rule is enough: after an `if`, `case`, loop or function body, and after
 `x && T=…` or `x || T=…` once the chain has ended. No value at all is one of the
 possibilities, so `if …; then B=feat; fi; git push origin $B` counts as a push to
-any branch. After a `case` with a plain `*)` branch the earlier value is not counted.
+any branch, and `if …; then T=build; fi; make $T` may be any target. After a `case` with a plain `*)` branch the earlier value is not counted.
 
 **Which directory a command runs in.** A `cd` that may not have run or may have
 failed leaves both directories to check until the end of the line: after
@@ -133,6 +133,37 @@ when a program ran before it in the line (`git fetch; cd dir; git commit`) or it
 a redirection, which may fail (`cd dir 2>/dev/null; git commit`). Write
 `cd dir && git commit` or `cd dir || exit 1` to leave one. A `cd` to an existing
 directory at the start of the line counts as done.
+
+**An argument the guard cannot resolve counts as a match.** A value set earlier in
+the same line is filled in: `T=build; make $T` is `make build`. Anything else the
+shell would still replace may be what the rule names. That covers a function
+parameter, a variable that this line does not set, `$(…)` or backticks whose output
+is not known, `${T/x/y}` and similar forms, and a list in braces:
+
+| Command, with a rule for `make release` | Result |
+|---|---|
+| `f() { make $1; }; f release`, `make "$TARGET"`, `make $(cat target)`, `make {build,release}` | rule applies |
+| `make ${TARGET:-build}` | rule applies: `TARGET` may be set in the session |
+| `make -j$(nproc) build`, `make build VERSION=$V` | rule applies: without quotes the value may be several words |
+| `make -j"$(nproc)" build`, `make build VERSION="$V"`, `make "qa-$NAME"` | allowed: one word, and it cannot be `release` |
+| `make '$TARGET'`, `make "{build,release}"`, `make {1..3}` | allowed: text, or numbers only |
+
+So write a value out, set it in the same line, or put it in quotes. `"$@"` and
+`"${LIST[@]}"` are several words in quotes too. The subcommand after `git` and `docker`
+still decides: `git log $REF` is no `git stash drop`, `git $COMMAND` may be one. A rule
+whose words may come after other arguments has no such limit: with a rule for
+`npm publish`, `npm install $PACKAGE` counts, in quotes too.
+
+The conditions of the rule must still hold:
+
+- `branch`: a push goes to any branch when an unresolved value is the branch, the
+  subcommand, or stands anywhere without quotes. `git push origin "feat/$T"` is a push to
+  `feat/…`, `git push "$REMOTE" feat` one to `feat`, and `$(…)` as the branch is taken to be the
+  current one. For other commands the branch that is checked out counts;
+- `sql`: a value without quotes counts as a change; for the rest see
+  [below](#sql-that-changes-data);
+- `contains`: holds, because the value may be any text;
+- `host`, `container`, `checkout`: compared as before.
 
 **Values that count as unknown.** Some values are not followed. Where such a value
 stands anywhere in a command that a rule names, also inside a word or as the value
@@ -285,7 +316,8 @@ remove the rule.
 values, quoted names and comments, and looks for changing statements (`UPDATE`,
 `DELETE`, `INSERT`, DDL, `COPY ... FROM`, `DO`, `CALL` and similar).
 `WHERE action = 'DELETE'` is a read. SQL the guard cannot see counts as a
-change: `-f file.sql`, `\i`, an unresolved `$SQL`, or the output of another
+change: `-f file.sql`, `\i`, an unresolved `$SQL`, any argument with an unresolved value
+outside quotes (`psql $DATABASE -c …`; write `"$DATABASE"`), or the output of another
 program. Pass such a query with `-c` or `< query.sql` to have it read. A read
 that calls a function with side effects (`SELECT setval(...)`) is not noticed,
 and `SELECT ... FOR UPDATE` counts as a change.
@@ -402,7 +434,8 @@ lifted from the conversation: the owner runs the command, or changes the rule.
    `request.subtype` `can_use_tool`, the tool, its input and the reason as
    `decision_reason`, and waits for the matching `control_response` with
    `behavior` `allow` (plus `updatedInput`) or `deny` (plus `message`).
-4. Only the owner's answer may allow the call. Without that channel Claude Code
+4. Only the owner's answer may allow the call, given on the card or earlier with
+   Allow always. Without that channel Claude Code
    denies the call itself, also with `bypassPermissions`, so an older Dispatch
    fails closed (seen on Claude Code 2.1.353).
 
@@ -415,8 +448,13 @@ On the Dispatch side (Dispatch's own docs are the reference):
   with `decision_reason_hook_event` `PreToolUse` with an immediate `deny`, with
   no card.
 - The card shows the rule ids, the reason, the tool and the exact command or
-  path, with Allow once and Deny. Deny returns the hook's reason as `message`.
-  Only the owner can answer; a session or the supervisor cannot.
+  path, with Allow once, Allow always and Deny. Deny returns the hook's reason as
+  `message`. Only the owner can answer; a session or the supervisor cannot.
+- Allow always holds for the whole project, until the owner takes it back in the
+  settings of Dispatch. The rule in `.claude/guards.json` does not change: the hook still
+  returns `ask`, and other clients still show their own prompt. It is never offered for
+  the rule about the rule file itself (`guard-files`, section 4), so each such change
+  needs its own answer. A `deny` rule shows no card, so nothing can allow it this way.
 - There is no timeout. Stopping the session, restarting Dispatch or ending the
   turn closes the card, and the call is never allowed. Claude Code also denies a
   request that arrives after the turn's result.
@@ -439,9 +477,17 @@ misses:
 - another program in the place of make: a changed `PATH`, a function or alias
   from the shell profile, or a sourced file that sets `MAKEFLAGS`;
 - code passed to an interpreter (`python3 -c "..."`) or downloaded and run;
-- names it cannot know before the command runs: the output of most `$(...)` and
-  variables set elsewhere. In `git push origin "$(...)"` the output is taken to be the
-  current branch;
+- a program name it cannot know before the command runs: `$TOOL release`, `{make,release}`,
+  `f() { "$@"; }; f make release`, also behind a wrapper (`env $X make release`). Only
+  arguments count as a match when they are not known;
+- a push whose branch comes from `$(...)` and is not the current one:
+  `git push origin "$(...)"` is checked as a push of the current branch;
+- the directory in `cd "$DIR"` or `git -C "$DIR"`. The guard keeps the directory it knows,
+  so `branch` and `checkout` are checked there;
+- a host or container in a variable (`ssh "$HOST" …`), which matches no `host` or
+  `container` pattern;
+- words that come from a pattern for file names (`make rel*`) or that `xargs` gets from a
+  program or an unknown source (`printenv T | xargs make`);
 - `printf` number and width formats, and arithmetic. `${x#a}`, `${x%a}` and `${x:-a}` are read;
 - a branch moved without `git switch` or `git checkout` (`git branch -M main`,
   `git symbolic-ref`), and push settings given inline (`git -c remote.x.push=…`);
@@ -465,27 +511,36 @@ must hold against more than a mistake.
 ### Known ways past a rule
 
 The shell runs `make release` in each of these lines and a rule for it stays silent.
-They fall into four classes:
+They fall into four classes. Arguments that are not known (`f() { make $1; }; f release`) are
+not among them, they count as a match.
 
-1. **A value the guard leaves as it is written.** It is compared as text, not taken as
-   unknown: function arguments (`f() { make $1; }; f release`), variables set after a
-   function's definition, `set -- release; make $1`, `${T/x/r}`, `${T:1}`, `${T^^}`,
-   `${!T}`, brace lists (`make {build,release}`), `read T <<< release; make $T`, and
-   `mapfile` with `"${C[@]}"`.
+1. **A program name the guard leaves as it is written.** `f() { $1 release; }; f make`,
+   `f() { "$@"; }; f make release`, `f() { env $1 release; }; f make`, and in bash
+   `{make,release}`. Commands start with a variable far more often than a rule is meant, so
+   counting them would ask all the time.
 2. **A known value that is out of date.** A builtin writes the variable and the guard
    keeps the earlier value: `T=build; printf -v T release; make $T`, the same with
-   `read T`. In bash also `readonly T=release; T=build; make $T` on separate lines, where the
+   `read T`. A function sees the value from its definition:
+   `T=build; f() { make $T; }; T=release; f`, and in `bash -c '…' x build` also `$1` after
+   `set -- release` or in a function. In bash also `readonly T=release; T=build; make $T` on separate lines, where the
    second assignment fails.
-3. **Single constructs.** A changed `IFS` (`IFS=,; C=make,release; $C`), forms only zsh
+3. **Single constructs.** A changed `IFS` (`IFS=,; C=make,release; $C`,
+   `T=buildxrelease; IFS=x; make $T`), forms only zsh
    has (`repeat 2 make release`, `noglob make release`), all but the first directory in
    `for d in a b; do git -C $d commit; done` (with `(cd "$d" && git commit)` in the loop
-   every directory is checked), and a runner whose own subcommand is an unknown value
+   every directory is checked), all but the first remote in `for r in origin backup; do git push $r; done`,
+   because the loop is read once with all its values, and a runner whose own subcommand is an unknown value
    (`C[1]='run make release'; uv ${C[1]}`): `uv run` and the like are recognised
    by their literal words.
 4. **What the command line does not show.** Scripts, makefiles, code for an interpreter,
    aliases and functions from the shell profile.
 
 ### Questions that were not needed
+
+A command with an unresolved argument may be harmless, and the rule still applies:
+`make $T` with `T=build` set in an earlier call, or `npm pack --pack-destination $DIR` with a
+rule for `npm publish`. A written value always avoids that; quotes do when the one word cannot
+complete what the rule names.
 
 A redirection may fail, and then a block does not run: after
 `{ cd other; } <input && git commit` the guard still counts the first repository,
