@@ -53,6 +53,7 @@ and the `Stop` marker gone from that page. The two version changes, Claude Code
 
 No generator, skill or template changed. The registry entries of the five tools with
 a new version are updated. The documentation part of the snapshot
-(`ecosystem_doctor.py --update`) is refreshed; the version probes keep the values
-from the maintainer's Mac, because the container's clients are older. Archived here
-on completion.
+(`ecosystem_doctor.py --update`) is refreshed. The version probes keep the values
+from the maintainer's Mac: they describe one workstation, and the container this
+review ran in has other versions installed (an older Claude Code, a newer Codex), which
+the next drift check would report as changes on the Mac. Archived here on completion.
