@@ -80,6 +80,22 @@ If you touched any hook script, also run ShellCheck yourself. `validate.py` and
 shellcheck --severity=warning app/hooks/*.sh
 ```
 
+This repository is public, so examples, fixtures and docs use invented names such
+as `acme-app`, never a private project or a client. To have that checked, copy
+`.private-names.example` to `.private-names` (git ignores it), write the names you
+must not publish into it, and install the pre-commit hook:
+
+```bash
+python3 scripts/install_git_hooks.py    # checks every commit, from linked worktrees too
+python3 scripts/check_private_names.py  # checks all files now
+```
+
+A match is reported as `file:line` with the line of your list, without the name
+itself. Without `.private-names` the check passes and says that there was nothing
+to check. It does not read commit messages, branch names or earlier commits, and
+git runs no pre-commit hook for `git cherry-pick` or a merge without conflicts:
+run the second command before you push those.
+
 The maintainer's release gate (`npm run release -- X.Y.Z`, see
 `kb/procedures/sop-release.md`) additionally runs the Python syntax and import
 checks on Python 3.11 and 3.13, the required-files check, and the bats suite in

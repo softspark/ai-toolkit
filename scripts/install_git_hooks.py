@@ -37,7 +37,16 @@ if [ -n "$CONFLICTS" ]; then
     exit 1
 fi
 
-# 2. Run the global quality-check in blocking mode. Without --blocking it is the
+# 2. In a repository that carries the private-names check (ai-toolkit itself),
+# refuse a commit that contains a name from the git-ignored .private-names list.
+if [ -f scripts/check_private_names.py ] && [ -f .private-names.example ]; then
+    if ! python3 scripts/check_private_names.py --staged; then
+        echo "ERROR: The private-names check failed (see above)."
+        exit 1
+    fi
+fi
+
+# 3. Run the global quality-check in blocking mode. Without --blocking it is the
 # advisory Stop-hook script and exits 0 whatever the linter did.
 # Exit 0 = the checker ran and passed, 3 = nothing ran (it printed the reason),
 # any other status = the checker failed or crashed (it printed which one).

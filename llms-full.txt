@@ -11371,10 +11371,10 @@ title: "SOP: Gate Before Main"
 category: procedures
 service: ai-toolkit
 tags: [pre-commit, pre-merge, quality-gate, shellcheck, bats, validation, secrets]
-version: "2.0.0"
+version: "2.1.0"
 created: "2026-09-02"
-last_updated: "2026-12-26"
-description: "The local gate to run once on the final state of a change, before it reaches main: staged-file and secret scan, ShellCheck, Python syntax, toolkit validation, and the Bats suite. No GitHub workflow tests pushes, so this gate is what keeps main green between releases."
+last_updated: "2026-12-29"
+description: "The local gate to run once on the final state of a change, before it reaches main: staged-file and secret scan, ShellCheck, Python syntax, toolkit validation, the Bats suite, and the private-names check. No GitHub workflow tests pushes, so this gate is what keeps main green between releases."
 ---
 
 # SOP: Gate Before Main
@@ -11395,8 +11395,9 @@ branch without tagging: `npm run release -- X.Y.Z --gates-only`.
 - **While you work and for each commit on a branch:** the tests for what you
   changed, and check 1 below for secrets and large files. The fallback Git hook
   (`scripts/install_git_hooks.py`) scans every commit for conflict markers and
-  runs the linter and type check. It never runs the test suite.
-- **Before the change reaches `main`:** all five checks, once, on the final state.
+  for the names in `.private-names`, and runs the linter and type check. It never
+  runs the test suite.
+- **Before the change reaches `main`:** all six checks, once, on the final state.
   A commit made directly on `main` is such a state. Repeat them only after a fix.
 
 This is the project's gate under the general rule in
@@ -11416,7 +11417,7 @@ sudo apt-get install -y bats shellcheck   # Debian / Ubuntu
 
 ## The gate
 
-Run all five from the repository root. Each is also a release gate in
+Run all six from the repository root. Each is also a release gate in
 `scripts/release.sh`.
 
 ```bash
@@ -11434,9 +11435,19 @@ npm run validate
 
 # 5. The suite. Run it ONCE -- see the single-run discipline below
 npm test
+
+# 6. No name of a private project or client in any file (list: .private-names)
+python3 scripts/check_private_names.py
 ```
 
 A non-zero exit from any of them is a stop, not a warning to note and push past.
+
+Check 6 reads the names from `.private-names` in the root of the main checkout.
+Git ignores that file; `.private-names.example` describes the format. Without it
+the check passes and prints that there was nothing to check. It prints
+`file:line` and the line of the list, never the name. Commit messages, branch
+names and earlier commits are not checked, and git runs no pre-commit hook for
+`git cherry-pick` or a merge without conflicts, so run it before a push as well.
 
 ## Single-run discipline
 
@@ -12983,7 +12994,7 @@ stops at the first failure and prints the tail of that gate's log.
 |---|---|
 | 1. Preconditions | Branch is `main`; tree clean; `git fetch` done and `origin/main` is an ancestor of `HEAD` (not behind, not diverged); `X.Y.Z` is semver; `vX.Y.Z` exists neither locally nor on `origin`; the version is not on npm yet |
 | 2. Version and notes | `package.json`, `manifest.json`, `app/.claude-plugin/plugin.json`, `package-lock.json` (both fields) say `X.Y.Z`; CHANGELOG `## vX.Y.Z`; README `What's New in vX.Y.Z`; `HEAD` subject `chore: release vX.Y.Z` |
-| 3. Gates (macOS host) | Required files; `generate:all` changes no committed file; `ecosystem_doctor.py --offline --check`; `validate.py --strict`; `evaluate_skills.py`; `audit_skills.py --ci`; `audit_skills.py --sarif` (kept for step 7); `audit_skills.py --permissions` (logged for review); `shellcheck --severity=warning` on hooks, plugin hooks and the release script; registry-vs-generator drift; `publish.yml` still has `--provenance` and `id-token: write`; `npm test` with zero `not ok`; the gates left the tree unchanged |
+| 3. Gates (macOS host) | Required files; no name from `.private-names` in any file (without that list the gate passes and says so); `generate:all` changes no committed file; `ecosystem_doctor.py --offline --check`; `validate.py --strict`; `evaluate_skills.py`; `audit_skills.py --ci`; `audit_skills.py --sarif` (kept for step 7); `audit_skills.py --permissions` (logged for review); `shellcheck --severity=warning` on hooks, plugin hooks and the release script; registry-vs-generator drift; `publish.yml` still has `--provenance` and `id-token: write`; `npm test` with zero `not ok`; the gates left the tree unchanged |
 | 4. Linux | The repository (tracked files plus `.git`, copied in, never mounted) into throwaway containers: `ubuntu:24.04` runs the full bats suite as a non-root user; `python:3.11-slim` (the declared floor) runs `py_compile`, an import of every `scripts/` module, `test:py`, `lint:py` and `typecheck:py`; `python:3.13-slim` runs `py_compile` and the import check |
 | 5. Build and smoke | `npm pack` into the log directory; the tarball carries `NOTICE` and excludes the repository-only `AGENTS.md` and `scripts/release.sh`; stream it into a disposable, network-disabled container with no mounts and the tester user's default home; install into a scratch prefix, verify `ai-toolkit --version` reports `X.Y.Z` and `ai-toolkit help` runs; then `ai-toolkit install` and `ai-toolkit doctor`, which must end with `Errors: 0 \| Warnings: 0` |
 | 6. Tag and push | Lightweight tag `vX.Y.Z` on `HEAD` (the repository's existing format); asserts `vX.Y.Z^{commit}` is `HEAD` and its subject is `chore: release vX.Y.Z`; `git push origin main`; `git push origin refs/tags/vX.Y.Z` |

@@ -1,0 +1,18 @@
+# Names of private projects and clients that must never reach this public repository.
+#
+# Copy this file to .private-names in the root of the main checkout and write the
+# real names there. Git ignores .private-names: never commit it, never paste it
+# into an issue, a pull request or a log. Linked worktrees use the same list.
+#
+# Format: one name per line, UTF-8. Empty lines and lines starting with # are skipped.
+# - Upper and lower case are the same.
+# - Write a name of several words with separators. "acme shop" then also finds
+#   acme-shop, acme_shop, acme.shop, AcmeShop and ACMESHOP.
+# - A name is also found inside a longer word, so a short or common word gives
+#   false alarms. A name needs at least 3 letters or digits.
+#
+# Check: python3 scripts/check_private_names.py
+#
+# Invented examples (remove the # in your own file):
+# acme shop
+# Example Client Ltd

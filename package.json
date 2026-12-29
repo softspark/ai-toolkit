@@ -94,6 +94,7 @@
     "!scripts/**/__pycache__",
     "!scripts/**/*.pyc",
     "!scripts/release.sh",
+    "!scripts/check_private_names.py",
     "kb/**/*.md",
     "benchmarks/",
     "!benchmarks/**/__pycache__",

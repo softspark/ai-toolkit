@@ -231,6 +231,9 @@ run_host_gates() {
     local before
     before="$(tree_fingerprint)"
     run_gate required-files gate_required_files
+    run_gate private-names python3 scripts/check_private_names.py
+    # Without a list the gate passes; say so instead of a bare "ok".
+    sed 's/^/  /' "$LOG_DIR/private-names.log"
     run_gate generate-all gate_generate_all
     run_gate ecosystem-doctor python3 scripts/ecosystem_doctor.py --offline --check
     run_gate validate-strict python3 scripts/validate.py --strict
