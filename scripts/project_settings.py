@@ -15,8 +15,8 @@ An invalid file changes nothing: callers get the defaults and the errors.
 
 Hook use (through app/hooks/_project-settings.sh), run in the project:
     project_settings.py hook-values
-Prints `key=value` for each scalar the project overrides and `!text` for each
-problem. Always exits 0.
+Prints `key=value` for each scalar the project overrides, `?text` for another
+pinned toolkit version and `!text` for an invalid file. Always exits 0.
 
 Stdlib-only. Deployed to ~/.softspark/ai-toolkit/scripts/ with the hooks.
 """
@@ -27,6 +27,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -39,9 +40,12 @@ CONFIG_PATH = Path(".ai-toolkit") / "config.json"
 SCHEMA_VERSION = 1
 MAX_CONFIG_BYTES = 256 * 1024
 MIN_REASON_LENGTH = 20
+MIN_REASON_WORDS = 3
 PACKAGE_NAME = "@softspark/ai-toolkit"
 TOP_LEVEL_KEYS = frozenset({"version", "toolkit", "settings", "reasons"})
 EXACT_VERSION = re.compile(r"\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
+# Letters and symbols by Unicode category, yet shown as nothing.
+BLANK_CHARACTERS = "\u115f\u1160\u2800\u3164\uffa0"
 MEMORY_LIMIT = re.compile(r"-1|[1-9]\d*[KMG]?")
 
 # Weakest first: moving left of the default loosens the check.
@@ -163,7 +167,7 @@ class ProjectSettings:
 def find_config(start: Path) -> Path | None:
     """Nearest config from `start` up to its git root; never the home directory's.
 
-    _project_settings_near in app/hooks/_project-settings.sh walks the same way.
+    find_project_settings in app/hooks/_project-settings.sh walks the same way.
     """
     homes = (Path.home(), Path(os.path.realpath(Path.home())))
     current = Path(os.path.abspath(start))
@@ -198,7 +202,7 @@ def load_project_settings(start: Path) -> ProjectSettings:
     result.errors = config_errors(data)
     if not result.errors:
         result.values = data.get("settings", {})
-        result.reasons = data.get("reasons", {})
+        result.reasons = {key: _visible_text(text) for key, text in data.get("reasons", {}).items()}
     return result
 
 
@@ -207,7 +211,10 @@ def _read_json(path: Path) -> object:
         raise ValueError("not a regular file")
     if path.stat().st_size > MAX_CONFIG_BYTES:
         raise ValueError(f"larger than {MAX_CONFIG_BYTES} bytes")
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_keys)
+    try:
+        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_keys)
+    except RecursionError:
+        raise ValueError("nested too deeply") from None
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -234,7 +241,7 @@ def toolkit_version() -> str:
 def _json_object(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -248,9 +255,8 @@ def config_errors(data: dict[str, Any]) -> list[str]:
     version = data.get("version")
     if type(version) is not int or version != SCHEMA_VERSION:
         errors.append(f"'version' must be {SCHEMA_VERSION}")
-    if "toolkit" in data and not (
-            isinstance(data["toolkit"], str) and EXACT_VERSION.fullmatch(data["toolkit"])):
-        errors.append("'toolkit' must be one exact version such as \"6.11.0\"; ranges are not supported")
+    if "toolkit" in data:
+        errors += _pin_errors(data["toolkit"])
     settings, reasons = data.get("settings", {}), data.get("reasons", {})
     if not isinstance(settings, dict):
         return [*errors, "'settings' must be an object"]
@@ -262,6 +268,15 @@ def config_errors(data: dict[str, Any]) -> list[str]:
         errors += _loop_guard_errors(settings)
         errors += _reason_errors(settings, reasons)
     return errors
+
+
+def _pin_errors(pin: object) -> list[str]:
+    if isinstance(pin, str) and EXACT_VERSION.fullmatch(pin):
+        return []
+    hint = "ranges are not supported"
+    if isinstance(pin, str) and EXACT_VERSION.fullmatch(pin.removeprefix("v")):
+        hint = "write it without the 'v'"
+    return [f"'toolkit' must be one exact version such as \"6.11.0\"; {hint}"]
 
 
 def _setting_errors(key: str, value: object) -> list[str]:
@@ -312,14 +327,28 @@ def _reason_errors(settings: dict[str, Any], reasons: dict[str, Any]) -> list[st
     errors = [f"'reasons' names '{key}', which 'settings' does not override" for key in reasons if key not in settings]
     max_lines = settings.get("files.maxLines", SETTINGS["files.maxLines"].default)
     for key, value in settings.items():
-        reason = reasons.get(key)
-        if reason is not None and not isinstance(reason, str):
+        reason = reasons.get(key, "")
+        if not isinstance(reason, str):
             errors.append(f"the reason for '{key}' must be text")
-        elif is_looser(key, value, max_lines) and len((reason or "").strip()) < MIN_REASON_LENGTH:
+        elif is_looser(key, value, max_lines) and not _is_reason(reason):
             errors.append(
                 f"'{key}' loosens the toolkit default, so 'reasons' must say why "
-                f"(at least {MIN_REASON_LENGTH} characters)")
+                f"(at least {MIN_REASON_LENGTH} characters and {MIN_REASON_WORDS} words)")
     return errors
+
+
+def _is_reason(text: str) -> bool:
+    visible = _visible_text(text)
+    words = [word for word in visible.split() if any(character.isalnum() for character in word)]
+    return len(visible) >= MIN_REASON_LENGTH and len(words) >= MIN_REASON_WORDS
+
+
+def _visible_text(text: str) -> str:
+    """The text on one line, without control characters and characters that show nothing."""
+    visible = (
+        character for character in " ".join(text.split())
+        if unicodedata.category(character)[0] != "C" and character not in BLANK_CHARACTERS)
+    return " ".join("".join(visible).split())
 
 
 def is_looser(key: str, value: Any, max_lines: int) -> bool:
@@ -349,7 +378,7 @@ def _from_text(setting: Setting, text: str) -> object:
 def hook_lines(project: ProjectSettings) -> list[str]:
     lines = [f"{key}={value}" for key, value in project.values.items() if isinstance(value, (int, str))]
     if project.pin_error():
-        lines.append(f"!{project.pin_error()}")
+        lines.append(f"?{project.pin_error()}")
     if project.errors:
         lines.append(f"!{project.path} is invalid, so the toolkit defaults apply: {'; '.join(project.errors)}")
     # One problem is one line for the shell, whatever a key in the file contains.

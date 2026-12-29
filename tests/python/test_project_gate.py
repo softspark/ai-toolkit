@@ -176,6 +176,27 @@ def test_unusable_settings_exit_2(project: Path) -> None:
     assert result.returncode == 2 and "pins ai-toolkit 0.0.1" in result.stderr
 
 
+def test_files_from_the_stop_hook_are_checked_under_another_version(project: Path) -> None:
+    write(project, "a.py", 20)
+    names = f"{project / 'a.py'}\n"
+    configure(project, BLOCK, toolkit="0.0.1")
+    result = run(project, "--files-from", "-", stdin=names)
+    assert result.returncode == 1 and "a.py: 20 lines" in result.stdout
+    configure(project, {**BLOCK, "nope": 1}, toolkit="0.0.1")
+    result = run(project, "--files-from", "-", stdin=names)
+    assert result.returncode == 2 and "unknown setting" in result.stderr
+
+
+def test_the_result_says_how_many_files_were_checked_and_skipped(project: Path) -> None:
+    for name in ("a.py", "empty.py", "skip/b.py", "vendor/c.py", "api_pb2.py", "notes.txt"):
+        write(project, name, 0 if name == "empty.py" else 5)
+    write(project, "made.py", 5, "# @generated")
+    configure(project, {**BLOCK, "files.exclude": ["skip/*"]}, reasons={"files.exclude": REASON})
+    assert "2 source files checked, 4 skipped" in run(project).stdout
+    result = json.loads(run(project, "--json").stdout)[0]
+    assert (result["checked"], result["skipped"]) == (2, 4)
+
+
 def test_an_unknown_gate_is_a_usage_error(project: Path) -> None:
     result = run(project, "fileSiz")
     assert result.returncode == 2 and "unknown gate" in result.stderr

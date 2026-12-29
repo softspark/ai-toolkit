@@ -85,8 +85,10 @@ fi
 
 # 2a. Another toolkit version than the project pins, or invalid project settings.
 # Always shown unless quiet: the gates of this session may not be the project's.
-if load_project_settings && [ -n "$PROJECT_SETTINGS_PROBLEMS" ] && [ "${AI_TOOLKIT_HOOK_QUIET:-0}" != "1" ]; then
-    printf 'AI Toolkit project settings: %s\n' "$PROJECT_SETTINGS_PROBLEMS"
+if load_project_settings && [ "${AI_TOOLKIT_HOOK_QUIET:-0}" != "1" ]; then
+    for problem in "$PROJECT_SETTINGS_WRONG_VERSION" "$PROJECT_SETTINGS_INVALID"; do
+        [ -z "$problem" ] || printf 'AI Toolkit project settings: %s\n' "$problem"
+    done
 fi
 
 # 3. Load session context (if available)

@@ -763,6 +763,11 @@ def main() -> None:
         print_status()
         sys.exit(0)
 
+    # First of all, as the migration below already writes. --lang and
+    # --auto-detect imply --local.
+    if cfg["local"] or cfg["lang"] or cfg["auto_detect"]:
+        _require_usable_project_settings(Path.cwd())
+
     # Auto-migrate from legacy ~/.ai-toolkit if needed
     from migrate import run_full_migration
     run_full_migration(dry_run=cfg.get("dry_run", False))
@@ -807,8 +812,6 @@ def main() -> None:
         local = True
 
     project_dir = Path.cwd() if local else target_dir
-    if local:
-        _require_usable_project_settings(project_dir)
     # --opt-in-rules replaces the stored list ('none' clears it); without the
     # flag the project's (or global install's) stored list applies.
     requested_opt_in: list[str] | None = None

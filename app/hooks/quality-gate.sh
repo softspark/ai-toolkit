@@ -139,7 +139,7 @@ size_gates_for_session_edits() {
     case "$status" in
         0) case "$output" in *": warning, "*) warn_skipped "QUALITY GATE WARNING: $output" ;; esac ;;
         1) echo "$output" >&2; gate_fail "size limits exceeded" ;;
-        # 2: a wrong version or an invalid file, which load_project_settings reported.
+        # 2: an invalid file, already reported below through PROJECT_SETTINGS_INVALID.
         2) ;;
         *) warn_skipped "QUALITY GATE SKIPPED: the size gates could not run: $output" ;;
     esac
@@ -195,8 +195,9 @@ cohesion_for_session_edits() {
     rm -f "$tmp"
 }
 
-if load_project_settings && [ -n "$PROJECT_SETTINGS_PROBLEMS" ]; then
-    warn_skipped "PROJECT SETTINGS: $PROJECT_SETTINGS_PROBLEMS"
+if load_project_settings; then
+    [ -z "$PROJECT_SETTINGS_WRONG_VERSION" ] || warn_skipped "PROJECT SETTINGS: $PROJECT_SETTINGS_WRONG_VERSION"
+    [ -z "$PROJECT_SETTINGS_INVALID" ] || warn_skipped "PROJECT SETTINGS: $PROJECT_SETTINGS_INVALID"
 fi
 
 # Cohesion-driven branch (ai-toolkit-style repos): runs ONLY tests mapped to

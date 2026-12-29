@@ -162,6 +162,35 @@ assert {"key", "value", "source", "default", "loosened", "reason", "description"
     [ ! -e .claude ]
 }
 
+@test "install: a wrong pin stops before the legacy data directory is migrated" {
+    local flags
+    configure '{"version":1,"toolkit":"0.0.1"}'
+    rmdir "$HOME/.softspark/ai-toolkit" "$HOME/.softspark"
+    mkdir -p "$HOME/.ai-toolkit/rules"
+    echo "mine" > "$HOME/.ai-toolkit/rules/mine.md"
+    for flags in "--local" "--lang python" "--auto-detect"; do
+        # shellcheck disable=SC2086
+        run python3 "$TOOLKIT_DIR/scripts/install.py" $flags --no-global
+        [ "$status" -eq 1 ] || { echo "installed: $flags"; return 1; }
+        [ ! -e "$HOME/.softspark" ] || { echo "migrated: $flags"; return 1; }
+        [ -f "$HOME/.ai-toolkit/rules/mine.md" ]
+    done
+}
+
+@test "update_projects: an invalid file fails that project and not the others" {
+    mkdir "$TEST_TMP/healthy"
+    python3 "$TOOLKIT_DIR/scripts/install.py" --local --no-global >/dev/null
+    (cd "$TEST_TMP/healthy" && git init -q && python3 "$TOOLKIT_DIR/scripts/install.py" --local --no-global >/dev/null)
+    local content
+    for content in '{"version":1,"toolkit":"v6.11.0"}' "$(python3 -c 'print("[" * 100000)')"; do
+        configure "$content"
+        run python3 "$TOOLKIT_DIR/scripts/update_projects.py"
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"Updated: 1/2 projects"* ]]
+        [[ "$output" != *Traceback* ]]
+    done
+}
+
 # ---------------------------------------------------------------------------
 # Hooks
 # ---------------------------------------------------------------------------
@@ -176,6 +205,16 @@ assert {"key", "value", "source", "default", "loosened", "reason", "description"
     grep -q "big.py: 11 lines, limit 10" "$TEST_TMP/stderr"
     run grep -q "other.py" "$TEST_TMP/stderr"
     [ "$status" -eq 1 ]
+}
+
+@test "quality-gate: a wrong version does not switch the size gates off" {
+    lines big.py 11
+    edited big.py
+    configure '{"version":1,"toolkit":"0.0.1","settings":{"files.maxLines":10,"gates.fileSize.mode":"block"}}'
+    stop_gate
+    [ "$status" -eq 2 ]
+    grep -q "big.py: 11 lines, limit 10" "$TEST_TMP/stderr"
+    grep -q "PROJECT SETTINGS: This project pins ai-toolkit 0.0.1" "$TEST_TMP/stderr"
 }
 
 @test "quality-gate: a size gate set to warn reaches the user and does not block" {
@@ -276,6 +315,28 @@ assert {"key", "value", "source", "default", "loosened", "reason", "description"
         run bash -c "echo '$input' | AI_TOOLKIT_HOOK_FORMAT=json bash '$HOOKS_DIR/loop-guard.sh'"
     done
     [[ "$output" == *"repeated 2x"* ]]
+}
+
+@test "loop-guard: an invalid environment value counts as none" {
+    configure '{"version":1,"settings":{"loopGuard.threshold":2}}'
+    local input='{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"make same"}}' value
+    for value in many 0 1 101 -3; do
+        rm -f "$HOME/.softspark/ai-toolkit/sessions/s1-actions.log"
+        for _ in 1 2; do
+            run bash -c "echo '$input' | AI_TOOLKIT_LOOP_THRESHOLD=$value AI_TOOLKIT_LOOP_WINDOW=$value AI_TOOLKIT_HOOK_FORMAT=json bash '$HOOKS_DIR/loop-guard.sh' 2>&1"
+        done
+        [[ "$output" == *"repeated 2x within the last 6 steps"* ]] || { echo "$value: $output"; return 1; }
+        [[ "$output" != *"integer expression"* ]]
+    done
+}
+
+@test "hooks: find the settings when the session starts in a linked folder" {
+    configure '{"version":1,"toolkit":"0.0.1"}'
+    mkdir -p "$PROJECT/src/deep"
+    ln -s "$PROJECT/src/deep" "$TEST_TMP/shortcut"
+    cd "$TEST_TMP/shortcut"
+    run bash -c "echo '{}' | bash '$HOOKS_DIR/session-start.sh'"
+    [[ "$output" == *"This project pins ai-toolkit 0.0.1"* ]]
 }
 
 @test "session-start: names another pinned version, and is silent when it matches" {

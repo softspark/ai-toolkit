@@ -185,4 +185,53 @@ def test_hook_lines_carry_scalars_and_one_line_per_problem(tmp_path: Path) -> No
     project = load(tmp_path, {"files.maxLines": 300, "files.perPath": {"a.py": 200}})
     assert ps.hook_lines(project) == ["files.maxLines=300"]
     lines = ps.hook_lines(load(tmp_path, {"a\nfiles.maxLines=1": 1}, toolkit="99.0.0"))
-    assert len(lines) == 2 and all(line.startswith("!") and "\n" not in line for line in lines)
+    assert len(lines) == 2 and all(line.startswith(("?", "!")) and "\n" not in line for line in lines)
+
+
+@pytest.mark.parametrize(("pin", "hint"), [
+    ("v6.11.0", True), (" 6.11.0", False), ("6.11.0 ", False), (None, False),
+])
+def test_a_pin_with_extra_characters_is_refused(tmp_path: Path, pin: object, hint: bool) -> None:
+    project = load(tmp_path, toolkit=pin)
+    assert "one exact version" in project.errors[0] and project.pin == ""
+    assert ("without the 'v'" in project.errors[0]) is hint
+
+
+@pytest.mark.parametrize(("reason", "is_enough"), [
+    ("Forms stay together", False),                 # 19 characters
+    ("Forms stay together.", True),                 # 20 characters
+    ("x" * 40, False),
+    (". . . . . . . . . . . . . .", False),
+    ("Becauseitisneededhere now", False),           # two words
+    ("Forms    stay  \n\n   put", False),           # 15 characters once collapsed
+    ("Forms stay put" + "\u200b" * 20, False),
+    ("Forms stay put" + "\u3164" * 20, False),
+])
+def test_a_reason_has_twenty_visible_characters_in_three_words(
+        tmp_path: Path, reason: str, is_enough: bool) -> None:
+    project = load(tmp_path, {"files.maxLines": 700}, reasons={"files.maxLines": reason})
+    assert (project.errors == []) is is_enough, project.errors
+
+
+def test_a_reason_is_shown_on_one_line_without_control_characters(tmp_path: Path) -> None:
+    project = load(tmp_path, {"files.maxLines": 700},
+                   reasons={"files.maxLines": "Forms stay\n together\x1b[2J for now."})
+    assert project.effective("files.maxLines", {}).reason == "Forms stay together[2J for now."
+
+
+def test_a_deeply_nested_file_is_an_error_and_not_a_crash(tmp_path: Path) -> None:
+    write_config(tmp_path, '{"version": 1, "settings": ' + "[" * 100_000 + "]" * 100_000 + "}")
+    assert "nested too deeply" in ps.load_project_settings(tmp_path).errors[0]
+
+
+def test_a_large_or_non_utf8_file_is_an_error(tmp_path: Path) -> None:
+    path = write_config(tmp_path, '{"version": 1}' + " " * ps.MAX_CONFIG_BYTES)
+    assert "larger than" in ps.load_project_settings(tmp_path).errors[0]
+    path.write_bytes('{"version": 1, "reasons": {"zażółć": ""}}'.encode("iso-8859-2"))
+    assert "cannot be read" in ps.load_project_settings(tmp_path).errors[0]
+
+
+def test_hook_lines_tell_a_wrong_version_from_an_invalid_file(tmp_path: Path) -> None:
+    lines = ps.hook_lines(load(tmp_path, {"nope": 1}, toolkit="99.0.0"))
+    assert [line[0] for line in lines] == ["?", "!"]
+    assert "pins ai-toolkit" in lines[0] and "is invalid" in lines[1]

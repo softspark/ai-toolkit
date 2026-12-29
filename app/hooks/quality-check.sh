@@ -168,8 +168,10 @@ run_checker() {
     exit 0
 }
 
-if load_project_settings && [ "$BLOCKING" -eq 1 ] && [ -n "$PROJECT_SETTINGS_PROBLEMS" ]; then
-    say "$PROJECT_SETTINGS_PROBLEMS"
+if load_project_settings && [ "$BLOCKING" -eq 1 ]; then
+    for problem in "$PROJECT_SETTINGS_WRONG_VERSION" "$PROJECT_SETTINGS_INVALID"; do
+        [ -z "$problem" ] || say "$problem"
+    done
 fi
 
 if [ -f pyproject.toml ] || [ -f setup.py ]; then

@@ -12,7 +12,8 @@
 # Skipped in minimal profile; honours AI_TOOLKIT_DISABLED_HOOKS.
 #
 # Tunables: AI_TOOLKIT_LOOP_WINDOW (default 6), AI_TOOLKIT_LOOP_THRESHOLD (3), else
-# loopGuard.window and loopGuard.threshold in the project's .ai-toolkit/config.json.
+# with a value that is not a number from 2 to 100, loopGuard.window and
+# loopGuard.threshold in the project's .ai-toolkit/config.json.
 
 # shellcheck source=_profile-check.sh
 source "$(dirname "$0")/_profile-check.sh"
@@ -43,9 +44,18 @@ STATE_DIR="${HOME}/.softspark/ai-toolkit/sessions"
 mkdir -p "$STATE_DIR" 2>/dev/null || exit 0
 LOG="${STATE_DIR}/${SID}-actions.log"
 
+# loop_setting ENV_VALUE KEY DEFAULT: the environment value when it is a number from
+# 2 to 100 (the range in scripts/project_settings.py), else the project's value.
+loop_setting() {
+    case "$1" in
+        [2-9]|[1-9][0-9]|100) printf '%s' "$1" ;;
+        *) project_setting "$2" "$3" ;;
+    esac
+}
+
 load_project_settings || true
-WINDOW="${AI_TOOLKIT_LOOP_WINDOW:-$(project_setting loopGuard.window 6)}"
-THRESHOLD="${AI_TOOLKIT_LOOP_THRESHOLD:-$(project_setting loopGuard.threshold 3)}"
+WINDOW=$(loop_setting "${AI_TOOLKIT_LOOP_WINDOW:-}" loopGuard.window 6)
+THRESHOLD=$(loop_setting "${AI_TOOLKIT_LOOP_THRESHOLD:-}" loopGuard.threshold 3)
 
 # Store only a short hash of "tool|identity" — never the raw payload.
 HASH=$(printf '%s|%s' "$TOOL_NAME" "$IDENT" | { shasum -a 256 2>/dev/null || sha256sum 2>/dev/null; } | cut -c1-16)

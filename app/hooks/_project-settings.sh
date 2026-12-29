@@ -8,17 +8,26 @@
 # Source this file, call load_project_settings once, then read values with
 # project_setting. Without a config file no process is started and every value is
 # the default the caller passes. Validation lives in scripts/project_settings.py.
+# shellcheck disable=SC2034  # the PROJECT_SETTINGS_* results are read by the sourcing hook
 
 PROJECT_SETTINGS_VALUES=""
-PROJECT_SETTINGS_PROBLEMS=""
+PROJECT_SETTINGS_WRONG_VERSION=""
+PROJECT_SETTINGS_INVALID=""
+PROJECT_SETTINGS_FILE=""
 PROJECT_SETTINGS_SCRIPTS=""
 
-# True when a config exists between the working directory and its git root. Walks
-# like find_config in scripts/project_settings.py.
-_project_settings_near() {
-    local dir="$PWD"
-    while [ "$dir" != "$HOME" ]; do
-        [ -e "$dir/.ai-toolkit/config.json" ] || [ -L "$dir/.ai-toolkit/config.json" ] && return 0
+# Sets PROJECT_SETTINGS_FILE to the config between the working directory and its
+# git root, or fails. Walks like find_config in scripts/project_settings.py: the
+# real path, as $PWD may lead through a linked folder outside the project.
+find_project_settings() {
+    local dir home
+    dir=$(pwd -P)
+    home=$(cd "$HOME" 2>/dev/null && pwd -P)
+    while [ "$dir" != "$HOME" ] && [ "$dir" != "$home" ]; do
+        if [ -e "$dir/.ai-toolkit/config.json" ] || [ -L "$dir/.ai-toolkit/config.json" ]; then
+            PROJECT_SETTINGS_FILE="$dir/.ai-toolkit/config.json"
+            return 0
+        fi
         [ -e "$dir/.git" ] && return 1
         [ "$dir" = "/" ] && return 1
         dir="${dir%/*}"
@@ -41,20 +50,22 @@ _project_settings_locate() {
     return 1
 }
 
-# Fails when the project has no config file. PROJECT_SETTINGS_PROBLEMS then holds
-# one line for each thing wrong with a file that exists.
+# Fails when the project has no config file. Of a file that exists it may set
+# PROJECT_SETTINGS_WRONG_VERSION (another toolkit is pinned, the values apply) and
+# PROJECT_SETTINGS_INVALID (the defaults apply), one line each.
 load_project_settings() {
     local line lines
-    _project_settings_near || return 1
+    find_project_settings || return 1
     if ! command -v python3 >/dev/null 2>&1 || ! _project_settings_locate ||
         ! lines=$(python3 "$PROJECT_SETTINGS_SCRIPTS/project_settings.py" hook-values 2>/dev/null); then
-        PROJECT_SETTINGS_PROBLEMS=".ai-toolkit/config.json could not be read, so the toolkit defaults apply. Run: ai-toolkit config show"
+        PROJECT_SETTINGS_INVALID=".ai-toolkit/config.json could not be read, so the toolkit defaults apply. Run: ai-toolkit config show"
         return 0
     fi
     while IFS= read -r line; do
         case "$line" in
             '') ;;
-            '!'*) PROJECT_SETTINGS_PROBLEMS="${PROJECT_SETTINGS_PROBLEMS:+$PROJECT_SETTINGS_PROBLEMS$'\n'}${line#!}" ;;
+            '?'*) PROJECT_SETTINGS_WRONG_VERSION="${line#?}" ;;
+            '!'*) PROJECT_SETTINGS_INVALID="${line#!}" ;;
             *) PROJECT_SETTINGS_VALUES="$PROJECT_SETTINGS_VALUES$line"$'\n' ;;
         esac
     done <<< "$lines"

@@ -12,7 +12,9 @@ Without names every gate runs that is not off. Limits, exclusions and modes come
 from .ai-toolkit/config.json (`ai-toolkit config show`); by default both are off.
 
   --changed       only files that differ from HEAD, untracked ones included
-  --files-from -  only the files named on stdin, one per line (the Stop hook)
+  --files-from -  only the files named on stdin, one per line (the Stop hook);
+                  another pinned toolkit version is not an error here, because
+                  the hook reports it and still has to check the files
   --json          machine-readable result
 
 Exit codes: 0 passed (a gate in `warn` mode never fails), 1 a gate in `block`
@@ -72,6 +74,8 @@ class Finding:
 class GateResult:
     name: str
     mode: str
+    checked: int = 0
+    skipped: int = 0  # source files left out: excluded, generated, vendored or a link
     findings: list[Finding] = field(default_factory=list)
 
     @property
@@ -132,20 +136,19 @@ def named_files(root: Path, names: Iterable[str]) -> list[str]:
 
 def is_checked(relative: str, exclude: list[str]) -> bool:
     path = PurePosixPath(relative)
-    return (path.suffix in SOURCE_EXTS
-            and IGNORE_DIRS.isdisjoint(path.parts[:-1])
+    return (IGNORE_DIRS.isdisjoint(path.parts[:-1])
             and not GENERATED_NAME.search(path.name)
             and not any(fnmatch.fnmatchcase(relative, pattern) for pattern in exclude))
 
 
-def read_source(path: Path) -> list[str]:
-    """Lines of a hand-written source file; empty for a link, a missing or a generated one."""
+def read_source(path: Path) -> list[str] | None:
+    """Lines of a hand-written source file; None for a link or a generated one."""
     if path.is_symlink() or not path.is_file():
-        return []
+        return None
     with path.open(encoding="utf-8", errors="replace") as handle:
         lines = handle.readlines()
     if any(GENERATED_HEADER.search(line) for line in lines[:GENERATED_HEADER_LINES]):
-        return []
+        return None
     return lines
 
 
@@ -181,10 +184,16 @@ def run_gates(project: ProjectSettings, names: list[str], files: list[str]) -> l
     if active:
         exclude = project.project_value("files.exclude")
         for relative in files:
-            if not is_checked(relative, exclude):
+            path = project.root / relative
+            # A deleted file is neither checked nor skipped.
+            if path.suffix not in SOURCE_EXTS or not os.path.lexists(path):
                 continue
-            lines = read_source(project.root / relative)
+            lines = read_source(path) if is_checked(relative, exclude) else None
             for result in active:
+                if lines is None:
+                    result.skipped += 1
+                    continue
+                result.checked += 1
                 result.findings += GATES[result.name](relative, lines, project)
     return results
 
@@ -207,9 +216,13 @@ def print_results(results: list[GateResult], loosened: list[str]) -> None:
             print(f"  {place}: {item.actual} {unit}, limit {item.limit}")
         if len(result.findings) > MAX_SHOWN:
             print(f"  ... and {len(result.findings) - MAX_SHOWN} more")
-    if all(result.mode == "off" for result in results):
+    active = [result for result in results if result.mode != "off"]
+    if not active:
         print(f"No gate is on. Set gates.fileSize.mode or gates.lineLength.mode in {CONFIG_PATH}.")
-    elif loosened:
+        return
+    print(f"{active[0].checked} source files checked, {active[0].skipped} skipped "
+          "(generated, vendored, excluded or a link)")
+    if loosened:
         print(f"Loosened by this project: {', '.join(loosened)}")
 
 
@@ -234,7 +247,7 @@ def main(argv: list[str]) -> int:
     args = parse_args(argv)
     project = load_project_settings(Path.cwd())
     problems = [f"{project.path}: {error}" for error in project.errors]
-    if project.pin_error():
+    if project.pin_error() and not args.files_from:
         problems.insert(0, project.pin_error())
     if problems:
         print("\n".join(problems), file=sys.stderr)
