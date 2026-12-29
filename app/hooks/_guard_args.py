@@ -25,10 +25,28 @@ OUTPUT_OPTIONS = ("--output", "--output-document", "--output-file", "--append-ou
 NAME_ONLY = frozenset(
     "ls stat test [ [[ du file tree echo printf which type realpath readlink dirname basename mkdir rmdir "
     "chmod chown find ssh ssh-add ssh-copy-id make gmake".split())
-SEARCHERS = frozenset("grep egrep fgrep zgrep rg ag ack ugrep".split())
-WALKERS = frozenset("rg ag ack tar zip 7z cp mv rsync scp docker podman".split())
-KEY_USERS = frozenset("scp sftp rsync ansible ansible-playbook".split())
+GREPS = frozenset("grep egrep fgrep zgrep".split())
+SEARCHERS = GREPS | frozenset("rg ag ack ugrep ug".split())
+TARS = frozenset("tar bsdtar gtar".split())
+WALKERS = TARS | frozenset("rg ag ack ugrep ug zip 7z cp mv rsync scp docker podman".split())
+# rsync is not among them: its `-i` lists the changes and takes no value.
+KEY_USERS = frozenset("scp sftp ansible ansible-playbook".split())
 KEY_OPTIONS = ("-i", "--private-key", "--key-file")
+# Search options. A letter or a long option that is not listed may take the next word as its value.
+GREP_PLAIN_LETTERS = "rRnlLiEFHhwxscovqIaPz"
+GREP_VALUED = ("regexp", "file", "after-context", "before-context", "context", "max-count", "label", "binary-files",
+               "devices", "directories", "include", "exclude", "exclude-from", "exclude-dir", "include-dir",
+               "group-separator")
+RG_PLAIN_LETTERS = "abcFHhiIlLnNoPpqsSuUvVwxz."
+RG_PLAIN = frozenset(
+    "hidden no-ignore no-ignore-vcs files files-with-matches files-without-match fixed-strings follow ignore-case "
+    "smart-case case-sensitive invert-match json line-number no-line-number heading no-heading with-filename "
+    "no-filename only-matching word-regexp line-regexp multiline pcre2 count quiet text unrestricted no-config "
+    "no-messages column vimgrep stats trim null pretty".split())
+RECURSIVE = ("recursive", "dereference-recursive")
+PATTERN_OPTIONS = ("regexp", "file", "match")
+# tar modes that read the files named on the line.
+TAR_PACKING = ("create", "append", "update", "catenate", "concatenate", "diff", "compare")
 MAX_PATH_LENGTH = 4096
 
 
@@ -287,6 +305,77 @@ def removed_files(program: str, argv: list[str]) -> list[str]:
     return words if program in REMOVERS else []
 
 
+def _shortens(name: str, options: tuple[str, ...]) -> bool:
+    """True when the name is one of the long options or a short form of one, as in `--reg` for `--regexp`."""
+    return bool(name) and any(option.startswith(name) for option in options)
+
+
+def _before_end(words: list[str]) -> list[str]:
+    """The words in front of `--`, where the options stand."""
+    return words[:words.index("--")] if "--" in words else words
+
+
+def _takes_next(program: str, option: str) -> bool:
+    """Whether a search option may take the next word as its value. False only where that is known."""
+    if option.startswith("--"):
+        name, attached, _ = option[2:].partition("=")
+        if attached:
+            return False
+        return _shortens(name, GREP_VALUED) if program in GREPS else not (program == "rg" and name in RG_PLAIN)
+    plain = GREP_PLAIN_LETTERS if program in GREPS else RG_PLAIN_LETTERS if program == "rg" else ""
+    return not (option[-1] in plain or option[-1].isdigit())
+
+
+def _searched(program: str, argv: list[str], walks: bool) -> tuple[list[str], bool]:
+    """The words of a search that may be paths, and whether it walks directories.
+
+    A walking search without a path reads the current directory. A path counts as given only when a
+    word is left after the pattern and after every option that may take the next word as its value.
+    """
+    words = argv[1:]
+    options = [word for word in _before_end(words) if word.startswith("-") and word != "-"]
+    longs = [word[2:].partition("=")[0] for word in options if word.startswith("--")]
+    walks = (walks or any(re.match(r"-[a-zA-Z]*[rR]|--(dereference-)?recursive", word) for word in words)
+             or any(_shortens(name, RECURSIVE) for name in longs) or any(word.endswith("recurse") for word in words))
+    operands = positionals(argv)
+    spare = len(operands) - sum(
+        1 for option, value in zip(_before_end(words), words[1:])
+        if option in options and not value.startswith("-") and _takes_next(program, option))
+    if not any(re.match(r"-[a-zA-Z]*[ef]|--regexp|--file", word) for word in words) and operands:
+        # The pattern is text, not a file. After a short form such as `--reg=x` it is a path.
+        pattern = operands.pop(0)
+        if program != "ug" and not any(_shortens(name, PATTERN_OPTIONS) for name in longs):
+            words.remove(pattern)
+    plain = GREP_PLAIN_LETTERS if program in GREPS else RG_PLAIN_LETTERS
+    in_option = program in GREPS | {"rg"} and (
+        any(re.match(f"-[{plain}]*[ef]", word) for word in options if not word.startswith("--"))
+        or any(name in ("file", "files") or len(name) > 2 and "regexp".startswith(name) for name in longs))
+    # zgrep is a script that passes its words on in its own order; when it walks, it walks here.
+    if walks and (program == "zgrep" or not operands or spare < (1 if in_option else 2)):
+        words.append(".")
+    return words, walks
+
+
+def _unpacks(words: list[str]) -> bool:
+    """True when tar certainly unpacks or lists: it has that mode and none that reads files."""
+    options = _before_end(words)
+    letters = "".join(found[1] for word in options if (found := re.match(r"-([a-zA-Z]+)", word)))
+    letters += "".join(word for word in words[:1] if re.fullmatch(r"[a-zA-Z]+", word))
+    longs = [word[2:].partition("=")[0] for word in options if word.startswith("--")]
+    packs = bool(set(letters) & set("cruAd")) or any(_shortens(name, TAR_PACKING) for name in longs)
+    return not packs and (bool(set(letters) & set("xt")) or any(name in ("extract", "get", "list") for name in longs))
+
+
+def linked_files(program: str, argv: list[str]) -> list[str]:
+    """What the links that `ln` makes may point to: a relative target counts from the directory of the link."""
+    if program != "ln":
+        return []
+    words = positionals(argv)
+    folders = option_values(argv, "-t --target-directory", ("-t", "--target-directory")) or words[1:][-1:]
+    places = {""} | set(folders) | {os.path.dirname(folder) for folder in folders}
+    return [word if word.startswith("~") else os.path.join(place, word) for place in sorted(places) for word in words]
+
+
 def read_files(program: str, argv: list[str]) -> tuple[list[str], bool]:
     """Files whose content the command may show, and whether it walks directories.
 
@@ -298,21 +387,24 @@ def read_files(program: str, argv: list[str]) -> tuple[list[str], bool]:
     words = argv[1:]
     walks = program in WALKERS
     if program in SEARCHERS:
-        walks = walks or any(re.match(r"-[a-zA-Z]*[rR]|--(dereference-)?recursive", word) for word in words)
-        operands = positionals(argv)
-        if not any(re.match(r"-[a-zA-Z]*[ef]|--regexp|--file", word) for word in words) and operands:
-            # The pattern is text, not a file.
-            words.remove(operands.pop(0))
-        if walks and not operands:
-            words.append(".")
+        words, walks = _searched(program, argv, walks)
     if program in KEY_USERS:
         words = [word for before, word in zip(argv, words) if before not in KEY_OPTIONS]
     if program in COPIERS:
         folders = option_values(argv, "-t --target-directory", ("-t", "--target-directory"))
         destination = folders[-1:] or positionals(argv)[1:][-1:]
+        if program == "rsync":
+            # rsync has no option that names the target: it is the last word, unless the option in
+            # front may take that word as its value. The same name earlier in the line is a source.
+            is_target = words[-1:] == destination and not any(
+                word.startswith("-") and "=" not in word for word in words[-2:-1])
+            local = words[:-1] if is_target else words
+        else:
+            local = [word for word in words if word not in destination]
         # `host:path` is on another machine.
-        words = [word for word in words if word not in destination and not re.match(r"[^/~]+:", word)]
-    if program == "tar" and not any(re.match(r"-?[a-zA-Z]*[cru]|--(create|append|update)", word) for word in words[:1]):
+        words = [word for word in local if not re.match(r"[^/~]+:", word)]
+    if (program in TARS and not any(re.match(r"-?[a-zA-Z]*[cru]|--(create|append|update)", word) for word in words[:1])
+            and _unpacks(words)):
         # Unpacking writes; only an archive that is named itself is read.
         walks = False
     found: list[str] = []

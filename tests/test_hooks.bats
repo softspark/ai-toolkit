@@ -350,6 +350,13 @@ GUARD_RULES='{"version":1,"rules":[
     [ "$status" -eq 0 ]
 }
 
+@test "project guards: a command denied as a read really shows the protected file" {
+    mkdir "$TEST_TMP/cases"
+    run python3 "$TOOLKIT_DIR/tests/fixtures/guard_read_cases.py" "$TEST_TMP/cases"
+    echo "$output"
+    [ "$status" -eq 0 ]
+}
+
 @test "project guards: a project without a rule file is not affected" {
     git init -q "$TEST_TMP/app"
     run_hook_with_input "guard-destructive.sh" "{\"cwd\":\"$TEST_TMP/app\",\"tool_input\":{\"command\":\"make e2e\"}}"

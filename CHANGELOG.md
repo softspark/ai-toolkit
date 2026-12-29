@@ -29,6 +29,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   as before; there, use a filter like `--include='*.md'` or `git grep x -- kb`. The
   [guard rules](kb/procedures/sop-project-guard-rules.md#name-filters-in-a-search) list the
   limits.
+- **A project rule with `"access": "any"` now sees reads that an option used to hide.** With a
+  rule for `deploy/.env.secrets`, these commands passed and are now denied: a recursive search
+  without a path when an option takes a value (`grep -r -e foo`, `grep -rn -A 3 foo`,
+  `rg -t py foo`, `grep -d recurse foo`, `ugrep foo`), a short form of a long option
+  (`grep --reg=foo deploy/.env.secrets`), `rsync -a -i deploy /tmp/x`, `rsync -r -t deploy /tmp/x`
+  and `rsync -a deploy deploy`, `tar` with another option in front of `-c`
+  (`tar -v -cf x.tar deploy`), `bsdtar` and `gtar`, and a link to a directory that holds the file
+  (`ln -s ../deploy kb/x`). Where the guard cannot tell whether an option takes the next word, it
+  counts the read, so `ag -i foo kb` is denied while `ag foo kb` is allowed. No command that was
+  denied is allowed now. Rules without `"access": "any"` and projects without
+  `.claude/guards.json` are decided as before. The
+  [guard rules](kb/procedures/sop-project-guard-rules.md#what-counts-as-a-read) list what counts.
 
 ## v6.11.0 - Project Settings, Private Names Check and Stricter Guard Rules (2026-12-29)
 

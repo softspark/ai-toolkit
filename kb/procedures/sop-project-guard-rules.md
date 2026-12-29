@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.14.0"
+version: "1.15.0"
 created: "2026-12-20"
 last_updated: "2026-12-29"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -358,6 +358,45 @@ and signing in with a key (`ssh -i`, `scp -i`, `ssh-add`) stay allowed. In
 shell commands the guard sees redirections, `tee`, `cp`, `mv`, `rm`, `sed -i`,
 `dd`, `curl -o`, `wget -O`, `git checkout` and similar writers.
 
+### What counts as a read
+
+For a rule with `"access": "any"` the guard has to tell which words of a command are paths. It
+does not know every option of every program, so a word that may be a path counts as one. With
+the rule for `deploy/.env.secrets`:
+
+| Command | Result |
+|---|---|
+| `grep -rn foo kb`, `grep -rn -A 3 foo kb`, `grep -r -e foo kb`, `rg -t py foo scripts` | allowed: a path is given |
+| `grep -r -e foo`, `grep -rn -A 3 foo`, `rg -t py foo`, `grep -d recurse foo`, `ugrep foo` | rule applies: the search reads the current directory |
+| `grep --reg=foo deploy/.env.secrets` | rule applies: `--reg` is `--regexp`, so the next word is a file |
+| `rsync -a -i deploy /tmp/x`, `rsync -r -t deploy /tmp/x`, `rsync -a deploy deploy` | rule applies: `deploy` is a source |
+| `rsync -a kb/ /tmp/x`, `rsync -a -i kb /tmp/x --delete` | allowed |
+| `tar -v -cf x.tar deploy`, `tar -f x.tar -c deploy`, `tar --create --file x.tar .` | rule applies: the archive holds the file |
+| `tar -xf x.tar -C .`, `tar -tf x.tar`, `tar -v -cf x.tar kb` | allowed |
+| `ln -s ../deploy kb/x`, `ln -s deploy x`, `ln -s .. kb/up` | rule applies: the link shows everything below its target |
+| `ln -s kb/a.md x`, `ln -s ../scripts kb/s` | allowed |
+
+- **A search without a path reads the current directory.** That holds for `grep` with `-r`, `-R`,
+  `-d recurse` or a short form of `--recursive`, and always for `rg`, `ag`, `ack`, `ugrep` and
+  `ug`. A path counts as given only when a word is left after the pattern and after every
+  option that may take the next word as its value. The guard knows the options without a value
+  of `grep`, `egrep`, `fgrep` and `zgrep`, the one-letter options of `rg` and 36 of its long ones.
+  Any other option without `=` may take the next word, so `ag -i foo kb` and
+  `rg --multiline-dotall foo kb` are denied, and `ag foo kb` and `rg -U foo kb` are allowed.
+- **A short form of a long option is read like the full one**: `--reg=foo`, `--rec`, `--dir=recurse`.
+- **`rsync` writes to its last word and reads all the others.** The last word is left out only when
+  the word before it is no option that may take it as a value. `-t` and `-i` take no value in
+  `rsync`. A source with the same name as the target is read.
+- **`tar` packs unless it certainly unpacks or lists.** That needs `x`, `t`, `--extract`, `--get` or
+  `--list`, and no `c`, `r`, `u`, `A` or `d` among the option letters and no long option that starts
+  like `--create`, `--append`, `--update`, `--catenate`, `--concatenate`, `--diff` or `--compare`.
+  `bsdtar` and `gtar` are read the same way.
+- **The target of `ln` counts from the directory of the link**, and a link to a directory counts
+  as reading everything below it. A link to the project root or to a directory above it is denied
+  too.
+
+Rules without `"access": "any"` are decided as before, and so is a project without a rule file.
+
 ### Name filters in a search
 
 The guard counts every word of a command as a possible path, so the `*` of `--include='*'`
@@ -570,6 +609,8 @@ misses:
   read as `docker compose`;
 - protected files reached through a directory: `mv deploy old`, `git checkout .`,
   or `find ~ -name credentials.json -exec cat {} \;`;
+- options a program takes from its environment or from a configuration file, such as
+  `GREP_OPTIONS`, `TAR_OPTIONS` or the file named in `RIPGREP_CONFIG_PATH`;
 - changes to what runs the guards, such as the hook entries in
   `~/.claude/settings.json`;
 - other ways to the same result, such as `git merge` next to a `git commit` rule.

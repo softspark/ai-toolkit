@@ -18,8 +18,8 @@ import shlex
 import subprocess
 from dataclasses import dataclass, field
 
-from _guard_args import (CHANGERS, NAME_ONLY, Search, after_options, filtered_search, option_values, positionals, read_files,
-                         removed_files, written_files, xargs_options, xargs_words)
+from _guard_args import (CHANGERS, NAME_ONLY, Search, after_options, filtered_search, linked_files, option_values, positionals,
+                         read_files, removed_files, written_files, xargs_options, xargs_words)
 from _guard_make import DOUBTFUL, certain_variables
 from _guard_shell import MAX_DEPTH, UNKNOWN, Output, ShellReader, Simple
 from _guard_state import PART, UNCERTAIN, UNSURE, WORDS, Choices, State, TooDeep, is_open, plain, split_later
@@ -769,3 +769,5 @@ class CommandResolver:
                 path = os.path.join(state.cwd, target)
                 self.removed += [path, *(glob.glob(path) if glob.has_magic(path) else [])]
         self._read(*read_files(program, argv), state)
+        # A link to a directory shows everything below it.
+        self._read(linked_files(program, argv), True, state)
