@@ -310,6 +310,8 @@ Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 
 The pre-commit hook blocks the commit on `1` and on any status it does not know, and prints `Pre-commit gate: conflict scan passed, quality check skipped.` instead of `Pre-commit checks passed.` on `3` or when `quality-check.sh` is not installed. Earlier versions called the advisory mode, whose pipeline (`checker | head -15 || true`) dropped the checker's status, so a crashed PHPStan still ended in "Pre-commit checks passed". A project's `.git/hooks/pre-commit` is a generated copy: run `ai-toolkit update` to refresh it.
 
+In a repository that carries `scripts/check_private_names.py` (ai-toolkit itself), the pre-commit fallback also refuses names from the git-ignored `.private-names`, and the installer adds the same check to `.git/hooks/pre-push` between two markers, in front of an existing hook. See `.github/CONTRIBUTING.md`.
+
 ### Stop (session save) — `save-session.sh`
 
 | Field | Value |

@@ -4,7 +4,7 @@ category: howto
 service: ai-toolkit
 tags: [claude, accounts, profiles, cli, authentication]
 created: "2026-10-04"
-last_updated: "2026-12-21"
+last_updated: "2026-12-29"
 description: "Keep a default Claude Code login and route selected project directories to separate account profiles."
 ---
 

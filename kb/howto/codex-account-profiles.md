@@ -4,7 +4,7 @@ category: howto
 service: ai-toolkit
 tags: [codex, openai, accounts, profiles, cli, authentication]
 created: "2026-10-04"
-last_updated: "2026-10-04"
+last_updated: "2026-12-29"
 description: "Route Codex CLI accounts by project directory and read official account usage limits."
 ---
 

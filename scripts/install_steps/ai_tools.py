@@ -20,6 +20,7 @@ from codex_skill_adapter import (
     sync_codex_skill,
     unmanaged_codex_skill_names,
 )
+from install_git_hooks import carries_private_names_check
 from mcp_editors import sync_project_mcp_to_editors
 from output_filter_retirement import (
     PROJECT_POLICY_NAME,
@@ -1509,6 +1510,8 @@ def _install_local_dry_run(reset: bool, editors: list[str] | None = None,
         print("  No editors selected (use --editors <list> or --editors all)")
 
     print("  Would install: .git/hooks/pre-commit")
+    if carries_private_names_check(Path.cwd()):
+        print("  Would install: .git/hooks/pre-push (private-names check)")
 
 
 def _reset_local_configs(cwd: Path) -> None:

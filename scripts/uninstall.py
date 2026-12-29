@@ -50,6 +50,7 @@ from codex_skill_adapter import (
     skill_surface_owners,
 )
 from injection import strip_all_sections, strip_section, trim_trailing_blanks
+from install_git_hooks import PRE_PUSH_SHEBANG, HookRefusal, split_pre_push
 from install_steps.hooks import SKILL_LISTING_BUDGET_DEFAULT, TOOLKIT_ENV_VARS
 from install_steps.skill_scope import STATE_MANAGED_KEY
 from minimum_version_ownership import (
@@ -1567,6 +1568,21 @@ def _pre_commit_hook(target: Path) -> Path | None:
     return hook if _has_marker(hook, PRE_COMMIT_MARKER, lines=3) else None
 
 
+def _pre_push_update(target: Path) -> tuple[Path, str | None] | None:
+    """The pre-push hook without the toolkit block, ``None`` as text when nothing else is in it."""
+    hook = target / ".git" / "hooks" / "pre-push"
+    if hook.is_symlink() or not hook.is_file():
+        return None
+    try:
+        parts = split_pre_push(hook.read_bytes().decode("utf-8"))
+    except (HookRefusal, UnicodeDecodeError):
+        return None
+    if parts is None:
+        return None
+    text = "".join(parts)
+    return hook, None if text == PRE_PUSH_SHEBANG else text
+
+
 def _without_constitution_import(text: str) -> str:
     kept = [line for line in text.splitlines() if line.strip() not in _CONSTITUTION_IMPORT_LINES]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip() + "\n"
@@ -1637,6 +1653,8 @@ def _discover_project_files(target: Path) -> list[tuple[str, str]]:
             found.append((f"Generated: {name}", "project-file"))
     if _pre_commit_hook(target) is not None:
         found.append(("Installed: .git/hooks/pre-commit (toolkit fallback)", "pre-commit"))
+    if _pre_push_update(target) is not None:
+        found.append(("Installed: .git/hooks/pre-push (private-names block)", "pre-push"))
     update = _project_claude_md_update(target)
     if update is not None:
         what = "toolkit content only" if update[1] is None else "toolkit imports"
@@ -1664,6 +1682,15 @@ def _remove_project_files(target: Path) -> None:
             print("  Restored: .git/hooks/pre-commit from pre-commit.backup")
         else:
             print("  Removed: .git/hooks/pre-commit (toolkit fallback)")
+    pre_push = _pre_push_update(target)
+    if pre_push is not None:
+        path, text = pre_push
+        if text is None:
+            _safe_unlink(path, target)
+            print("  Removed: .git/hooks/pre-push (private-names block only)")
+        else:
+            _atomic_write_text(path, text, target)
+            print("  Stripped: .git/hooks/pre-push (private-names block; the rest is kept)")
     update = _project_claude_md_update(target)
     if update is not None:
         path, text = update
@@ -1849,6 +1876,7 @@ def _transaction_specs(
             target / "CLAUDE.md",
             hooks_dir / "pre-commit",
             hooks_dir / "pre-commit.backup",
+            hooks_dir / "pre-push",
             *(target / name for name in GENERATED_PROJECT_FILES),
         ):
             add(path, False, target)

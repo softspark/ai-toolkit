@@ -74,4 +74,5 @@ dist/
 /.dispatch/
 
 # Names scripts/check_private_names.py keeps out of this repository. Format: .private-names.example
-/.private-names
+/.private-names*
+!/.private-names.example

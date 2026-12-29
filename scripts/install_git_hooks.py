@@ -7,11 +7,21 @@
 
 Used for non-Claude editors to enforce the constitution and quality gates.
 
+A repository that carries the private-names check (ai-toolkit itself) also gets
+that check in its pre-push hook, as a block between two markers. An existing
+pre-push hook belongs to someone else: the block goes in front of it and leaves
+its arguments, its input and its exit code alone. When that is not possible, the
+file is not touched, the reason is printed and the exit code is 1.
+
 Usage: python3 install_git_hooks.py [target-dir]
 """
 from __future__ import annotations
 
+import os
+import re
+import stat
 import sys
+import tempfile
 from pathlib import Path
 
 PRE_COMMIT_CONTENT = """\
@@ -78,14 +88,132 @@ fi
 exit 0
 """
 
+PRE_PUSH_BEGIN = "# >>> ai-toolkit private-names >>>"
+PRE_PUSH_END = "# <<< ai-toolkit private-names <<<"
+PRE_PUSH_SHEBANG = "#!/bin/sh\n"
+# A hook that follows may read the ref lines too, so the block hands them back.
+PRE_PUSH_BLOCK = f"""\
+{PRE_PUSH_BEGIN}
+# Written by scripts/install_git_hooks.py. Refuses a push whose commits contain a
+# name from the git-ignored .private-names list. To remove it, delete this block.
+AITK_REFS=$(cat)
+AITK_CHECK=scripts/check_private_names.py
+if [ ! -f "$AITK_CHECK" ]; then
+    AITK_CHECK="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/$AITK_CHECK"
+fi
+if [ -f "$AITK_CHECK" ]; then
+    if ! printf '%s\\n' "$AITK_REFS" | python3 "$AITK_CHECK" --pre-push="$1"; then
+        echo "ERROR: The private-names check failed (see above), nothing was pushed." >&2
+        exit 1
+    fi
+else
+    echo "[ai-toolkit] private-names: skipped, this checkout has no $AITK_CHECK" >&2
+fi
+if [ -n "$AITK_REFS" ]; then
+    exec <<AITK_END
+$AITK_REFS
+AITK_END
+else
+    exec </dev/null
+fi
+unset AITK_REFS AITK_CHECK
+{PRE_PUSH_END}
+"""
+SHELL_SHEBANG = re.compile(r"#!\s*(?:\S*/env\s+(?:-S\s+)?)?(?:\S*/)?(?:sh|bash|dash|ksh|zsh)(?:\s.*)?")
 
-def main() -> None:
+
+class HookRefusal(Exception):
+    """The existing hook cannot be extended safely."""
+
+
+def split_pre_push(text: str) -> tuple[str, str] | None:
+    """The hook before and after the toolkit block, or None without a block."""
+    lines = text.splitlines(keepends=True)
+    begins = [i for i, line in enumerate(lines) if line.rstrip("\n") == PRE_PUSH_BEGIN]
+    ends = [i for i, line in enumerate(lines) if line.rstrip("\n") == PRE_PUSH_END]
+    if not begins and not ends:
+        return None
+    if len(begins) != 1 or len(ends) != 1 or begins[0] > ends[0]:
+        raise HookRefusal("its ai-toolkit markers are damaged")
+    return "".join(lines[:begins[0]]), "".join(lines[ends[0] + 1:])
+
+
+def read_hook(hook: Path) -> str:
+    """Text of an existing hook the block can be added to."""
+    mode = hook.lstat().st_mode
+    if not stat.S_ISREG(mode):
+        raise HookRefusal("it is a symlink or not a regular file")
+    if not mode & 0o111:
+        raise HookRefusal("it is not executable, so git ignores it, and enabling it is your decision")
+    try:
+        text = hook.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise HookRefusal("it is not a text file") from error
+    if "\r" in text:
+        raise HookRefusal("it has Windows line endings")
+    if not SHELL_SHEBANG.fullmatch(text.partition("\n")[0]):
+        raise HookRefusal("its first line does not name a shell")
+    return text
+
+
+def extended_pre_push(hook: Path) -> str:
+    """Content of the pre-push hook with the current block in it."""
+    if not os.path.lexists(hook):
+        return PRE_PUSH_SHEBANG + PRE_PUSH_BLOCK
+    text = read_hook(hook)
+    parts = split_pre_push(text)
+    if parts is None:
+        shebang, _, rest = text.partition("\n")
+        parts = (shebang + "\n", rest)
+    return parts[0] + PRE_PUSH_BLOCK + parts[1]
+
+
+def write_hook(hook: Path, text: str) -> None:
+    """Replace the file in one step, so that a failure leaves the old one."""
+    mode = stat.S_IMODE(hook.stat().st_mode) if hook.exists() else 0o755
+    descriptor, temporary = tempfile.mkstemp(dir=hook.parent, prefix=".pre-push-")
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(text.encode("utf-8"))
+        os.chmod(temporary, mode)
+        os.replace(temporary, hook)
+    except BaseException:
+        os.unlink(temporary)
+        raise
+
+
+def carries_private_names_check(target_dir: Path) -> bool:
+    needed = ("scripts/check_private_names.py", ".private-names.example")
+    return all((target_dir / name).is_file() for name in needed)
+
+
+def install_pre_push(hooks_dir: Path) -> bool:
+    hook = hooks_dir / "pre-push"
+    try:
+        if hooks_dir.is_symlink():
+            raise HookRefusal("the hooks directory is a symlink, other repositories may share it")
+        text = extended_pre_push(hook)
+        if hook.exists() and hook.read_bytes() == text.encode("utf-8"):
+            print("  Unchanged: .git/hooks/pre-push (private-names check)")
+            return True
+        write_hook(hook, text)
+    except (HookRefusal, OSError) as error:
+        reason = error.strerror if isinstance(error, OSError) else error
+        print(f"  REFUSED: .git/hooks/pre-push was not changed: {reason}.\n"
+              "  Pushes are not checked for private names. Fix the hook and run this again, or call\n"
+              '  scripts/check_private_names.py --pre-push="$1" in it with the input of the hook.', file=sys.stderr)
+        return False
+    print("  Installed: .git/hooks/pre-push (private-names check)")
+    return True
+
+
+def main() -> int:
     target_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
     git_hooks_dir = target_dir / ".git" / "hooks"
 
     if not git_hooks_dir.is_dir():
         print("  Skipped: git hooks (not a git repository)")
-        return
+        return 0
 
     pre_commit = git_hooks_dir / "pre-commit"
 
@@ -101,6 +229,10 @@ def main() -> None:
     pre_commit.chmod(pre_commit.stat().st_mode | 0o111)
     print("  Installed: .git/hooks/pre-commit (ai-toolkit safety fallback)")
 
+    if carries_private_names_check(target_dir) and not install_pre_push(git_hooks_dir):
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

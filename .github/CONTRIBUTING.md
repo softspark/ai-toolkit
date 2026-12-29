@@ -83,18 +83,33 @@ shellcheck --severity=warning app/hooks/*.sh
 This repository is public, so examples, fixtures and docs use invented names such
 as `acme-app`, never a private project or a client. To have that checked, copy
 `.private-names.example` to `.private-names` (git ignores it), write the names you
-must not publish into it, and install the pre-commit hook:
+must not publish into it, and install the Git hooks. Run the installer in the main
+checkout: in a linked worktree it does nothing, because the hooks live in the main
+one and serve every worktree.
 
 ```bash
-python3 scripts/install_git_hooks.py    # checks every commit, from linked worktrees too
+python3 scripts/install_git_hooks.py    # checks every commit and push, from linked worktrees too
 python3 scripts/check_private_names.py  # checks all files now
 ```
 
 A match is reported as `file:line` with the line of your list, without the name
 itself. Without `.private-names` the check passes and says that there was nothing
-to check. It does not read commit messages, branch names or earlier commits, and
-git runs no pre-commit hook for `git cherry-pick` or a merge without conflicts:
-run the second command before you push those.
+to check. An exit code of 2 means that the check could not run.
+
+- The pre-push hook checks all files of every commit the remote does not have yet,
+  so it also finds a name that a later commit removed, and commits made by
+  `git cherry-pick` or a merge, for which git runs no pre-commit hook.
+- An existing `pre-push` hook is kept: the check goes in front of it, between two
+  `ai-toolkit private-names` markers. Delete that block to remove it. When the hook
+  cannot be extended safely, for example because it is a symlink or not a shell
+  script, the installer says why, exits with 1 and leaves it as it is.
+- Until the next version is released, run `python3 scripts/install_git_hooks.py`
+  again after every `ai-toolkit install --local` or `ai-toolkit update`. The
+  released version writes its own pre-commit hook, which has no such check.
+- Branches from before this check do not ignore the list. If you switch the main
+  checkout to one, add `/.private-names*` to `.git/info/exclude` first.
+- Not checked: commit messages, branch names, UTF-16 and compressed files. An entry
+  written as one lowercase word (`acmeshop`) does not find `acme-shop`.
 
 The maintainer's release gate (`npm run release -- X.Y.Z`, see
 `kb/procedures/sop-release.md`) additionally runs the Python syntax and import

@@ -4,7 +4,8 @@
 """Project rule files (.claude/guards.json) through the two guards that read them.
 
 Every decision test runs the real hook script with a Claude Code payload. The
-rules are the example for an invented project,tests/fixtures/guards/acme-app.json.
+rules are the example for an invented project,
+tests/fixtures/guards/acme-app.json.
 Run: npm run test:py
 """
 from __future__ import annotations

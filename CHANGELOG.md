@@ -25,8 +25,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   an account exists or what role it has. The security rule says how to answer and test it.
 - **A check keeps names of private projects out of this repository.** For contributors only,
   not in the npm package: `scripts/check_private_names.py` reads the names from the
-  git-ignored `.private-names` and runs in the pre-commit hook and as a release gate.
-  Format: `.private-names.example`.
+  git-ignored `.private-names` and runs in the pre-commit hook, in the pre-push hook for
+  every outgoing commit, and as a release gate. An existing pre-push hook is kept, and one
+  that cannot be extended safely is not changed. Format: `.private-names.example`.
 
 ### Changed
 

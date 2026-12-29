@@ -5,9 +5,12 @@
 # into an issue, a pull request or a log. Linked worktrees use the same list.
 #
 # Format: one name per line, UTF-8. Empty lines and lines starting with # are skipped.
+# A comment after a name is an error.
 # - Upper and lower case are the same.
-# - Write a name of several words with separators. "acme shop" then also finds
-#   acme-shop, acme_shop, acme.shop, AcmeShop and ACMESHOP.
+# - Write a name of several words with separators or as AcmeShop. "acme shop" then
+#   also finds acme-shop, acme_shop, acme.shop, AcmeShop and ACMESHOP, and the two
+#   words with up to 8 other characters between them, such as a line break and "> ".
+#   One lowercase word, acmeshop, does not find acme-shop.
 # - A name is also found inside a longer word, so a short or common word gives
 #   false alarms. A name needs at least 3 letters or digits.
 #

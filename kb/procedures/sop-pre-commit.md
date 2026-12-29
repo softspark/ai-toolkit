@@ -3,7 +3,7 @@ title: "SOP: Gate Before Main"
 category: procedures
 service: ai-toolkit
 tags: [pre-commit, pre-merge, quality-gate, shellcheck, bats, validation, secrets]
-version: "2.1.0"
+version: "2.2.0"
 created: "2026-09-02"
 last_updated: "2026-12-29"
 description: "The local gate to run once on the final state of a change, before it reaches main: staged-file and secret scan, ShellCheck, Python syntax, toolkit validation, the Bats suite, and the private-names check. No GitHub workflow tests pushes, so this gate is what keeps main green between releases."
@@ -28,7 +28,7 @@ branch without tagging: `npm run release -- X.Y.Z --gates-only`.
   changed, and check 1 below for secrets and large files. The fallback Git hook
   (`scripts/install_git_hooks.py`) scans every commit for conflict markers and
   for the names in `.private-names`, and runs the linter and type check. It never
-  runs the test suite.
+  runs the test suite. The same script adds the names check to the pre-push hook.
 - **Before the change reaches `main`:** all six checks, once, on the final state.
   A commit made directly on `main` is such a state. Repeat them only after a fix.
 
@@ -77,9 +77,10 @@ A non-zero exit from any of them is a stop, not a warning to note and push past.
 Check 6 reads the names from `.private-names` in the root of the main checkout.
 Git ignores that file; `.private-names.example` describes the format. Without it
 the check passes and prints that there was nothing to check. It prints
-`file:line` and the line of the list, never the name. Commit messages, branch
-names and earlier commits are not checked, and git runs no pre-commit hook for
-`git cherry-pick` or a merge without conflicts, so run it before a push as well.
+`file:line` and the line of the list, never the name. The pre-push hook repeats it
+for every commit the remote does not have, which covers `git cherry-pick` and
+merges, for which git runs no pre-commit hook. Commit messages and branch names are
+not checked. Installing the hooks: `.github/CONTRIBUTING.md`.
 
 ## Single-run discipline
 
