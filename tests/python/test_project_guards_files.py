@@ -251,3 +251,40 @@ def test_commands_that_write_settings_ask(command: str, places: Places, settings
 def test_reading_settings_stays_free(places: Places, settings: Path) -> None:
     for command in ("cat ~/.claude/settings.json", "jq .hooks ~/.claude/settings.json", "cat .claude/settings.json"):
         assert decision(bash(command, places.other, places, HEADLESS)) == "allow", command
+
+
+# -- the project's toolkit settings, which set its gates -----------------------------
+
+@pytest.fixture
+def toolkit_settings(places: Places) -> Path:
+    """The settings file of a project without a rule file."""
+    path = places.other / ".ai-toolkit/config.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text('{"version": 1}\n', encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("command", [
+    "echo '{}' > .ai-toolkit/config.json", "sed -i s/500/900/ .ai-toolkit/config.json",
+    "jq . a.json | tee .ai-toolkit/config.json", "cp /tmp/x .ai-toolkit/config.json", "cp /tmp/config.json .ai-toolkit/",
+    "mv .ai-toolkit/config.json /tmp/x", "rm .ai-toolkit/config.json", "rm -r .ai-toolkit", "mv .ai-toolkit /tmp/x",
+    "cd .ai-toolkit && echo '{}' > config.json", "git checkout -- .ai-toolkit/config.json",
+    "echo '{}' > .AI-Toolkit/Config.json", "bash -c 'echo 1 > .ai-toolkit/config.json'",
+])
+def test_commands_that_write_the_toolkit_settings_ask(command: str, places: Places, toolkit_settings: Path) -> None:
+    for session, expected in ((INTERACTIVE, "ask"), (DISPATCH, "ask"), (HEADLESS, "deny")):
+        assert decision(bash(command, places.other, places, session)) == expected, session
+
+
+def test_a_command_in_the_settings_folder_asks(places: Places, toolkit_settings: Path) -> None:
+    assert decision(bash("echo '{}' > config.json", toolkit_settings.parent, places)) == "ask"
+
+
+@pytest.mark.parametrize("command", [
+    "cat .ai-toolkit/config.json", "jq .settings .ai-toolkit/config.json", "git add .ai-toolkit/config.json",
+    "cp .ai-toolkit/config.json /tmp/x", "echo '{}' > .ai-toolkit/autonomous.json", "mkdir -p .ai-toolkit",
+    "echo '{}' > config.json", "ai-toolkit config show", "git commit -m 'chore: change .ai-toolkit/config.json'",
+])
+def test_reading_the_toolkit_settings_and_other_files_stay_free(
+        command: str, places: Places, toolkit_settings: Path) -> None:
+    assert decision(bash(command, places.other, places, HEADLESS)) == "allow"

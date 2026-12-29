@@ -6,8 +6,9 @@
 # _project-guards.sh — apply a project's .claude/guards.json rules.
 #
 # Sourced by guard-destructive.sh (commands) and guard-path.sh (file tools),
-# after _hook-io.sh. Without a rule file only these scripts themselves are
-# protected; nothing else runs or changes.
+# after _hook-io.sh. Without a rule file only these scripts themselves, Claude
+# Code's settings and .ai-toolkit/config.json are protected; nothing else runs or
+# changes.
 
 PROJECT_GUARDS_MAX_WORDS=2000
 PROJECT_GUARDS_DIR="${BASH_SOURCE[0]%/*}"
@@ -68,8 +69,9 @@ _project_guards_named() {
     case "$text" in
         *cd\ *|*pushd\ *|*\ -C*|*--directory*|*--git-dir*|*GIT_DIR*|*--chdir*|*\\\ *|*.softspark*) return 0 ;;
         *.claude/*|*settings*.json*) return 0 ;; # Claude Code settings hold the hooks
+        *.[aA][iI]-[tT][oO][oO][lL][kK][iI][tT]*) return 0 ;; # the project's gates
     esac
-    case "$cwd/" in "$PROJECT_GUARDS_DIR"/*) return 0 ;; esac
+    case "$cwd/" in "$PROJECT_GUARDS_DIR"/*|*/.ai-toolkit/*) return 0 ;; esac
     _project_guards_words "$text" "$cwd" $' \t\r\n<>|;&()=`"\'' && return 0
     # A quoted path may hold spaces, so the quoted parts count as a whole too.
     case "$text" in

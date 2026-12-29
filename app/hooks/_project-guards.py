@@ -42,6 +42,10 @@ PATH_KEYS = ("file_path", "path", "notebook_path", "source", "destination")
 # file, and `disableAllHooks` in any settings file stops them.
 SETTINGS_RULE = Rule("guard-settings", "ask", "This changes the hooks in Claude Code's settings, which run the "
                                               "guards. Only the owner decides that.")
+# The project's own gates and toolkit version. guard-config.sh refuses file tools here.
+TOOLKIT_SETTINGS_RULE = Rule("guard-toolkit-settings", "ask", "This changes .ai-toolkit/config.json, which sets the "
+                                                              "project's gates. Only the owner decides that.")
+TOOLKIT_SETTINGS = (".ai-toolkit", "config.json")
 SETTINGS_NAMES = ("settings.json", "settings.local.json")
 # Editors stop a hook that takes too long, and some then run the command.
 TIME_BUDGET_SECONDS = 3.0
@@ -161,6 +165,18 @@ def settings_keys(target: str) -> tuple[str, ...]:
     return ()
 
 
+def is_toolkit_settings(target: str, removed: bool) -> bool:
+    """True for a project's .ai-toolkit/config.json; `removed` also covers its directory."""
+    folder_name, file_name = TOOLKIT_SETTINGS
+    for path in (os.path.normpath(target), real_path(target)):
+        folder, name = os.path.split(path)
+        if name.lower() == file_name and os.path.basename(folder).lower() == folder_name:
+            return True
+        if removed and name.lower() == folder_name and os.path.lexists(os.path.join(path, file_name)):
+            return True
+    return False
+
+
 def settings_object(text: str) -> dict[str, Any] | None:
     if not text.strip():
         return {}
@@ -215,6 +231,9 @@ def check_command(command: str, cwd: str, project: Project) -> tuple[list[Rule],
     # What a command writes into a settings file cannot be read off the line.
     if any(settings_keys(path) for path in [*resolver.writes, *resolver.removed]):
         hits.append(SETTINGS_RULE)
+    if (any(is_toolkit_settings(path, False) for path in resolver.writes)
+            or any(is_toolkit_settings(path, True) for path in resolver.removed)):
+        hits.append(TOOLKIT_SETTINGS_RULE)
     broken += [item for item in project.session if item.errors and item not in broken]
     for segment in resolver.segments:
         for item in project.covering(*places(segment)) if segment.host is None else project.session:
