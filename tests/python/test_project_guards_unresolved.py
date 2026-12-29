@@ -146,6 +146,26 @@ def test_a_default_value_is_still_checked(command: str, project: Path, places: P
     assert decided(command, project, places) == "deny"
 
 
+# -- GIT_DIR names the repository, not the directory -------------------------------------
+
+@pytest.mark.parametrize(("command", "expected"), [
+    ("cd {root} && GIT_DIR=/tmp make release", "deny"), ("cd {root} && GIT_DIR=/tmp bash -c 'make release'", "deny"),
+    ("cd {root} && GIT_DIR=/tmp make build", "allow"), ("cd {root} && GIT_DIR=/tmp tee api/a.secrets", "deny"),
+    ("cd {root}/api && GIT_DIR=.. make release DRY_RUN=1", "deny"), ("cd {root} && git --git-dir=.git rm api/a.secrets", "deny"),
+    ("cd {root} && GIT_DIR=.git git rm api/a.secrets", "deny"), ("cd {root} && GIT_DIR=.git git push origin main", "deny"),
+    ("GIT_DIR={root}/.git git push origin main", "deny"), ("GIT_DIR={root}/.git git push origin feat", "allow"),
+    ("GIT_DIR={root}/.git git -C /tmp push origin main", "deny"), ("env GIT_DIR={root}/.git git push origin main", "deny"),
+])
+def test_git_dir_moves_only_git(command: str, expected: str, project: Path, places: Places) -> None:  # noqa: F811
+    assert decided(command.replace("{root}", str(project)), places.home, places) == expected
+
+
+def test_many_commands_behind_an_open_branch_are_checked_in_time(project: Path, places: Places) -> None:  # noqa: F811
+    """A check that takes longer than the limit is a refusal."""
+    lines = "\n".join(f"echo {number}" for number in range(20_000))
+    assert decided(f"if test -f x; then T=1; fi\n{lines}", project, places) == "allow"
+
+
 @pytest.mark.parametrize(("line", "expected"), [
     ("f() { echo $1; }; f release", "release"), ("echo {build,release}", "build release"),
     ("echo '{build,release}' '$1'", "{build,release} $1"), ("echo {build} {1..3}", "{build} 1 2 3"),

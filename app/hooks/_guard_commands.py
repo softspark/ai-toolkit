@@ -16,7 +16,7 @@ import os
 import re
 import shlex
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from _guard_args import CHANGERS, NAME_ONLY, after_options, option_values, positionals, read_files, removed_files, written_files
 from _guard_make import DOUBTFUL, certain_variables
@@ -95,7 +95,7 @@ class Segment:
     stdin_known: bool = True
     container: str | None = None
     # Every value a make call gives each variable; None when that or `cwd` is not certain.
-    variables: dict[str, set[str]] | None = None
+    variables: dict[str, set[str]] | None = field(default=None, hash=False)
 
 
 def existing_directory(path: str) -> str:
@@ -266,12 +266,12 @@ class CommandResolver:
         """Read the line once for every way it may go and collect what each one starts."""
         self._doubtful = DOUBTFUL.search(text) is not None
         choices = Choices()
-        found: list[Segment] = []
+        found: dict[Segment, None] = {}
         for _ in choices.readings():
             self.segments, self._created, self._switched = [], set(), {}
             ShellReader(text, State(self._cwd, choices=choices), self._handle).run()
-            found += [segment for segment in self.segments if segment not in found]
-        self.segments = found
+            found.update(dict.fromkeys(self.segments))
+        self.segments = list(found)
         self.writes, self.removed, self.reads = (
             list(dict.fromkeys(self.writes)), list(dict.fromkeys(self.removed)), list(dict.fromkeys(self.reads)))
 
@@ -285,7 +285,7 @@ class CommandResolver:
             return
         self._git_dir = (command.assignments.get("GIT_DIR") or [""])[0]
         # Below the first level the text came through eval, a shell or a substitution.
-        # GIT_DIR moves `cwd` for git only, make does not follow it.
+        # With GIT_DIR a makefile may read another repository.
         certain = (depth == 0 and command.literal and not self._doubtful
                    and "GIT_DIR" not in command.assignments)
         self._environment = list(command.environment) if certain else None
@@ -357,8 +357,10 @@ class CommandResolver:
             self._environment = None
         # env takes any word with `=` in it, also `a.b=1` and `X+=1`.
         while rest and (VARIABLE.match(rest[0]) or (program == "env" and "=" in rest[0])):
+            name, _, value = rest[0].partition("=")
+            if name == "GIT_DIR":
+                self._git_dir = value
             if self._environment is not None:
-                name, _, value = rest[0].partition("=")
                 self._environment.append((name, value))
             rest = rest[1:]
         if program not in ("time", "command", "builtin"):
@@ -371,10 +373,10 @@ class CommandResolver:
         return rest, state
 
     def _in_git_dir(self, state: State) -> State:
-        """Where a program with GIT_DIR in front of it works."""
+        """The state of a program with GIT_DIR in front of it, which only git looks at."""
         if self._git_dir:
             state = state.copy()
-            state.cwd, self._git_dir = os.path.join(state.cwd, self._git_dir), ""
+            state.git_dir, self._git_dir = os.path.join(state.cwd, plain(self._git_dir)), ""
         return state
 
     # -- programs ------------------------------------------------------------
@@ -587,8 +589,13 @@ class CommandResolver:
             raise TooDeep("git aliases nest too deeply to check")
         outer, state = state, state.copy()
         start = after_options(argv, GIT_OPTIONS)
-        for directory in option_values(argv[:start], GIT_OPTIONS, ("-C", "--git-dir")):
-            state.cwd = os.path.join(state.cwd, plain(directory))
+        # The repository may be another place than the one with the files.
+        work = state.copy()
+        for directory in option_values(argv[:start], GIT_OPTIONS, ("-C",)):
+            work.cwd = os.path.join(work.cwd, plain(directory))
+        state.cwd = state.git_dir or work.cwd
+        for directory in option_values(argv[:start], GIT_OPTIONS, ("--git-dir",)):
+            state.cwd = os.path.join(work.cwd, plain(directory))
         command = argv[start:]
         if not self._reaches(argv, command, state):
             return
@@ -603,13 +610,13 @@ class CommandResolver:
             return
         self._emit(["git", *command], stdin, state)
         command = [plain(word) for word in command]
-        self._files("git", ["git", *command], state)
-        self._add_created(created_directories(command), state)
+        self._files("git", ["git", *command], work)
+        self._add_created(created_directories(command), work)
         if command[:1] in (["switch"], ["checkout"]):
             self._switch(command, state)
         if command[:1] in (["checkout"], ["restore"], ["rm"], ["mv"]):
             for word in [*positionals(command), *self._unsure(command)]:
-                self._write(word, state)
+                self._write(word, work)
 
     @staticmethod
     def _words(alias: str) -> list[str]:

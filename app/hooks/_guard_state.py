@@ -160,6 +160,8 @@ class State:
     # Container or compose service; its directories are not the ones on this disk.
     container: str | None = None
     previous: str = ""
+    # GIT_DIR in the environment of the command, empty when it has none.
+    git_dir: str = ""
     # Step of the last `cd`: None without one, UNCERTAIN when `cwd` is only a guess.
     moved_in: int | None = None
     flow: Flow = field(default_factory=Flow)
