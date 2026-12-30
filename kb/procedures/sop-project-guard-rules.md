@@ -418,17 +418,24 @@ word behind it as a possible target. With a rule for `deploy/.env.secrets` and n
 - **An option between the protected file and the target makes the file a possible target.** The
   guard cannot tell that `-v` takes no value, so in `cp deploy/.env.secrets -v /tmp/x` the target
   may be the value of `-v`. Put the options in front of the paths or behind them.
-- **A last word that is nothing but a variable, a command substitution or a list in braces may
-  become options or nothing.** Then the word in front of it may be the target, so
-  `cp deploy/.env.secrets $BACKUP` is denied. `"$BACKUP/"` and `/tmp/$NAME` hold written text and
-  count as a path.
+- **A last word that starts with a variable or a command substitution, or holds a list in braces,
+  may become options or nothing.** Then the word in front of it may be the target, so
+  `cp deploy/.env.secrets $BACKUP` and `cp deploy/.env.secrets $NAME.bak` are denied. A `/` or a
+  `:` written behind the expansion makes the word a path or a host: `"$BACKUP/"`, `$BOX:/srv/x`
+  and `/tmp/$NAME` count as one.
+- **The value of an option may form the protected path with the name of a source.** In
+  `rsync -a in/.env.secrets /tmp/x --exclude deploy` the guard cannot rule out that `deploy` is
+  the target, and denies the command.
 - **`-t` is `--times` in `rsync`**, which has no option that names the target. The word behind
   `-t` still counts as written, as it did before, so `rsync -t deploy/.env.secrets /tmp/x` stays
   denied.
 - **In `cp`, `mv`, `install` and `ln`, `-t` names the target directory**, also in a group of
-  letters (`-at deploy`) and as a short form of `--target-directory` (`--target deploy`).
+  letters (`-at deploy`) and as a short form of `--target-directory` (`--target deploy`). A word
+  like `-tmp` behind another option may be the value of that option (`cp new.env
+  deploy/.env.secrets -S -tmp`), so the last operand counts as a target there too.
 - **More than 32 possible targets count as a write to any file.** A copy with that many options
-  behind its paths is denied in a project with a path rule. Put the options in front.
+  behind its paths gets the answer of every path rule, and of the rule that protects the rule
+  file itself, so a project with only command rules is asked as well. Put the options in front.
 
 `rsync` 3.5.0, GNU coreutils 9.7 and OpenSSH 10.0 on Linux were run against these cases. The
 `scp` of that OpenSSH refuses options behind its paths, so it fails where the guard denies.
@@ -650,8 +657,10 @@ misses:
 - writes that are no copy to the last operand: `tar -xf x.tar` over the file, a source that
   `rsync --remove-source-files` deletes, an option that names a file to write
   (`rsync --log-file=deploy/.env.secrets`), a target inside a list in braces
-  (`cp new.env {deploy/.env.secrets,-v}`), or a last word that is a pattern without a match
-  in a shell that drops such words (`shopt -s nullglob; cp new.env deploy/.env.secrets *.none`);
+  (`cp new.env {deploy/.env.secrets,-v}`), a last word that is a pattern without a match
+  in a shell that drops such words (`shopt -s nullglob; cp new.env deploy/.env.secrets *.none`),
+  or `ln` with one operand, which makes the link in the current directory
+  (`cd deploy && ln -sf ../in/.env.secrets`);
 - options a program takes from its environment or from a configuration file, such as
   `GREP_OPTIONS`, `TAR_OPTIONS` or the file named in `RIPGREP_CONFIG_PATH`;
 - changes to what runs the guards, such as the hook entries in

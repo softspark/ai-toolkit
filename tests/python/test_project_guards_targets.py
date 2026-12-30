@@ -31,7 +31,7 @@ RSYNC = [
 OTHER_COPIERS = [
     f"cp /tmp/x {SECRET} -S .bak", f"cp /tmp/x {SECRET} --no-preserve mode", f"cp /tmp/x {SECRET} --sparse always",
     f"install /tmp/x {SECRET} -m 600", f"install /tmp/x {SECRET} --mode 600", f"ln -sfb /tmp/x {SECRET} -S .bak",
-    f"mv /tmp/x {SECRET} -S .bak",
+    f"mv /tmp/x {SECRET} -S .bak", f"cp /tmp/x {SECRET} -S -tmp",
 ]
 TARGET_OPTION = [
     "cp -at deploy /tmp/d/.env.secrets", "cp --target deploy /tmp/d/.env.secrets", "cp --t=deploy /tmp/d/.env.secrets",
@@ -43,6 +43,7 @@ SHELL_MADE = [
     f"rsync -a /tmp/x {SECRET} $OPTS", f"rsync -a /tmp/x {SECRET} \"${{OPTS[@]}}\"", f"rsync -a /tmp/x {SECRET} {{-e,ssh}}",
     f"rsync -a /tmp/x {SECRET} ${{OPTS:-}}", f"rsync -a /tmp/x {SECRET} $(cat opts)", f"cp /tmp/x {SECRET} $OPTS",
     f"T={SECRET}; rsync -a /tmp/x $T -e ssh", f"O='-e ssh'; rsync -a /tmp/x {SECRET} $O",
+    f"rsync -a /tmp/x {SECRET} ${{OPTS[@]+\"${{OPTS[@]}}\"}}", f"rsync -a /tmp/x {SECRET} {{-e,${{SSH}}}}",
 ]
 
 
@@ -65,7 +66,8 @@ EVERYDAY = [
     f"install -m 600 {SECRET} /tmp/x", f"install -m 600 {SECRET} -t /tmp/x", f"install {SECRET} /tmp/x -m 600",
     f"scp -P 22 {SECRET} host:/srv/x", f"scp -i key {SECRET} host:", f"ln -s ../{SECRET} kb/link",
     "mv kb/a.md kb/b.md -v", "cp /tmp/x \"$TARGET\"", f"cp {SECRET} /tmp/$NAME", f"cp {SECRET} \"$BACKUP/\"",
-    f"rsync -a {SECRET} $BACKUP/copy -e ssh", f"scp {SECRET} $BOX:/srv/x",
+    f"rsync -a {SECRET} $BACKUP/copy -e ssh", f"scp {SECRET} $BOX:/srv/x", f"scp {SECRET} $BOX:",
+    f"cp -a -t kb {SECRET}",
 ]
 
 
@@ -80,7 +82,7 @@ def test_everyday_copies_stay_allowed_under_a_rule_for_writing(command: str, roo
 # Stricter than the program is: each of these only reads the protected file, and the guard cannot tell.
 OVERCAUTIOUS = [
     f"cp {SECRET} -v /tmp/x", f"rsync {SECRET} --progress /tmp/x", f"rsync -av {SECRET} --delete host:/srv/x",
-    f"cp {SECRET} $BACKUP", f"rsync -a {SECRET} \"$BACKUP\"", f"rsync -a {SECRET} $(pwd)", f"rsync -t {SECRET} /tmp/x",
+    f"cp {SECRET} $BACKUP", f"cp {SECRET} $NAME.bak", f"cp -a -tkb {SECRET}",f"rsync -a {SECRET} \"$BACKUP\"", f"rsync -a {SECRET} $(pwd)", f"rsync -t {SECRET} /tmp/x",
     "rsync -a /tmp/d/.env.secrets /tmp/x --exclude deploy", f"cp -at /tmp/x {SECRET}", f"scp /tmp/x {SECRET} -P 22",
 ]
 
@@ -89,6 +91,12 @@ OVERCAUTIOUS = [
 def test_known_limits_are_denied_under_a_rule_for_writing(command: str, root: Path, places: Places) -> None:  # noqa: F811
     write_rules(root, RULES["write"])
     assert decision(bash(command, root, places)) == "deny"
+
+
+def test_a_long_word_with_an_open_brace_is_decided_in_time(root: Path, places: Places) -> None:  # noqa: F811
+    # The hook ends after 60 seconds here; a pattern that tries every comma again would take far longer.
+    write_rules(root, RULES["write"])
+    assert decision(bash("cp one.py two.py '{" + "," * 300_000 + "'", root, places)) == "allow"
 
 
 def test_more_options_behind_the_paths_than_the_guard_follows(root: Path, places: Places) -> None:  # noqa: F811

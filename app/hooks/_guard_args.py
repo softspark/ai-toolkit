@@ -23,8 +23,6 @@ CHANGERS = WRITERS | COPIERS | REMOVERS | frozenset(DOWNLOADERS) | {"sed", "gsed
 OUTPUT_OPTIONS = ("--output", "--output-document", "--output-file", "--append-output", "--cookie-jar", "--dump-header")
 # With more possible targets than this, a copy counts as a write to any file.
 MAX_TARGETS = 32
-# A word that is nothing but expansions, is empty or holds a list in braces: the shell decides what it becomes.
-SHELL_MADE = re.compile(r"^(?:\$[\w@*#?!-]+|\$\{[^{}]*\}|\$\([^()]*\)|`[^`]*`)*$|\{[^{}]*(?:,|\.\.)[^{}]*\}")
 
 # Programs that use a path without showing what the file contains. The ssh tools
 # sign in with a key; make passes the path on to its targets.
@@ -288,7 +286,13 @@ def _downloaded_files(program: str, argv: list[str]) -> list[str]:
 
 def _may_be_option(word: str) -> bool:
     """True for an option, and for a word the shell may turn into options, several words or none."""
-    return word.startswith("-") and word != "-" or bool(SHELL_MADE.search(word))
+    if not word or word.startswith("-") and word != "-":
+        return True
+    # A list in braces: a comma or `..` between the first `{` and the last `}`.
+    listed = word[word.find("{") + 1:word.rfind("}")] if "{" in word else ""
+    # An expansion in front counts unless written text behind it names a directory or a host: `$DIR/x`, `$BOX:x`.
+    written = word[max(word.rfind(end) for end in "})`") + 1:]
+    return "," in listed or ".." in listed or word[0] in "$`" and not ("/" in written or ":" in written)
 
 
 def _last_operands(argv: list[str]) -> list[str]:
@@ -332,10 +336,12 @@ def written_files(program: str, argv: list[str]) -> list[str]:
         folders = option_values(argv, "-t --target-directory", ("-t", "--target-directory"))
         sources = words if folders else words[:-1]
         targets = folders or words[-1:]
+        # `-tmp` behind an option may be the value of that option, as in `cp new file -S -tmp`.
+        is_value = any(_may_be_option(before) and re.match(r"-t.", word) for before, word in zip(argv[1:], argv[2:]))
         # `-t` is `--times` in rsync, which has no option for the target. What it named before still counts.
         if program == "rsync":
             targets = targets + _last_operands(argv)
-        elif not folders:
+        elif not folders or is_value:
             targets = targets + _last_operands(argv) + _grouped_targets(argv)
         targets = list(dict.fromkeys(targets))
         if len(targets) > MAX_TARGETS:
