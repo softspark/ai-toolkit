@@ -300,14 +300,16 @@ def _last_operands(argv: list[str]) -> list[str]:
 
     Options may stand behind the paths, and the guard does not know which of them take a value. A word
     behind a plain word is an operand for certain; a word behind an option may be its value. So this
-    goes back from the end to the first word that is an operand for certain.
+    goes back from the end to the first word that is an operand for certain. A word the shell may
+    still change is a possible target as it is written, and the search goes on in front of it.
     """
     found: list[str] = []
     for index in range(len(argv) - 1, 0, -1):
-        if _may_be_option(argv[index]):
+        word = argv[index]
+        if word.startswith("-") and word != "-":
             continue
-        found.append(argv[index])
-        if not _may_be_option(argv[index - 1]):
+        found.append(word)
+        if not _may_be_option(word) and not _may_be_option(argv[index - 1]):
             break
     return found
 

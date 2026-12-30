@@ -93,6 +93,14 @@ def test_known_limits_are_denied_under_a_rule_for_writing(command: str, root: Pa
     assert decision(bash(command, root, places)) == "deny"
 
 
+def test_a_word_with_a_variable_still_counts_as_a_target(root: Path, places: Places) -> None:  # noqa: F811
+    # The shell may turn `$NAME.secrets` into anything, and as written it matches the pattern of the rule.
+    write_rules(root, rule(path="deploy/*.secrets", decision="deny"))
+    for command in ("cd deploy && cp /tmp/x $NAME.secrets -S .bak", "cd deploy && rsync -a /tmp/x $NAME.secrets -e ssh",
+                    "cd deploy && cp /tmp/x $NAME.secrets"):
+        assert decision(bash(command, root, places)) == "deny", command
+
+
 def test_a_long_word_with_an_open_brace_is_decided_in_time(root: Path, places: Places) -> None:  # noqa: F811
     # The hook ends after 60 seconds here; a pattern that tries every comma again would take far longer.
     write_rules(root, RULES["write"])

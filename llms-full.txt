@@ -12000,7 +12000,9 @@ word behind it as a possible target. With a rule for `deploy/.env.secrets` and n
 - **In `cp`, `mv`, `install` and `ln`, `-t` names the target directory**, also in a group of
   letters (`-at deploy`) and as a short form of `--target-directory` (`--target deploy`). A word
   like `-tmp` behind another option may be the value of that option (`cp new.env
-  deploy/.env.secrets -S -tmp`), so the last operand counts as a target there too.
+  deploy/.env.secrets -S -tmp`), so the last operand counts as a target there too. That denies
+  `cp -a -tkb deploy/.env.secrets`, which only reads the file; `cp -a -t kb deploy/.env.secrets`
+  is allowed.
 - **More than 32 possible targets count as a write to any file.** A copy with that many options
   behind its paths gets the answer of every path rule, and of the rule that protects the rule
   file itself, so a project with only command rules is asked as well. Put the options in front.

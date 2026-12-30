@@ -19,12 +19,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   in/.env.secrets`. The guard took the last word for the target, which was the value of an option,
   and read `-t` of `rsync` as a target directory. It now counts every word that may be the last
   operand. No command that was denied before is allowed now. A rule without `"access": "any"`
-  also denies four kinds of command that only read the file: an option between the file and the
+  also denies five kinds of command that only read the file: an option between the file and the
   target (`cp deploy/.env.secrets -v /tmp/x`), a last word that starts with a variable or a
   command substitution or holds a list in braces (`cp deploy/.env.secrets $BACKUP`), an option
   value that forms the protected path with the name of a source (`rsync -a in/.env.secrets /tmp/x
-  --exclude deploy`), and more than 32 words that may be the target. With the options in front of
-  the paths and a written target, these pass as before. Checked with `rsync`
+  --exclude deploy`), a target directory attached to `-t` behind another option
+  (`cp -a -tkb deploy/.env.secrets`), and more than 32 words that may be the target. With the
+  options in front of the paths, `-t` and its directory as two words and a written target, these
+  pass as before. Checked with `rsync`
   3.5.0 and GNU coreutils 9.7 on Linux; `openrsync` and the tools of macOS were not run. The
   [guard rules](kb/procedures/sop-project-guard-rules.md#where-a-copy-writes) list the cases.
 - **The search reminder no longer gets lost when its flag cannot be checked.**
