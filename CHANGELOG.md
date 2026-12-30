@@ -24,7 +24,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   command substitution or holds a list in braces (`cp deploy/.env.secrets $BACKUP`), an option
   value that forms the protected path with the name of a source (`rsync -a in/.env.secrets /tmp/x
   --exclude deploy`), a target directory attached to `-t` behind another option
-  (`cp -a -tkb deploy/.env.secrets`), and more than 32 words that may be the target. With the
+  (`cp -a -tkb deploy/.env.secrets`), and more than 32 words that may be the target. Past that
+  number each of them still counts as written, and the rule files above each of them still
+  apply, so a rule in `deploy/.claude/guards.json` keeps its `deny`. With the
   options in front of the paths, `-t` and its directory as two words and a written target, these
   pass as before. Checked with `rsync`
   3.5.0 and GNU coreutils 9.7 on Linux; `openrsync` and the tools of macOS were not run. The

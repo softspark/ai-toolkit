@@ -3,7 +3,7 @@ title: "SOP: Project Guard Rules"
 category: procedures
 service: ai-toolkit
 tags: [hooks, guards, permissions, policy, deploy, secrets, git]
-version: "1.16.0"
+version: "1.16.1"
 created: "2026-12-20"
 last_updated: "2026-12-30"
 description: "How to give one project its own deny and ask rules in .claude/guards.json: schema, matching, behaviour without a person at the prompt, validation, and what the rules cannot see."
@@ -435,9 +435,13 @@ word behind it as a possible target. With a rule for `deploy/.env.secrets` and n
   deploy/.env.secrets -S -tmp`), so the last operand counts as a target there too. That denies
   `cp -a -tkb deploy/.env.secrets`, which only reads the file; `cp -a -t kb deploy/.env.secrets`
   is allowed.
-- **More than 32 possible targets count as a write to any file.** A copy with that many options
-  behind its paths gets the answer of every path rule, and of the rule that protects the rule
-  file itself, so a project with only command rules is asked as well. Put the options in front.
+- **More than 32 possible targets also count as a write to any file.** A copy with that many
+  options behind its paths gets the answer of every path rule in the rule files the guard finds:
+  those above the directory the command runs in, and above and directly inside each possible
+  target. It also gets the answer of the rule that protects the rule file itself, so a project
+  with only command rules is asked as well. Each possible target still counts as written itself.
+  Only the last operand, or the first directory named with `-t`, is still joined with the names
+  of the sources. Put the options in front.
 
 `rsync` 3.5.0, GNU coreutils 9.7 and OpenSSH 10.0 on Linux were run against these cases. The
 `scp` of that OpenSSH refuses options behind its paths, so it fails where the guard denies.
@@ -459,9 +463,10 @@ python3 tests/fixtures/guard_write_random.py "$(mktemp -d)" --count 600 --seed 4
 ```
 
 A run exits with 1 when an allowed command changed the protected file, so the first one does
-when the old hooks let a write through. The second also exits with 1 when a command denied before
-is allowed now, and lists the commands that are newly denied although the file stays as it was.
-Exit code 3 means a program is missing and nothing was checked.
+when the old hooks let a write through. The second also exits with 1 when a decision is milder
+than before (`deny` to `ask` or `allow`, `ask` to `allow`), and lists the commands that are
+decided more strictly although the file stays as it was. Exit code 3 means nothing was checked or
+compared: a program is missing, or the saved file holds other commands than this run.
 
 ### Name filters in a search
 

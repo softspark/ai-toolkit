@@ -21,7 +21,7 @@ REMOVERS = frozenset("rm unlink shred mv chmod chown".split())
 DOWNLOADERS = {"curl": ("ocD", "AbCdeEFhHKmPQrtTuUwxXyYz"), "wget": ("Ooa", "eiBtTwQPUlARDIX"), "sort": ("o", "ktST")}
 CHANGERS = WRITERS | COPIERS | REMOVERS | frozenset(DOWNLOADERS) | {"sed", "gsed", "perl", "dd"}
 OUTPUT_OPTIONS = ("--output", "--output-document", "--output-file", "--append-output", "--cookie-jar", "--dump-header")
-# With more possible targets than this, a copy counts as a write to any file.
+# With more possible targets than this, a copy also counts as a write to any file, here and in each of them.
 MAX_TARGETS = 32
 
 # Programs that use a path without showing what the file contains. The ssh tools
@@ -346,10 +346,12 @@ def written_files(program: str, argv: list[str]) -> list[str]:
         elif not folders or is_value:
             targets = targets + _last_operands(argv) + _grouped_targets(argv)
         targets = list(dict.fromkeys(targets))
-        if len(targets) > MAX_TARGETS:
-            return [UNSURE]
-        targets = targets + [os.path.join(target, os.path.basename(word)) for target in targets for word in words]
-        return targets + (sources if program == "mv" else [])
+        # Past the limit only the first target, the one that counted before options could stand behind
+        # the paths, is joined with every name. Any file in each of the others and here stands for the rest.
+        joined = targets if len(targets) <= MAX_TARGETS else targets[:1]
+        unsure = [os.path.join(target, UNSURE) for target in targets[len(joined):]] + [UNSURE] * (joined != targets)
+        targets = targets + [os.path.join(target, os.path.basename(word)) for target in joined for word in words]
+        return targets + unsure + (sources if program == "mv" else [])
     if program == "dd":
         return [word[3:] for word in words if word.startswith("of=")]
     return _downloaded_files(program, argv) if program in DOWNLOADERS else []

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from test_project_guards import Places, bash, decision, places, rule, write_rules  # noqa: F401
+from test_project_guards import HEADLESS, INTERACTIVE, Places, bash, decision, places, rule, write_rules  # noqa: F401
 from test_project_guards_filters import SECRET, root  # noqa: F401
 
 RULES = {"write": rule(path=SECRET, decision="deny"), "any": rule(path=SECRET, access="any", decision="deny")}
@@ -113,6 +113,46 @@ def test_more_options_behind_the_paths_than_the_guard_follows(root: Path, places
     assert decision(bash(f"rsync -a kb/ /tmp/x {many}", root, places)) == "deny"
     assert decision(bash(f"rsync -a {many} kb/ /tmp/x", root, places)) == "allow"
     assert decision(bash(f"rsync -a kb/ /tmp/x {few}", root, places)) == "allow"
+
+
+def past_the_limit(program: str) -> list[str]:
+    """Copies onto the protected file with more options behind the paths than the guard follows."""
+    valued, plain_option = ("--exclude", "--progress") if program == "rsync" else ("-S", "-v")
+    many = " ".join(f"{valued} e{number}" for number in range(40))
+    return [f"{program} one.py {many} {plain_option} {SECRET}", f"{program} /tmp/d/.env.secrets {many} {plain_option} deploy",
+            f"{program} one.py {SECRET} {many}"]
+
+
+PAST_THE_LIMIT = [command for program in ("rsync", "cp", "mv", "install", "ln") for command in past_the_limit(program)]
+SESSIONS = {"interactive": INTERACTIVE, "headless": HEADLESS}
+
+
+@pytest.mark.parametrize("session", sorted(SESSIONS))
+@pytest.mark.parametrize("command", PAST_THE_LIMIT)
+def test_past_the_limit_a_rule_below_the_root_still_denies(command: str, session: str, root: Path,  # noqa: F811
+                                                           places: Places) -> None:  # noqa: F811
+    # Only the directory of the target leads to this rule file: the session starts above it.
+    (root / ".claude/guards.json").unlink()
+    (root / "deploy/.claude").mkdir()
+    write_rules(root / "deploy", rule(path=".env.secrets", decision="deny"))
+    assert decision(bash(command, root, places, SESSIONS[session])) == "deny"
+
+
+@pytest.mark.parametrize("session", sorted(SESSIONS))
+@pytest.mark.parametrize("command", PAST_THE_LIMIT)
+def test_past_the_limit_a_rule_in_the_root_still_denies(command: str, session: str, root: Path,  # noqa: F811
+                                                        places: Places) -> None:  # noqa: F811
+    write_rules(root, RULES["write"])
+    assert decision(bash(command, root, places, SESSIONS[session])) == "deny"
+    # From a session that starts in another repository, the rule file is found from the command alone.
+    assert decision(bash(f"cd {root} && {command}", places.other, places, SESSIONS[session])) == "deny"
+
+
+def test_past_the_limit_a_project_without_path_rules_is_asked(root: Path, places: Places) -> None:  # noqa: F811
+    write_rules(root, rule(command="make deploy", decision="deny"))
+    command = PAST_THE_LIMIT[0]
+    assert decision(bash(command, root, places)) == "ask"
+    assert decision(bash(command, root, places, HEADLESS)) == "deny"
 
 
 @pytest.mark.parametrize("command", RSYNC + OTHER_COPIERS + TARGET_OPTION + SHELL_MADE + OVERCAUTIOUS)

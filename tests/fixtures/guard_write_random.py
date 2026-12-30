@@ -7,8 +7,8 @@
 Not part of any gate: run it by hand after a change to the files a copy is said to write. The rule
 protects one file against changes only. Every command gets a new project, is decided by the guard
 and is then run. A command the guard allows must leave the protected file as it is. With --before,
-the decisions are compared with those of another copy of the hooks, saved earlier with --save: no
-command denied there may be allowed here. Sources are single files; a copy of a whole directory
+the decisions (deny, ask or allow) are compared with those of another copy of the hooks, saved earlier
+with --save for the same commands: none may be milder here. Sources are single files; a copy of a whole directory
 over the one that holds the file is a known limit and is not drawn.
 Usage: guard_write_random.py EMPTY_DIRECTORY [--count N] [--seed N] [--hooks DIR] [--save FILE] [--before FILE]
 """
@@ -42,6 +42,7 @@ OPTIONS = {
     "mv": (["-f", "-v", "-b"], ["-S .bak", "--suffix .bak"]),
 }
 TARGET_OPTIONS = ["-t", "-vt", "--target-directory", "--target"]
+STRICTNESS = {"allow": 0, "ask": 1, "deny": 2}
 
 
 def load_guard(hooks: Path) -> Any:
@@ -113,7 +114,9 @@ def main() -> int:
         result = subprocess.run(["bash", "-c", command], cwd=root, stdin=subprocess.DEVNULL, capture_output=True, check=False)
         secret = root / SECRET
         is_changed = secret.is_symlink() or not secret.is_file() or secret.read_bytes() != MARKER.encode()
-        rows[command] = {"denied": bool(hits or broken), "changed": is_changed, "exit": result.returncode}
+        is_denied = bool(broken) or any(rule.decision == "deny" for rule in hits)
+        rows[command] = {"decision": "deny" if is_denied else "ask" if hits else "allow",
+                         "denied": bool(hits or broken), "changed": is_changed, "exit": result.returncode}
         shutil.rmtree(args.directory / str(number))
     if args.save:
         args.save.write_text(json.dumps(rows, indent=1), encoding="utf-8")
@@ -125,14 +128,19 @@ def main() -> int:
     loosened: list[str] = []
     if args.before:
         before = json.loads(args.before.read_text(encoding="utf-8"))
-        shared = [command for command in rows if command in before]
-        loosened = [command for command in shared if before[command]["denied"] and not rows[command]["denied"]]
-        tightened = [command for command in shared if not before[command]["denied"] and rows[command]["denied"]]
+        if not rows or set(rows) != set(before):
+            print(f"NOT COMPARED: {args.before} holds other commands; save it with the same --count and --seed")
+            return 3
+        change = {command: STRICTNESS[str(rows[command]["decision"])] - STRICTNESS[before[command]["decision"]]
+                  for command in rows}
+        loosened = [command for command in rows if change[command] < 0]
+        tightened = [command for command in rows if change[command] > 0]
         needed = sum(1 for command in tightened if rows[command]["changed"])
-        print(f"against {args.before}: {len(shared)} shared commands, {len(tightened)} newly denied "
-              f"({needed} of them change the file), {len(loosened)} newly allowed")
-        print("\n".join(f"newly allowed: {command}" for command in loosened))
-        print("\n".join(f"newly denied, file intact: {command}" for command in tightened if not rows[command]["changed"]))
+        print(f"against {args.before}: {len(rows)} commands, {len(tightened)} stricter "
+              f"({needed} of them change the file), {len(loosened)} milder")
+        print("\n".join(f"milder, {before[command]['decision']} -> {rows[command]['decision']}: {command}"
+                        for command in loosened))
+        print("\n".join(f"stricter, file intact: {command}" for command in tightened if not rows[command]["changed"]))
     return 1 if unsafe or loosened else 0
 
 
