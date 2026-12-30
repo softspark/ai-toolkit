@@ -11,6 +11,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **A project rule for a path now sees a copy whose options stand behind the paths.** With a rule
+  for `deploy/.env.secrets`, these commands passed and overwrote the file: `rsync -a new.env
+  deploy/.env.secrets -e ssh`, the same with `--exclude y` or `--timeout 5`, `rsync -t new.env
+  deploy/.env.secrets`, `cp new.env deploy/.env.secrets -S .bak`, `install new.env
+  deploy/.env.secrets -m 600`, `cp -at deploy in/.env.secrets` and `mv --target deploy
+  in/.env.secrets`. The guard took the last word for the target, which was the value of an option,
+  and read `-t` of `rsync` as a target directory. It now counts every word that may be the last
+  operand. No command that was denied before is allowed now. A rule without `"access": "any"`
+  also denies three kinds of command that only read the file: an option between the file and the
+  target (`cp deploy/.env.secrets -v /tmp/x`), a last word that is only a variable
+  (`cp deploy/.env.secrets $BACKUP`), and more than 32 words that may be the target. With the
+  options in front of the paths and a written target, these pass as before. Checked with `rsync`
+  3.5.0 and GNU coreutils 9.7 on Linux; `openrsync` and the tools of macOS were not run. The
+  [guard rules](kb/procedures/sop-project-guard-rules.md#where-a-copy-writes) list the cases.
 - **The search reminder no longer gets lost when its flag cannot be checked.**
   `stop-search-check.sh` took a file system error or lost access to the state directory for
   "no flag" and let the turn end. It now stays silent only when the flag is certainly gone,

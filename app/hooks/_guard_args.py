@@ -12,6 +12,8 @@ import os
 import re
 from dataclasses import dataclass
 
+from _guard_state import UNSURE
+
 WRITERS = frozenset("rm unlink shred truncate touch tee ed ex vi vim nano emacs patch".split())
 COPIERS = frozenset("cp mv install ln rsync scp".split())
 REMOVERS = frozenset("rm unlink shred mv chmod chown".split())
@@ -19,6 +21,10 @@ REMOVERS = frozenset("rm unlink shred mv chmod chown".split())
 DOWNLOADERS = {"curl": ("ocD", "AbCdeEFhHKmPQrtTuUwxXyYz"), "wget": ("Ooa", "eiBtTwQPUlARDIX"), "sort": ("o", "ktST")}
 CHANGERS = WRITERS | COPIERS | REMOVERS | frozenset(DOWNLOADERS) | {"sed", "gsed", "perl", "dd"}
 OUTPUT_OPTIONS = ("--output", "--output-document", "--output-file", "--append-output", "--cookie-jar", "--dump-header")
+# With more possible targets than this, a copy counts as a write to any file.
+MAX_TARGETS = 32
+# A word that is nothing but expansions, is empty or holds a list in braces: the shell decides what it becomes.
+SHELL_MADE = re.compile(r"^(?:\$[\w@*#?!-]+|\$\{[^{}]*\}|\$\([^()]*\)|`[^`]*`)*$|\{[^{}]*(?:,|\.\.)[^{}]*\}")
 
 # Programs that use a path without showing what the file contains. The ssh tools
 # sign in with a key; make passes the path on to its targets.
@@ -280,6 +286,42 @@ def _downloaded_files(program: str, argv: list[str]) -> list[str]:
     return targets
 
 
+def _may_be_option(word: str) -> bool:
+    """True for an option, and for a word the shell may turn into options, several words or none."""
+    return word.startswith("-") and word != "-" or bool(SHELL_MADE.search(word))
+
+
+def _last_operands(argv: list[str]) -> list[str]:
+    """The words that may be the last operand, where a copy goes.
+
+    Options may stand behind the paths, and the guard does not know which of them take a value. A word
+    behind a plain word is an operand for certain; a word behind an option may be its value. So this
+    goes back from the end to the first word that is an operand for certain.
+    """
+    found: list[str] = []
+    for index in range(len(argv) - 1, 0, -1):
+        if _may_be_option(argv[index]):
+            continue
+        found.append(argv[index])
+        if not _may_be_option(argv[index - 1]):
+            break
+    return found
+
+
+def _grouped_targets(argv: list[str]) -> list[str]:
+    """Values of `-t` in a group of letters (`-at dir`) and of a short form of `--target-directory`."""
+    found: list[str] = []
+    words = _before_end(argv[1:])
+    for word, following in zip(words, [*words[1:], ""]):
+        name, attached, value = word.partition("=")
+        if word.startswith("--"):
+            if len(name) > 2 and "--target-directory".startswith(name):
+                found.append(value if attached else following)
+        elif grouped := re.match(r"-[a-zA-Z]*?t(.*)", word):
+            found.append(grouped[1] or following)
+    return found
+
+
 def written_files(program: str, argv: list[str]) -> list[str]:
     """Files the command creates, changes or deletes."""
     words = positionals(argv)
@@ -290,7 +332,15 @@ def written_files(program: str, argv: list[str]) -> list[str]:
         folders = option_values(argv, "-t --target-directory", ("-t", "--target-directory"))
         sources = words if folders else words[:-1]
         targets = folders or words[-1:]
-        targets = targets + [os.path.join(targets[0], os.path.basename(word)) for word in sources]
+        # `-t` is `--times` in rsync, which has no option for the target. What it named before still counts.
+        if program == "rsync":
+            targets = targets + _last_operands(argv)
+        elif not folders:
+            targets = targets + _last_operands(argv) + _grouped_targets(argv)
+        targets = list(dict.fromkeys(targets))
+        if len(targets) > MAX_TARGETS:
+            return [UNSURE]
+        targets = targets + [os.path.join(target, os.path.basename(word)) for target in targets for word in words]
         return targets + (sources if program == "mv" else [])
     if program == "dd":
         return [word[3:] for word in words if word.startswith("of=")]
