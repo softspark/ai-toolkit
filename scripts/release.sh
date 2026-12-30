@@ -306,7 +306,7 @@ build_linux_image() {
 FROM $LINUX_IMAGE
 RUN export DEBIAN_FRONTEND=noninteractive \\
     && apt-get update -qq \\
-    && apt-get install -y -qq bats git python3 nodejs npm jq unzip zip parallel shellcheck >/dev/null \\
+    && apt-get install -y -qq bats git python3 nodejs npm jq unzip zip parallel shellcheck rsync >/dev/null \\
     && rm -rf /var/lib/apt/lists/* \\
     && useradd --create-home tester
 EOF

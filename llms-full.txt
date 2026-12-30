@@ -12011,6 +12011,26 @@ word behind it as a possible target. With a rule for `deploy/.env.secrets` and n
 `scp` of that OpenSSH refuses options behind its paths, so it fails where the guard denies.
 `openrsync` and the `cp`, `install` and `ln` of macOS were not run.
 
+`tests/fixtures/guard_write_cases.py` runs a fixed list of these copies with the real programs in
+`npm test`. Where `rsync` is not installed, it checks only the decisions of the guard and prints
+`NOT CHECKED`. After a change to the files a copy is said to write, also run the random
+comparison by hand. It is in no gate and needs `rsync`, `cp`, `install`, `ln` and `mv`. Both runs
+together take under a minute:
+
+```bash
+# Decisions of the hooks before the change, here those of the commit BASE:
+mkdir /tmp/base && git archive BASE app/hooks | tar -x -C /tmp/base
+python3 tests/fixtures/guard_write_random.py "$(mktemp -d)" --count 600 --seed 479 \
+    --hooks /tmp/base/app/hooks --save /tmp/before.json
+# The hooks of the working tree, compared with them:
+python3 tests/fixtures/guard_write_random.py "$(mktemp -d)" --count 600 --seed 479 --before /tmp/before.json
+```
+
+A run exits with 1 when an allowed command changed the protected file, so the first one does
+when the old hooks let a write through. The second also exits with 1 when a command denied before
+is allowed now, and lists the commands that are newly denied although the file stays as it was.
+Exit code 3 means a program is missing and nothing was checked.
+
 ### Name filters in a search
 
 The guard counts every word of a command as a possible path, so the `*` of `--include='*'`

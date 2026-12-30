@@ -361,6 +361,8 @@ GUARD_RULES='{"version":1,"rules":[
     mkdir "$TEST_TMP/cases"
     run python3 "$TOOLKIT_DIR/tests/fixtures/guard_write_cases.py" "$TEST_TMP/cases"
     echo "$output"
+    # Shown in a passing run too: without the program the test proves only the decisions of the guard.
+    echo "$output" | grep '^NOT CHECKED' | sed 's/^/# /' >&3 || true
     [ "$status" -eq 0 ]
 }
 

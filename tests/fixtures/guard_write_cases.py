@@ -7,7 +7,8 @@
 The rule protects one file against changes only. A denied command must change that file when it
 runs, or fail: where a program takes no options behind its paths, it stops. An allowed command must
 leave the file as it is. Used by test_hooks.bats, so that the release runs it with the rsync, cp and
-install of Linux and of macOS. A command whose program is not installed is left out and counted.
+install of Linux and of macOS. A command whose program is not installed is still decided by the
+guard, but not run: the output then says NOT CHECKED with the name of the program.
 Usage: guard_write_cases.py EMPTY_DIRECTORY
 """
 from __future__ import annotations
@@ -70,16 +71,18 @@ def run(command: str, root: Path) -> tuple[int, bool]:
 
 def main(base: Path) -> int:
     problems: list[str] = []
-    missing = failed = 0
+    failed = 0
+    missing: dict[str, int] = {}
     for number, command in enumerate(WRITES + EVERYDAY + OPTIONS_BEHIND):
-        if not shutil.which(command.split()[0]):
-            missing += 1
-            continue
         root = base / str(number) / "app"
         make_project(root)
         is_write = command in WRITES
         if is_denied(command, root) != is_write:
             problems.append(f"{'not denied' if is_write else 'denied'}: {command}")
+        program = command.split()[0]
+        if not shutil.which(program):
+            missing[program] = missing.get(program, 0) + 1
+            continue
         code, is_changed = run(command, root)
         if is_write and not is_changed and code == 0:
             problems.append(f"ran and changed nothing: {command}")
@@ -89,8 +92,10 @@ def main(base: Path) -> int:
             problems.append(f"failed with {code}: {command}")
         failed += command in OPTIONS_BEHIND and code != 0
     print("\n".join(problems))
-    print(f"{len(WRITES)} writes, {len(EVERYDAY) + len(OPTIONS_BEHIND)} everyday commands, {missing} left out for a "
-          f"missing program, {failed} with options behind the paths that the program refused, {len(problems)} problems")
+    for program, count in missing.items():
+        print(f"NOT CHECKED: {program} is not installed, so {count} commands were decided by the guard but not run")
+    print(f"{len(WRITES)} writes, {len(EVERYDAY) + len(OPTIONS_BEHIND)} everyday commands, {sum(missing.values())} not run "
+          f"for a missing program, {failed} with options behind the paths that the program refused, {len(problems)} problems")
     return 1 if problems else 0
 
 
