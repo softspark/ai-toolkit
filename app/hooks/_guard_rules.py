@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from _guard_commands import Segment, git_path, push_destinations, seen_branches
+from _guard_python import PYTHON, python_words
 from _guard_sql import psql_may_write
 from _guard_state import PART, UNSURE, WORDS, is_open, plain
 
@@ -302,6 +303,8 @@ def _argv_matches(pattern: str, segment: Segment) -> bool:
     elif not fnmatch.fnmatchcase(os.path.basename(segment.argv[0]), program):
         return False
     words = list(segment.argv[1:])
+    if wanted[:1] == ["-m"] and PYTHON.fullmatch(os.path.basename(segment.argv[0])):
+        words = python_words(words)
     if any(UNSURE in word for word in words) and _may_become(program, words, wanted):
         return True
     # The subcommand has a fixed place: `git log commit` is not a commit, and

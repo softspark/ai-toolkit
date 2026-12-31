@@ -202,7 +202,7 @@ A session counts as interactive only when the event is `PreToolUse`, `CLAUDE_COD
 
 State that cannot be determined (git fails, a branch switch that may not have run) counts as a match, never as permission.
 
-`_project-guards.sh` looks for a rule file at the session directory and at the paths the command or file tool names, and starts Python only when one may apply. `_guard_shell.py` reads the command line into simple commands without running it, `_guard_state.py` keeps what branches, loops and subprocesses change, `_guard_commands.py` follows wrappers, nested shells, `ssh` and containers, `_guard_args.py` names the files a command reads, writes and removes, `_guard_make.py` tells which make variables are set for certain, `_guard_sql.py` tells reads from changes in SQL given to `psql`, and `_guard_rules.py` validates and matches the rules. Schema, examples, validation and limits: [SOP: Project Guard Rules](../procedures/sop-project-guard-rules.md).
+`_project-guards.sh` looks for a rule file at the session directory and at the paths the command or file tool names, and starts Python only when one may apply. `_guard_shell.py` reads the command line into simple commands without running it, `_guard_state.py` keeps what branches, loops and subprocesses change, `_guard_commands.py` follows wrappers, nested shells, `ssh` and containers, `_guard_args.py` names the files a command reads, writes and removes, `_guard_make.py` tells which make variables are set for certain, `_guard_python.py` finds the module that python starts, `_guard_sql.py` tells reads from changes in SQL given to `psql`, and `_guard_rules.py` validates and matches the rules. Schema, examples, validation and limits: [SOP: Project Guard Rules](../procedures/sop-project-guard-rules.md).
 
 ### UserPromptSubmit — `user-prompt-submit.sh`
 
@@ -713,7 +713,7 @@ Non-blocking (exit 0). Skipped when `TOOLKIT_HOOK_PROFILE=minimal`.
 | `app/hooks/_hook-io.sh` | Shared bash helper that normalizes hook payloads across Claude, Augment, Gemini, Windsurf, and Cursor-style JSON. JSON context output takes precedence over `AI_TOOLKIT_HOOK_QUIET=1`, so quiet hooks can still emit `additionalContext` with `suppressOutput: true`; plain-text output requires `AI_TOOLKIT_HOOK_VERBOSE=1`. |
 | `app/hooks/_project-guards.sh`, `_project-guards.py` | Apply `.claude/guards.json` for `guard-destructive.sh` and `guard-path.sh`; `_project-guards.py --check FILE` validates a rule file. |
 | `app/hooks/_project-settings.sh`, `scripts/project_settings.py`, `scripts/project_gate.py` | Read `.ai-toolkit/config.json` and run the size gates. Without the file no process is started. |
-| `app/hooks/_guard_shell.py`, `_guard_state.py`, `_guard_commands.py`, `_guard_args.py`, `_guard_make.py`, `_guard_sql.py`, `_guard_rules.py` | Shell reader, state of branches and subprocesses, command resolver, argument reader, make variable reader, SQL reader and rule matcher used by `_project-guards.py`. |
+| `app/hooks/_guard_shell.py`, `_guard_state.py`, `_guard_commands.py`, `_guard_args.py`, `_guard_make.py`, `_guard_python.py`, `_guard_sql.py`, `_guard_rules.py` | Shell reader, state of branches and subprocesses, command resolver, argument reader, make variable reader, python module reader, SQL reader and rule matcher used by `_project-guards.py`. |
 | `app/hooks/_search-capability.sh` | Shared bash helper that enables search-first blocking only when RAG/Web is configured or strict mode is requested. |
 
 ## Runtime Profiles
@@ -756,7 +756,7 @@ commands explicitly silent, and Codex-generated hooks plus Claude's bundled
     ├── _search-capability.sh     # NEW: capability-aware search-first enforcement
     ├── _project-guards.sh        # Project rules from .claude/guards.json (+ _project-guards.py)
     ├── _project-settings.sh      # Project values from .ai-toolkit/config.json
-    ├── _guard_shell.py           # Shell reader (+ _guard_state.py, _guard_commands.py, _guard_args.py, _guard_make.py, _guard_sql.py, _guard_rules.py)
+    ├── _guard_shell.py           # Shell reader (+ _guard_state.py, _guard_commands.py, _guard_args.py, _guard_make.py, _guard_python.py, _guard_sql.py, _guard_rules.py)
     ├── _session-paths.sh         # NEW: per-repo session storage path resolver
     ├── session-start.sh
     ├── guard-destructive.sh

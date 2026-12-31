@@ -61,6 +61,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   denied is allowed now. Rules without `"access": "any"` and projects without
   `.claude/guards.json` are decided as before. The
   [guard rules](kb/procedures/sop-project-guard-rules.md#what-counts-as-a-read) list what counts.
+- **A guard rule for `python* -m module` no longer stops scripts with a variable argument.**
+  `python3 tool.py $FILE`, `python3 - $DIR <<'E'` and `python3 $DIR/tool.py` were denied, because the
+  value might have been the options of python. Behind a script, `-c` or `-` it cannot be. Values
+  in front of the script or in the place of the module still count. New: `-Im module` and
+  `-mmodule`, which such a rule missed until now, are denied too.
+  See [guard rules](kb/procedures/sop-project-guard-rules.md).
 
 ## v6.11.0 - Project Settings, Private Names Check and Stricter Guard Rules (2026-12-29)
 

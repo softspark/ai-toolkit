@@ -156,6 +156,16 @@ is not known, `${T/x/y}` and similar forms, and a list in braces:
 | `echo build \| xargs make` | allowed: the text is known |
 | `make '$TARGET'`, `make "{build,release}"` | allowed: text |
 
+**Rules for `python* -m module`.** Python reads its own options only up to the script, `-c code`
+or `-`; every word behind them goes to that program. So `python3 tool.py $FILE`,
+`python3 - $DIR <<'E'` and `python3 "$DIR/tool.py"` do not match a rule for
+`python* -m snapshots load`. A script path that starts with a value counts as a path when a `/` stands
+behind the value. `-Im snapshots` and `-msnapshots` are read like `-m snapshots`. The rule still
+applies when a value stands where python reads its options or its module (`python3 $ARGS`,
+`python3 -m $MODULE load`), and when a `-m` is written behind the script, because a wrapper may
+pass it on. What the guard does not see: a session variable that holds options and is written as a
+directory (`python3 $DIR/tool.py` with `DIR='-m snapshots load x'` from an earlier call).
+
 So write a value out, set it in the same line, or put it in quotes. `"$@"` and
 `"${LIST[@]}"` are several words in quotes too. Quotes do not help in text that a shell or
 another program splits again: `eval`, `sh -c`, `trap`, `env -S`, `ssh`, a here-document or pipe into a
