@@ -8,29 +8,25 @@
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
 [![Tests](https://img.shields.io/badge/tests-2161%20passing-success)](tests/)
 
-## What's New in v6.11.0
+## What's New in v6.12.0
 
-- **A project can set its own limits and gates.** `.ai-toolkit/config.json` overrides single
-  values such as file length or a gate's mode, with a written reason for each looser value,
-  and can pin the exact toolkit version. `ai-toolkit gate run` checks file size and line
-  length locally and in CI. Without the file nothing changes. See
+- **Functions may have up to 100 lines and source files up to 1000**, instead of 50 and 500. A
+  project that wants the old file limit sets `files.maxLines` to 500. See
   [Project settings](kb/reference/project-settings.md).
-- **`ai-toolkit private-names` keeps names of private projects out of public repositories.**
-  You list the names once; after `private-names install` the Git hooks of a repository refuse
-  them. See [Private names check](kb/reference/private-names.md).
-- **Project guard rules see through more shell forms.** Commands behind `if`, assignments,
-  blocks, variables and `xargs` are found, and an argument the guard cannot resolve counts as
-  a match, so a rule can now stop a line it let through before. `unless` lifts a `make` rule
-  for a given variable: update every machine before you use that key.
-- **`extends` with a version gets exactly that version.** A range such as `@^2.0.0` asks npm
-  on each install, so it needs one install online after this upgrade.
-- **Error messages must not give away data**, neither personal data nor whether an account
-  exists. The constitution and the security rule say so.
+- **Project guard rules find the target of a copy whose options stand behind the paths**, such as
+  `cp new.env deploy/.env.secrets -S .bak`, and reads that an option used to hide. A few commands
+  that only read a protected file are now denied too; the changelog lists them.
+- **Fewer false stops.** A rule for `python* -m module` lets a script with a variable argument
+  pass, and a file name filter in a plain search no longer triggers a rule for another file.
+- **The search reminder is no longer lost** when its flag cannot be checked.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
 ### Earlier updates
 
+- **Project settings, the private names check and stricter guard rules (v6.11.0).**
+  `.ai-toolkit/config.json` overrides single limits and gates, and `ai-toolkit private-names`
+  keeps names of private projects out of public repositories.
 - **`paid-ads`, a skill for Google Ads and Meta Ads on small accounts (v6.10.0).** It audits
   an export or a screenshot, plans campaigns and budgets, and waits for a yes before any
   account change.

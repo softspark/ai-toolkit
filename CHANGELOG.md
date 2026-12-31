@@ -7,12 +7,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## Unreleased
+## v6.12.0 - Higher Size Limits and Guard Fixes (2026-12-31)
 
 ### Changed
 
-- Functions and methods can now have up to 100 lines. The default source file limit
-  (`files.maxLines`) is now 1000 lines. The file size gate stays off by default.
+- **Functions may have up to 100 lines (was 50) and source files up to 1000 (was 500).** The rules,
+  the reviewing agents and `/refactor` say so, and 1000 is the new default of `files.maxLines`. A
+  project that wants the old file limit sets `files.maxLines` to 500 in `.ai-toolkit/config.json`.
+  The file size gate stays off by default.
 
 ### Fixed
 
