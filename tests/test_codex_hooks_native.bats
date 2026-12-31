@@ -50,11 +50,13 @@ PY
 
 @test "codex-hooks-native: duplicate layers execute identical advisory hooks once per invocation" {
     run python3 "$TOOLKIT_DIR/tests/fixtures/codex_hook_dedup_cases.py" "$TEST_ROOT" "$TOOLKIT_DIR"
+    echo "$output"  # bats shows it only when the test fails
     [ "$status" -eq 0 ]
 }
 
 @test "codex-hooks-native: the unmodified pairing helper keeps one reminder under contention" {
     run python3 "$TOOLKIT_DIR/tests/fixtures/codex_hook_contention_cases.py" "$TEST_ROOT" "$TOOLKIT_DIR"
+    echo "$output"  # bats shows it only when the test fails
     [ "$status" -eq 0 ]
 }
 
