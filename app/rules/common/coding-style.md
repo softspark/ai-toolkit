@@ -22,7 +22,7 @@ version: "2.0.0"
 - Collections use plural nouns (`users`, `orderItems`).
 
 ## Functions
-- Max 50 lines per function. If longer, extract.
+- Max 100 lines per function. If longer, extract.
 - Max 3 parameters. Beyond that, use an options/config object.
 - Single responsibility: one function does one thing.
 - Pure functions preferred: same input, same output, no side effects.
@@ -32,7 +32,7 @@ version: "2.0.0"
 - One primary concept per file (class, module, component).
 - Group imports: stdlib, external, internal, relative.
 - Constants at top, public API before private helpers.
-- Keep files under 500 lines, or `files.maxLines` in the project's `.ai-toolkit/config.json`. Split when they grow.
+- Limit source files to 1000 lines, or `files.maxLines` in the project's `.ai-toolkit/config.json`. Split when they grow.
 
 ## Comments
 - Code should be self-documenting. Comment *why*, not *what*.
@@ -54,7 +54,7 @@ version: "2.0.0"
 - Ask when a fix needs a user decision. Grep for every symbol you remove or rename.
 
 ## Anti-Patterns to Avoid
-- God classes/modules with 500+ lines and multiple responsibilities.
+- God classes/modules with more than 1000 lines and multiple responsibilities.
 - Deep nesting (>3 levels): use early returns and extract functions.
 - Magic numbers/strings: use named constants.
 - Mutable global state: use dependency injection instead.

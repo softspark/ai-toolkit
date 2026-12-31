@@ -9,6 +9,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Changed
+
+- Functions and methods can now have up to 100 lines. The default source file limit
+  (`files.maxLines`) is now 1000 lines. The file size gate stays off by default.
+
 ### Fixed
 
 - **A project rule for a path now sees a copy whose options stand behind the paths.** With a rule

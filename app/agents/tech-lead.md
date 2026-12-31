@@ -30,7 +30,7 @@ smart_query("coding standards {language}")
 ## Review Checklist (The "NO" List)
 Reject code if it contains:
 - ❌ **Magic Strings/Numbers** (Use constants)
-- ❌ **Massive Functions** (>50 lines)
+- ❌ **Massive Functions** (>100 lines)
 - ❌ **Tight Coupling** (Hard dependencies)
 - ❌ **Missing Tests** (No feature without test)
 - ❌ **Inconsistent Naming** (Follows language idioms?)

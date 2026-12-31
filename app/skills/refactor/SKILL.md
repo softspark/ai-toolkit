@@ -124,10 +124,10 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/refactor-scan.py src/
 
 ## Very Large Files
 
-When the target is a source file over the project's size limit (`files.maxLines` in `.ai-toolkit/config.json`, 500 lines when it sets none), or the task is to bring such files down, read [reference/large-file-split.md](reference/large-file-split.md) before any change and follow it. It needs no interview: each file gets a verdict (SPLIT, KEEP or GENERATED), then tests first, one named move per commit, and a revert limited to the files of a broken step.
+When the target is a source file over the project's size limit (`files.maxLines` in `.ai-toolkit/config.json`, 1000 lines when it sets none), or the task is to bring such files down, read [reference/large-file-split.md](reference/large-file-split.md) before any change and follow it. It needs no interview: each file gets a verdict (SPLIT, KEEP or GENERATED), then tests first, one named move per commit, and a revert limited to the files of a broken step.
 
 ```bash
-MAX_LINES=$(ai-toolkit config get files.maxLines || echo 500)
+MAX_LINES=$(ai-toolkit config get files.maxLines || echo 1000)
 python3 ${CLAUDE_SKILL_DIR}/scripts/refactor-scan.py --oversized --max-lines "$MAX_LINES" src/
 ```
 

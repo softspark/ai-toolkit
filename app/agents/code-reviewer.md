@@ -136,7 +136,7 @@ findings:
     - "blocker: Hardcoded API key in config.py:42"
     - "pass: No SQL injection vulnerabilities"
   quality:
-    - "minor: Function exceeds 50 lines - consider splitting"
+    - "minor: Function exceeds 100 lines - consider splitting"
     - "pass: Error handling comprehensive"
   performance:
     - "major: N+1 query in get_users() - add eager loading"

@@ -30,7 +30,7 @@ OVERSIZED_IGNORE_DIRS = IGNORE_DIRS | {
     'migrations', 'Migrations', 'vendored', 'third_party', 'Pods', '.dart_tool', '.nuxt', '.output', 'coverage',
 }
 
-DEFAULT_MAX_LINES = 500
+DEFAULT_MAX_LINES = 1000
 
 GENERATED_NAME = re.compile(
     r'\.(?:g|freezed|gr|mocks|pb|pbenum|pbgrpc|pbjson)\.dart$'
@@ -43,7 +43,7 @@ GENERATED_HEADER = re.compile(r'@generated\b|\bGENERATED CODE\b|\bCode generated
 GENERATED_HEADER_LINES = 10
 
 THRESHOLDS = {
-    'long_function_lines': 50,
+    'long_function_lines': 100,
     'deep_nesting_levels': 4,
     'large_file_lines': 300,
     'many_functions': 15,
@@ -141,7 +141,7 @@ def analyze_file(filepath: str, project_root: str) -> dict:
         if func["length"] > THRESHOLDS['long_function_lines']:
             smells.append({
                 "type": "long_function",
-                "severity": "high" if func["length"] > 100 else "medium",
+                "severity": "high" if func["length"] > 2 * THRESHOLDS['long_function_lines'] else "medium",
                 "file": rel_path,
                 "function": func["name"],
                 "line": func["start"],

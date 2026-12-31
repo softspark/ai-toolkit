@@ -47,6 +47,7 @@ def load(root: Path, settings: dict[str, Any] | None = None, **top: Any) -> ps.P
 def test_without_a_file_every_value_is_the_default(tmp_path: Path) -> None:
     project = ps.load_project_settings(tmp_path)
     assert project.path is None and not project.errors and not project.pin_error()
+    assert project.project_value("files.maxLines") == 1000
     for key, setting in ps.SETTINGS.items():
         found = project.effective(key, {})
         assert (found.value, found.source, found.is_looser) == (setting.default, "default", False)
@@ -103,8 +104,8 @@ def test_the_registry_holds_no_protected_area() -> None:
 
 
 @pytest.mark.parametrize(("key", "value"), [
-    ("files.maxLines", 501), ("lines.maxLength", 121), ("gates.ruff.mode", "warn"), ("gates.mypy.mode", "off"),
-    ("gates.phpstan.mode", "off"), ("files.exclude", ["legacy/*"]), ("files.perPath", {"a.py": 501}),
+    ("files.maxLines", 1001), ("lines.maxLength", 121), ("gates.ruff.mode", "warn"), ("gates.mypy.mode", "off"),
+    ("gates.phpstan.mode", "off"), ("files.exclude", ["legacy/*"]), ("files.perPath", {"a.py": 1001}),
     ("loopGuard.threshold", 4), ("loopGuard.window", 5),
 ])
 def test_loosening_needs_a_written_reason(tmp_path: Path, key: str, value: object) -> None:
@@ -211,12 +212,12 @@ def test_a_pin_with_extra_characters_is_refused(tmp_path: Path, pin: object, hin
 ])
 def test_a_reason_has_twenty_visible_characters_in_three_words(
         tmp_path: Path, reason: str, is_enough: bool) -> None:
-    project = load(tmp_path, {"files.maxLines": 700}, reasons={"files.maxLines": reason})
+    project = load(tmp_path, {"files.maxLines": 1200}, reasons={"files.maxLines": reason})
     assert (project.errors == []) is is_enough, project.errors
 
 
 def test_a_reason_is_shown_on_one_line_without_control_characters(tmp_path: Path) -> None:
-    project = load(tmp_path, {"files.maxLines": 700},
+    project = load(tmp_path, {"files.maxLines": 1200},
                    reasons={"files.maxLines": "Forms stay\n together\x1b[2J for now."})
     assert project.effective("files.maxLines", {}).reason == "Forms stay together[2J for now."
 

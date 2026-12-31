@@ -62,10 +62,10 @@ guard_config() {
 # ---------------------------------------------------------------------------
 
 @test "config show: lists values with their source and reason" {
-    configure '{"version":1,"settings":{"files.maxLines":700},"reasons":{"files.maxLines":"Generated forms stay together."}}'
+    configure '{"version":1,"settings":{"files.maxLines":1200},"reasons":{"files.maxLines":"Generated forms stay together."}}'
     AI_TOOLKIT_LOOP_WINDOW=9 run node "$CLI" config show
     [ "$status" -eq 0 ]
-    [[ "$output" == *"700  (project, default 500)"* ]]
+    [[ "$output" == *"1200  (project, default 1000)"* ]]
     [[ "$output" == *"loosened: Generated forms stay together."* ]]
     [[ "$output" == *"9  (environment AI_TOOLKIT_LOOP_WINDOW, default 6)"* ]]
     [[ "$output" == *"120  (default)"* ]]
@@ -86,7 +86,7 @@ assert {"key", "value", "source", "default", "loosened", "reason", "description"
 @test "config get: prints one value, and fails on an invalid file or an unknown key" {
     run node "$CLI" config get files.maxLines
     [ "$status" -eq 0 ]
-    [ "$output" = "500" ]
+    [ "$output" = "1000" ]
     run node "$CLI" config get files.nothing
     [ "$status" -eq 2 ]
     configure '{"version":1,"settings":{"files.maxLines":0}}'

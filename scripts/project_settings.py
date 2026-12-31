@@ -84,7 +84,7 @@ def _mode(default: str, description: str, choices: tuple[str, ...] = MODES) -> S
 
 SETTINGS: dict[str, Setting] = {
     "files.maxLines": Setting(
-        "int", 500, "Longest source file, in lines.", 1, 100_000, looser="higher"),
+        "int", 1000, "Longest source file, in lines.", 1, 100_000, looser="higher"),
     "files.perPath": Setting(
         "line_limits", {}, "Own line limit for single files: {\"path\": lines}."),
     "files.exclude": Setting(

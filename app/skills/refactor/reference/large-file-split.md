@@ -1,7 +1,7 @@
 # Splitting Very Large Source Files
 
 Reference for `/refactor`. A method for source files over the project's size
-limit (500 lines when the project sets none), written for an agent that works
+limit (1000 lines when the project sets none), written for an agent that works
 alone. No step waits for an interview: what you would ask goes into the verdict
 table or the residual risks.
 

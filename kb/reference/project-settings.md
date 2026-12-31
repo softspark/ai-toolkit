@@ -5,7 +5,7 @@ service: ai-toolkit
 tags: [configuration, project-settings, gates, version-pin, thresholds, ci]
 version: "1.1.0"
 created: "2026-12-29"
-last_updated: "2026-12-29"
+last_updated: "2026-12-31"
 description: "How a project overrides single toolkit values in .ai-toolkit/config.json, pins an exact toolkit version, runs the file size and line length gates, and sees the effective values with their source."
 ---
 
@@ -21,7 +21,7 @@ creates it.
   "version": 1,
   "toolkit": "6.11.0",
   "settings": {
-    "files.maxLines": 700,
+    "files.maxLines": 1200,
     "files.perPath": {"src/Legacy/Invoice.php": 1400},
     "lines.maxLength": 140,
     "gates.fileSize.mode": "block",
@@ -49,7 +49,7 @@ counts and files are not merged. A file in the home directory is ignored.
 
 | Key | Default | Meaning | Looser when |
 |-----|---------|---------|-------------|
-| `files.maxLines` | `500` | Longest source file, in lines. `/refactor` uses it too | higher |
+| `files.maxLines` | `1000` | Longest source file, in lines. `/refactor` uses it too | higher |
 | `files.perPath` | `{}` | Own line limit for single files: `{"path": lines}` | above `files.maxLines` |
 | `files.exclude` | `[]` | Glob patterns both size gates skip. `*` also matches `/` | not empty |
 | `lines.maxLength` | `120` | Longest source line, in characters | higher |
