@@ -20,6 +20,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, TypeVar
 
+try:
+    import resource
+except ImportError:  # Windows, where SecureTransaction refuses to start anyway
+    resource = None  # type: ignore[assignment]
+
 
 SECURE_DIR_FD = (
     hasattr(os, "O_DIRECTORY")
@@ -203,6 +208,25 @@ def _read_regular_file(parent_fd: int, name: str, label: str) -> _Snapshot:
     )
 
 
+def _allow_open_files(destinations: int) -> None:
+    """Raise this process's soft limit of open files to what the transaction holds open.
+
+    Every destination keeps its parent directory open, and every directory it creates keeps
+    one more. A shell on macOS starts with a limit of 256, fewer than one full install needs.
+    """
+    if resource is None:
+        return
+    needed = 4 * destinations + 256
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft == resource.RLIM_INFINITY or soft >= needed:
+        return
+    wanted = needed if hard == resource.RLIM_INFINITY else min(needed, hard)
+    try:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (wanted, hard))
+    except (OSError, ValueError):
+        pass  # the limit stays, and opening one file too many says so
+
+
 class SecureTransaction:
     """Hold pinned parent descriptors for apply and byte-exact rollback."""
 
@@ -213,6 +237,7 @@ class SecureTransaction:
         self._root_fds: dict[Path, int] = {}
         self._created_directories: list[tuple[int, str]] = []
         self._touched: set[Path] = set()
+        _allow_open_files(len(destinations))
         try:
             for destination in destinations:
                 path = lexical_absolute(destination.path)
