@@ -137,13 +137,18 @@ if [ "$FLAG_HIDDEN" = "1" ]; then
 fi
 BLOCK=$(hook_emit_block "Stop" "$REASON")
 
-# One-shot: of two hooks that run at once (a global and a project install) only one
-# can unlink the flag, and only that one continues the turn. `rm` without -f reports
-# who lost. If the flag is not certainly gone, removing it failed for another reason,
-# and a repeated reminder is better than none. A signal must not land between the two
-# steps; SIGKILL still can, and then the reminder is lost.
+# One-shot: of two hooks that run at once (a global and a project install) only one may
+# continue the turn, the one that renames the flag. Removing it would not decide that:
+# on macOS (APFS) two processes that unlink one file at once are both told it worked.
+# The new name still ends in `.flag`, so session-start.sh clears one that stays behind.
+# If the flag is not certainly gone, taking it failed for another reason, and a repeated
+# reminder is better than none. A signal must not land between the steps; SIGKILL still
+# can, and then the reminder is lost.
+TAKEN="${FLAG%.flag}.$$.flag"
 trap '' HUP INT TERM
-if ! rm "$FLAG" 2>/dev/null && [ "$(flag_state)" = "absent" ]; then
+if mv -f "$FLAG" "$TAKEN" 2>/dev/null; then
+    rm -f "$TAKEN" 2>/dev/null
+elif [ "$(flag_state)" = "absent" ]; then
     exit 0
 fi
 printf '%s\n' "$BLOCK"

@@ -11,6 +11,7 @@ TOOLKIT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 HOOKS="$TOOLKIT_DIR/app/hooks"
 
 setup() {
+    exec < /dev/null  # a hook run without input must not wait for the caller's stdin
     TEST_TMP="$(mktemp -d)"
     export HOME="$TEST_TMP"
     export TOOLKIT_HOOK_PROFILE="standard"
@@ -215,7 +216,7 @@ stub_command() {
     [ "$(id -u)" -ne 0 ] || skip "root ignores directory permissions"
     local state="$TEST_TMP/.softspark/ai-toolkit/state"
     printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$(FLAG_PATH)"
-    stub_command rm "chmod 000 '$state'; exit 1"
+    stub_command mv "chmod 000 '$state'; exit 1"
     AI_TOOLKIT_SEARCH_FIRST=strict PATH="$TEST_TMP/stubs:$PATH" run bash "$HOOKS/stop-search-check.sh" < /dev/null
     chmod 700 "$state"
     [ "$status" -eq 0 ]
@@ -223,7 +224,7 @@ stub_command() {
     [[ "$output" == *"what is the merge-hooks dedup logic"* ]]
 }
 
-# `rm` fails and the flag is gone in every case, so only the answer of `ls` decides.
+# `mv` fails and the flag is gone in every case, so only the answer of `ls` decides.
 # `ls` answers in the BSD (macOS) wording first, then in the GNU one.
 @test "search-first: Stop check tells a missing flag from a failed check, on macOS and GNU" {
     local flag form reason
@@ -231,7 +232,7 @@ stub_command() {
     for form in "ls: $flag" "ls: cannot access '$flag'"; do
         for reason in "No such file or directory" "Input/output error" "Permission denied" "Stale file handle"; do
             printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$flag"
-            stub_command rm "/bin/rm -f '$flag'; exit 1"
+            stub_command mv "/bin/rm -f '$flag'; exit 1"
             stub_command ls "echo \"$form: $reason\" >&2; exit 1"
             AI_TOOLKIT_SEARCH_FIRST=strict PATH="$TEST_TMP/stubs:$PATH" run bash "$HOOKS/stop-search-check.sh" < /dev/null
             [ "$status" -eq 0 ]
@@ -279,6 +280,27 @@ SH
     [[ "$output" == *'"decision":"block"'* ]]
     [[ "$output" == *"what is the merge-hooks dedup logic"* ]]
     [ ! -f "$(FLAG_PATH)" ]
+}
+
+# On macOS (APFS) two processes can unlink one file at once and both are told it worked.
+# This `rm` waits for its partner and reports success to both, as that file system does.
+@test "search-first: one of two parallel Stop checks asks also when both could remove the flag" {
+    local copy
+    printf '%s\n%s\n' "$(date +%s)" "what is the merge-hooks dedup logic" > "$(FLAG_PATH)"
+    stub_command rm "touch '$TEST_TMP/rm.'\$\$
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    [ \"\$(ls '$TEST_TMP' | grep -c '^rm\\.')\" -ge 2 ] && break
+    sleep 0.1
+done
+/bin/rm -f \"\$@\"
+exit 0"
+    for copy in global project; do
+        AI_TOOLKIT_SEARCH_FIRST=strict PATH="$TEST_TMP/stubs:$PATH" bash "$HOOKS/stop-search-check.sh" \
+            <<< '{"stop_hook_active":false}' > "$TEST_TMP/$copy.out" &
+    done
+    wait
+    [ "$(cat "$TEST_TMP/global.out" "$TEST_TMP/project.out" | grep -c '"decision":"block"')" -eq 1 ]
+    [ -z "$(find "$TEST_TMP/.softspark/ai-toolkit/state" -name 'search-required-*')" ]
 }
 
 # Neither hook can take a flag it cannot reach: a repeated reminder is better than none.
