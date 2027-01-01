@@ -43,6 +43,17 @@ class Sandbox:
                             if not key.startswith(("GIT_", "AI_TOOLKIT", "SOFTSPARK", "XDG_"))}
         self.environment |= {"HOME": str(self.home), "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}"}
         self.gh("echo 'no such repository' >&2; exit 1")
+        ssh = self.bin / "ssh"
+        ssh.write_text("""#!/bin/sh
+echo "$*" >> "$0-log"
+case "$2" in
+    work-alias) echo 'host work-alias'; echo 'hostname github.com' ;;
+    secure-alias) echo 'hostname ssh.github.com'; echo 'port 443' ;;
+    elsewhere) echo 'hostname elsewhere.invalid' ;;
+    *) exit 1 ;;
+esac
+""", encoding="utf-8")
+        ssh.chmod(0o755)
         self.git("init", "-q")
         self.git("config", "user.email", "test@example.com")
         self.git("config", "user.name", "Test")
@@ -180,6 +191,101 @@ def test_outgoing_checks_the_commits_a_push_would_send(box: Sandbox) -> None:
 
 
 # ── Visibility ───────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("address", [
+    "git@work-alias:", "work-alias:", "ssh://git@work-alias:2222/", "git@secure-alias:",
+])
+def test_private_ssh_alias_skips_the_scan(box: Sandbox, address: str) -> None:
+    box.shared_list("Zebra Harbor\n")
+    box.write("notes.md", "zebra harbor\n")
+    box.git("remote", "set-url", "origin", address + "acme/acme-app.git")
+    box.gh("echo true")
+
+    result = box.check()
+
+    assert result.returncode == 3
+    host = address.split("@")[-1].split(":")[0]
+    assert (box.bin / "ssh-log").read_text().strip() == f"-G {host}"
+    assert "repos/acme/acme-app " in (box.bin / "calls").read_text()
+
+
+@pytest.mark.parametrize("address,ssh_called,gh_calls", [
+    ("git@-option:", False, 0),
+    ("https://work-alias/", False, 0),
+    ("elsewhere:", True, 0),
+    ("unresolved:", True, 0),
+    ("work-alias:", True, 1),
+])
+def test_unknown_alias_or_unreadable_repository_is_public(
+    box: Sandbox, address: str, ssh_called: bool, gh_calls: int,
+) -> None:
+    box.shared_list("Zebra Harbor\n")
+    box.write("notes.md", "zebra harbor\n")
+    box.git("remote", "set-url", "origin", address + "acme/acme-app.git")
+    box.gh("echo true; exit 1")
+
+    result = box.check()
+
+    assert result.returncode == 1
+    assert "visibility unknown" in result.stderr and "treated as public" in result.stderr
+    assert (box.bin / "ssh-log").exists() == ssh_called
+    assert box.gh_calls() == gh_calls
+
+
+def test_source_map_skips_only_the_mapping_string(box: Sandbox) -> None:
+    box.shared_list("Qxz\n")
+    box.write("bundle.js.map", '''{
+        "version": 3,
+        "mappings": "AAAA,QxzA",
+        "sourcesContent": ["let Qxz = 1"],
+        "sources": ["Qxz.js"],
+        "names": ["Qxz"],
+        "extra": {"mappings":"Qxz"}
+    }''')
+
+    result = box.check()
+
+    assert result.returncode == 1
+    assert "bundle.js.map:3:" not in result.stderr
+    for line in (4, 5, 6, 7):
+        assert f"bundle.js.map:{line}:" in result.stderr
+
+
+@pytest.mark.parametrize("members,expected_lines", [
+    (['"file":"Qxz"', '"file":"bundle"', '"mappings":"Qxz"'], [3]),
+    (['"mappings":"Qxz"', '"names":["Qxz"]', '"mappings":"Qxz"'], [3, 4]),
+    (['"mappings":"Qxz"', '"mappings":["Qxz"]', '"sources":["Qxz"]'], [3, 4, 5]),
+])
+def test_source_map_skips_only_the_final_mappings_if_text(
+    box: Sandbox, members: list[str], expected_lines: list[int],
+) -> None:
+    box.shared_list("Qxz\n")
+    box.write("bundle.map", '{\n"version":3,\n' + ",\n".join(members) + "\n}")
+
+    result = box.check()
+
+    assert result.returncode == 1
+    hits = [line for line in result.stderr.splitlines() if line.startswith("bundle.map:")]
+    assert [int(hit.split(":")[1]) for hit in hits] == expected_lines
+
+
+@pytest.mark.parametrize("path,content,expected", [
+    ("bundle.map", '{"version":3,"mappings":"Qxz"}', 0),
+    ("bundle.map", '{"mappings":"Qxz","version":3}', 0),
+    ("bundle.map", '{"mappings":"Qxz"}', 1),
+    ("bundle.map", '{"version":3,"mappings":"Qxz",}', 1),
+    ("bundle.map", '{"version":3,"mappings":["Qxz"]}', 1),
+    ("bundle.json", '{"version":3,"mappings":"Qxz"}', 1),
+])
+def test_only_versioned_json_maps_skip_encoded_mappings(
+    box: Sandbox, path: str, content: str, expected: int,
+) -> None:
+    box.shared_list("Qxz\n")
+    box.write(path, content)
+    box.git("add", path)
+    result = box.check("--staged")
+    assert result.returncode == expected
+
 
 def on_github(box: Sandbox) -> None:
     box.git("remote", "set-url", "origin", "git@github.com:acme/acme-app.git")

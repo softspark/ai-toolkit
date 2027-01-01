@@ -73,6 +73,12 @@ npm run typecheck:py   # mypy --strict over the allowlist in mypy.ini
 New tests for Python modules go to `tests/python/`; bats remains for hooks,
 CLI surfaces, and anything observed from a shell.
 
+Bats and pytest start with a temporary home. Both clear the inherited paths
+listed in `tests/home-overrides.txt` before loading tests. This includes
+`GIT_CONFIG_GLOBAL` because uninstall reads Git’s global `core.hooksPath`.
+Both `bats tests/` and `bats -r .` load `tests/setup_suite.bash`. To test a
+custom profile, set its variable inside the test and point it at a temporary directory.
+
 If you touched any hook script, also run ShellCheck yourself. `validate.py` and
 `npm test` do not:
 

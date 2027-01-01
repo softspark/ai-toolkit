@@ -5,7 +5,7 @@ service: ai-toolkit
 tags: [private-names, public-repository, git-hooks, core-hookspath, visibility, exit-codes]
 version: "1.2.0"
 created: "2026-12-29"
-last_updated: "2026-12-29"
+last_updated: "2027-01-01"
 description: "How ai-toolkit private-names keeps names of private projects, clients, people and hosts out of public repositories: the shared and the project list, exit codes, hooks next to other hooks and core.hooksPath, and how repository visibility is decided."
 ---
 
@@ -55,6 +55,15 @@ also finds `acme-shop` and `AcmeShop`.
 Never commit a list. `install` adds `/.private-names` to `.git/info/exclude`.
 `ai-toolkit sync` does not export the shared list. `ai-toolkit uninstall` archives
 it with the rest of the toolkit data before it deletes the directory.
+
+## JavaScript source maps
+
+Encoded positions in a source map can spell a short name by chance.
+In a `*.map` file with valid JSON and `"version": 3`, the check skips the last
+top-level `mappings` value only if it is a string. The check still reads
+earlier values, `sourcesContent`, `sources`, `names` and every
+other field, and reports the original line numbers. It checks the whole file
+if the JSON is invalid or the source map version is missing or unsupported.
 
 ## Exit codes
 
@@ -132,8 +141,12 @@ Private names are allowed in a private repository, so the check does not run the
 It decides in this order:
 
 1. `git config ai-toolkit.visibility public` means public, and nobody is asked.
-2. For each remote on github.com it asks `gh`. A push looks only at the remote it
-   goes to, the other checks at all of them. One public remote makes the
+2. For each remote on github.com it asks `gh`. For an SSH alias, the check reads
+   the local configuration with `ssh -G` without connecting. It asks `gh` only
+   when the alias resolves to `github.com` or `ssh.github.com` (SSH over port 443).
+   Visibility stays unknown if the alias fails to resolve, points elsewhere
+   or `gh` cannot read the repository. A push checks its destination remote.
+   Other checks cover all remotes. One public remote makes the
    repository public. A push hook looks at the address git really pushes to, after
    `insteadOf`, and at the other push addresses of a named remote.
 3. An address that cannot be asked (another host, no `gh`, no access) is private only

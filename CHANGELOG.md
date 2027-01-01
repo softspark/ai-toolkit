@@ -7,6 +7,21 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- Bats and pytest now start with temporary homes and clear inherited editor
+  paths and `GIT_CONFIG_GLOBAL`. This also covers `bats -r .`, so install and
+  uninstall tests leave active editor profiles and shared Git hooks untouched.
+- `private-names check` resolves SSH aliases locally with `ssh -G` and asks
+  `gh` only for aliases pointing to `github.com` or `ssh.github.com` (port 443).
+  If resolution fails, the host differs or `gh` cannot read the repository,
+  the check treats it as public unless you declared that address private.
+- In valid version 3 JSON source maps (`*.map`), the check skips the last
+  top-level `mappings` value only if it is a string. It keeps original line
+  numbers for all other fields and scans malformed or unversioned files in full.
+
 ## v6.12.0 - Higher Size Limits and Guard Fixes (2026-12-31)
 
 ### Changed

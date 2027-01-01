@@ -17,11 +17,14 @@ do not matter, so ``acme shop`` also finds ``acme-shop`` and ``AcmeShop``.
 
 Without any name there is nothing to look for. The result is then NOT CHECKED,
 with its own exit code, never a pass. The same goes for a private repository,
-where such names are allowed. GitHub is asked through ``gh`` whether it is private;
+where such names are allowed. The check resolves SSH aliases locally with
+``ssh -G`` and asks ``gh`` only for aliases pointing to github.com or ssh.github.com.
 ``git config --add ai-toolkit.privateRemote URL`` answers for one address that cannot
 be asked. Any other target of unknown visibility is treated as public.
 
-File contents and file paths are checked. The output never shows a name: it
+File contents and file paths are checked. In version 3 JSON source maps (*.map),
+the check skips the last top-level mappings value only if it is a string.
+The output never shows a name: it
 gives ``file:line`` and the line of the list that matched, and a name inside a
 path is masked. Text is read as UTF-8, so a name in a UTF-16 or compressed file
 is not found. Commit messages and branch names are not checked.
@@ -42,6 +45,7 @@ Installed by ``ai-toolkit private-names install``; see kb/reference/private-name
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -65,10 +69,15 @@ MIN_NAME_LENGTH = 3
 SEPARATOR = r"[\W_]{0,8}"
 VISIBILITY_KEY = "ai-toolkit.visibility"
 PRIVATE_REMOTE_KEY = "ai-toolkit.privateRemote"
-GITHUB_TIMEOUT_SECONDS = 10
+VISIBILITY_TIMEOUT_SECONDS = 10
+SOURCE_MAP_VERSION = 3
+REPOSITORY_PATH = r"(?P<repository>[\w.-]+/[\w.-]+?)(?:\.git)?/?"
 GITHUB_URL = re.compile(
-    r"(?:https?://(?:[^@/]+@)?github\.com/|ssh://git@(?:ssh\.)?github\.com(?::\d+)?/|git@github\.com:)"
-    r"([\w.-]+/[\w.-]+?)(?:\.git)?/?")
+    r"(?:https?://(?:[^@/]+@)?github\.com/|ssh://git@(?:ssh\.)?github\.com(?::\d+)?/|(?:git@)?github\.com:)"
+    + REPOSITORY_PATH)
+SSH_REMOTE = re.compile(
+    r"(?P<scheme>ssh://)?(?:[\w.-]+@)?(?P<host>[\w.-]+)(?(scheme)(?::\d+)?/|:)"
+    + REPOSITORY_PATH)
 
 
 class CheckError(Exception):
@@ -123,15 +132,36 @@ def remote_urls(root: Path, remote: str | None) -> list[str]:
     return urls
 
 
+def resolves_to_github(host: str) -> bool:
+    """Read the local SSH configuration without opening a connection."""
+    if host.startswith("-"):
+        return False
+    try:
+        result = subprocess.run(["ssh", "-G", host], stdin=subprocess.DEVNULL, capture_output=True,
+                                timeout=VISIBILITY_TIMEOUT_SECONDS, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if result.returncode:
+        return False
+    for line in result.stdout.splitlines():
+        fields = line.lower().split()
+        if fields[:1] == [b"hostname"]:
+            return len(fields) == 2 and fields[1] in (b"github.com", b"ssh.github.com")
+    return False
+
+
 def ask_github(url: str) -> tuple[bool | None, str]:
     """Whether the repository is private, or None and the reason why that is unknown."""
     match = GITHUB_URL.fullmatch(url)
     if not match:
-        return None, "a remote is not on github.com"
-    command = ["gh", "api", "--hostname", "github.com", f"repos/{match[1]}", "--jq", ".private"]
+        match = SSH_REMOTE.fullmatch(url)
+        if not match or not resolves_to_github(match["host"]):
+            return None, "a remote could not be identified as github.com"
+    repository = match["repository"]
+    command = ["gh", "api", "--hostname", "github.com", f"repos/{repository}", "--jq", ".private"]
     try:
         result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
-                                timeout=GITHUB_TIMEOUT_SECONDS)
+                                timeout=VISIBILITY_TIMEOUT_SECONDS)
     except OSError:
         return None, "the GitHub CLI (gh) is not installed"
     except subprocess.TimeoutExpired:
@@ -321,13 +351,53 @@ def pushed(root: Path, remote: str, ref_lines: str) -> Iterator[Source]:
         yield from blobs(root, entries, commit)
 
 
+def reject_non_json_number(value: str) -> None:
+    raise ValueError(value)
+
+
+def source_map_text(text: str) -> str:
+    """Keep the original formatting and line numbers around the encoded mappings."""
+    decoder = json.JSONDecoder(parse_constant=reject_non_json_number)
+    try:
+        data = decoder.decode(text)
+    except (ValueError, RecursionError):
+        return text
+    if not isinstance(data, dict) or data.get("version") != SOURCE_MAP_VERSION:
+        return text
+    if not isinstance(data.get("mappings"), str):
+        return text
+
+    # The decoded dict keeps only the last value for each key. Walk every original
+    # member so earlier occurrences remain searchable, even when values are equal.
+    offset = 0
+    span = None
+    while (key_start := text.find('"', offset)) != -1:
+        key, end = decoder.raw_decode(text, key_start)
+        start = text.index(":", end) + 1
+        while text[start].isspace():
+            start += 1
+        _, offset = decoder.raw_decode(text, start)
+        if key == "mappings":
+            span = (start, offset)
+    if span is None:
+        return text
+    return text[:span[0]] + '""' + text[span[1]:]
+
+
 def findings(source: Source, names: list[Name]) -> list[str]:
     shown = mask(source.path, names)
     if source.commit:
         shown = f"commit {source.commit[:10]} {shown}"
     found = [f"{shown}: the path matches {name.origin}"
              for name in names if name.pattern.search(source.path)]
-    text = unicodedata.normalize("NFC", source.content.decode("utf-8", "replace"))
+    try:
+        text = source.content.decode("utf-8")
+    except UnicodeDecodeError:
+        text = source.content.decode("utf-8", "replace")
+    else:
+        if source.path.endswith(".map"):
+            text = source_map_text(text)
+    text = unicodedata.normalize("NFC", text)
     hits = {(text.count("\n", 0, match.start()) + 1, number)
             for number, name in enumerate(names) for match in name.pattern.finditer(text)}
     found += [f"{shown}:{line}: matches {names[number].origin}" for line, number in sorted(hits)]
@@ -380,7 +450,12 @@ def run(staged: bool, remote: str | None, outgoing: bool, url: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Refuse names of private projects in a public repository. Exit codes: 0 nothing found,"
-                    " 1 a name was found, 2 the check could not run, 3 not checked.")
+                    " 1 a name was found, 2 the check could not run, 3 not checked.",
+                    epilog="SSH aliases resolve locally with ssh -G. Only aliases pointing to github.com"
+                    " or ssh.github.com go to gh. Unresolved aliases, other hosts and gh failures count as public unless"
+                    " explicitly declared private. In valid version 3 JSON source maps (*.map), the check"
+                    " skips the last top-level mappings value only if it is a string. All other files"
+                    " are checked in full.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--staged", action="store_true", help="check what the next commit would contain")
     mode.add_argument("--outgoing", metavar="REMOTE", help="check every commit of HEAD that REMOTE does not have")
