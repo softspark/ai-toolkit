@@ -6,24 +6,30 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Skills](https://img.shields.io/badge/skills-119-brightgreen)](app/skills/)
 [![Agents](https://img.shields.io/badge/agents-44-blue)](app/agents/)
-[![Tests](https://img.shields.io/badge/tests-2165%20passing-success)](tests/)
+[![Tests](https://img.shields.io/badge/tests-2166%20passing-success)](tests/)
 
-## What's New in v6.12.0
+## What's New in v6.12.1
 
-- **Functions may have up to 100 lines and source files up to 1000**, instead of 50 and 500. A
-  project that wants the old file limit sets `files.maxLines` to 500. See
-  [Project settings](kb/reference/project-settings.md).
-- **Project guard rules find the target of a copy whose options stand behind the paths**, such as
-  `cp new.env deploy/.env.secrets -S .bak`, and reads that an option used to hide. A few commands
-  that only read a protected file are now denied too; the changelog lists them.
-- **Fewer false stops.** A rule for `python* -m module` lets a script with a variable argument
-  pass, and a file name filter in a plain search no longer triggers a rule for another file.
-- **The search reminder is no longer lost** when its flag cannot be checked.
+- **The test suites can no longer touch your real profiles.** Bats and pytest start with a
+  temporary home and clear inherited editor paths and `GIT_CONFIG_GLOBAL`. Before, an install
+  test could overwrite the Codex profile of the machine it ran on.
+- **`private-names check` understands SSH aliases.** It reads `ssh -G` and asks GitHub about a
+  repository behind an alias such as `git@work-alias:acme/acme-app.git`. What it cannot
+  identify still counts as public.
+- **No false hit in a source map.** The check skips the encoded `mappings` of a `*.map` file,
+  where random letters can spell a short name, and still reads everything else in it.
+- **A full OpenCode install works in a plain macOS shell.** It needs more open files than the
+  default limit of 256 there, and the installer now raises the limit for itself.
+- **One search reminder per turn.** With a global and a project install on macOS, both Stop hooks
+  could ask for the search at the same moment.
 
 See [CHANGELOG.md](CHANGELOG.md) for full history.
 
 ### Earlier updates
 
+- **Higher size limits and guard fixes (v6.12.0).** Functions may have up to 100 lines and
+  source files up to 1000, and project guard rules find the target of a copy whose options
+  stand behind the paths.
 - **Project settings, the private names check and stricter guard rules (v6.11.0).**
   `.ai-toolkit/config.json` overrides single limits and gates, and `ai-toolkit private-names`
   keeps names of private projects out of public repositories.

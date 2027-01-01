@@ -7,10 +7,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## Unreleased
+## v6.12.1 - Isolated Tests and a Sharper Names Check (2027-01-01)
 
 ### Fixed
 
+- The search reminder comes once per turn when the toolkit is installed both globally and
+  in the project. On macOS two processes that remove one file at the same moment are both
+  told it worked, so both hooks could ask. The hook now takes its flag by renaming it.
 - Bats and pytest now start with temporary homes and clear inherited editor
   paths and `GIT_CONFIG_GLOBAL`. This also covers `bats -r .`, so install and
   uninstall tests leave active editor profiles and shared Git hooks untouched.
@@ -18,6 +21,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
   `gh` only for aliases pointing to `github.com` or `ssh.github.com` (port 443).
   If resolution fails, the host differs or `gh` cannot read the repository,
   the check treats it as public unless you declared that address private.
+- A full install for OpenCode works in a plain macOS shell. It keeps about 550 files
+  open at once, and the default limit there is 256, so it stopped with
+  `Too many open files`. The installer now raises the limit for its own process.
 - In valid version 3 JSON source maps (`*.map`), the check skips the last
   top-level `mappings` value only if it is a string. It keeps original line
   numbers for all other fields and scans malformed or unversioned files in full.
