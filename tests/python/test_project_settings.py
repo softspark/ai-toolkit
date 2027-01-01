@@ -118,11 +118,15 @@ def test_loosening_needs_a_written_reason(tmp_path: Path, key: str, value: objec
 
 
 @pytest.mark.parametrize(("key", "value"), [
-    ("files.maxLines", 300), ("gates.fileSize.mode", "block"), ("gates.mypy.mode", "block"),
-    ("files.perPath", {"a.py": 400}), ("phpstan.memory", "-1"),
+    ("files.maxLines", 300), ("files.maxLines", 501), ("files.maxLines", 999), ("files.maxLines", 1000),
+    ("files.perPath", {"a.py": 400}), ("files.perPath", {"a.py": 501}),
+    ("files.perPath", {"a.py": 999}), ("files.perPath", {"a.py": 1000}),
+    ("gates.fileSize.mode", "block"), ("gates.mypy.mode", "block"), ("phpstan.memory", "-1"),
 ])
-def test_tightening_needs_no_reason(tmp_path: Path, key: str, value: object) -> None:
-    assert load(tmp_path, {key: value}).errors == []
+def test_equal_or_stricter_settings_need_no_reason(tmp_path: Path, key: str, value: object) -> None:
+    project = load(tmp_path, {key: value})
+    assert project.errors == []
+    assert not project.effective(key, {}).is_looser
 
 
 def test_a_reason_for_nothing_is_an_error(tmp_path: Path) -> None:

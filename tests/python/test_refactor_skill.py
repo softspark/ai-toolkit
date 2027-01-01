@@ -56,12 +56,12 @@ def test_smell_scan_keeps_its_output(tmp_path: Path) -> None:
 
 
 def test_long_function_threshold_and_severity(tmp_path: Path) -> None:
-    source = "".join(f"def size_{n}():\n" + "    pass\n" * (n - 1) for n in (100, 101, 201))
+    source = "".join(f"def size_{n}():\n" + "    pass\n" * (n - 1) for n in (100, 101, 200, 201))
     (tmp_path / "sizes.py").write_text(source, encoding="utf-8")
 
     smells = scan(tmp_path)["smells"]
     assert {s["function"]: s["severity"] for s in smells if s["type"] == "long_function"} == {
-        "size_101": "medium", "size_201": "high",
+        "size_101": "medium", "size_200": "medium", "size_201": "high",
     }
 
 
