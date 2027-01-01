@@ -3,9 +3,9 @@ title: "SOP: Release Preparation"
 category: procedures
 service: ai-toolkit
 tags: [sop, release, version, publish, changelog, semver, provenance, sarif, ecosystem, shellcheck, local-gates]
-version: "2.0.9"
+version: "2.0.10"
 created: "2026-04-10"
-last_updated: "2026-12-29"
+last_updated: "2027-01-01"
 description: "Release procedure for ai-toolkit under Local Release Gates, Publish-Only CI: ecosystem-sync drift check, version sync, changelog, artifact regeneration, then one command (npm run release -- X.Y.Z) that runs every gate on macOS and in Linux containers, tags, pushes and watches the publish-only workflow."
 ---
 
@@ -77,6 +77,20 @@ Every test container is capped at 1 CPU, 3 GiB RAM, no swap and 512 processes.
 These limits apply to the four `docker run` gates, not the initial Docker
 toolchain image build. `npm test` outside the release script keeps its default
 of four workers. Serial execution can take longer than the estimate above.
+
+To keep the long suites off the workstation, run them on other machines. The
+gates, their order and the tag stay the same:
+
+```bash
+export AI_TOOLKIT_RELEASE_MACOS_HOST=me@mac.example.com   # the macOS Bats suite
+export DOCKER_HOST=ssh://me@linux.example.com             # the Linux containers
+npm run release -- X.Y.Z
+```
+
+The other Mac needs key-based ssh, Python 3.11 or newer, Node, Git, `jq`,
+`bats` and `parallel`. It gets a copy of the repository in a new directory
+under its home, which is removed afterwards. A host that is not a Mac fails
+the gate.
 
 ---
 

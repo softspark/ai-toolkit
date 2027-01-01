@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -32,16 +33,19 @@ with open(os.environ['RELEASE_TEST_TRACE'], 'a') as stream:
     stream.write(json.dumps([os.path.basename(sys.argv[0]), *sys.argv[1:]]) + '\\n')
 '''
     compile(fake, 'fake-release-command', 'exec')
-    for name in ('docker', 'bats', 'npm'):
+    for name in ('docker', 'bats', 'npm', 'ssh'):
         binary = tmp_path / name
         binary.write_text(f'#!{sys.executable}\n' + fake)
         binary.chmod(0o700)
     (tmp_path / 'source.tar').touch()
     (tmp_path / 'bats-macos.log').touch()
 
-    def run(command, jobs=None):
+    def run(command, jobs=None, macos_host=None):
         env = dict(os.environ, RELEASE_TEST_TRACE=str(trace))
         env.pop('AI_TOOLKIT_RELEASE_TEST_JOBS', None)
+        env.pop('AI_TOOLKIT_RELEASE_MACOS_HOST', None)
+        if macos_host is not None:
+            env['AI_TOOLKIT_RELEASE_MACOS_HOST'] = macos_host
         if jobs is not None:
             env['AI_TOOLKIT_RELEASE_TEST_JOBS'] = jobs
         env['PATH'] = str(tmp_path) + os.pathsep + env['PATH']
@@ -69,6 +73,48 @@ def test_host_release_runs_complete_suite_with_requested_workers(release_harness
     result, commands = release_harness('gate_bats_host', jobs)
     assert result.returncode == 0, result.stderr
     assert commands == [expected]
+
+
+@pytest.mark.parametrize(('jobs', 'system', 'passes'), [
+    (None, 'Darwin', True), ('1', 'Darwin', True), ('2', 'Darwin', True), (None, 'Linux', False)])
+def test_macos_suite_runs_whole_on_another_mac_and_leaves_nothing_there(
+        release_harness, tmp_path, jobs, system, passes):
+    host = 'me@mac.example.com'
+    result, commands = release_harness(
+        'write_source_tarball() { : >"$SOURCE_TAR"; }\ngate_bats_host', jobs, host)
+    assert result.returncode == 0, result.stderr
+    assert [command[:5] for command in commands] == [['ssh', '-o', 'BatchMode=yes', '--', host]]
+    assert not (tmp_path / 'macos-source.tar').exists()
+
+    # Run what the other Mac is sent, in a home of its own. The login shell there is the
+    # user's choice, so it may be no bash: dash knows nothing beyond POSIX.
+    plain_sh = shutil.which('dash') or 'sh'
+    home = tmp_path / 'home'
+    tools = home / '.local/bin'
+    tools.mkdir(parents=True)
+    for name, body in (('uname', f'echo {system}'), ('bats', 'pwd; ls; printf "%s\\n" "$@"')):
+        (tools / name).write_text(f'#!/bin/sh\n{body}\n')
+        (tools / name).chmod(0o700)
+    archive = tmp_path / 'sent.tar'
+    subprocess.run(['tar', '-cf', str(archive), '-C', str(tools), 'bats'], check=True)
+    with archive.open('rb') as stream:
+        remote = subprocess.run([plain_sh, '-c', commands[0][5]], stdin=stream, text=True, timeout=5,
+                                capture_output=True, env=dict(os.environ, HOME=str(home)))
+    assert (remote.returncode == 0) is passes, remote.stdout + remote.stderr
+    assert [entry.name for entry in home.iterdir()] == ['.local']
+    if passes:
+        workers = jobs or '4'
+        where, *rest = remote.stdout.splitlines()
+        assert Path(where).parent.samefile(home)
+        assert rest == ['bats', 'tests/'] + (
+            [] if workers == '1' else ['--jobs', workers, '--no-parallelize-within-files'])
+
+
+def test_a_red_suite_on_the_other_mac_fails_the_gate(release_harness, tmp_path):
+    (tmp_path / 'ssh').write_text('#!/bin/sh\nexit 1\n')
+    result, _ = release_harness(
+        'write_source_tarball() { : >"$SOURCE_TAR"; }\ngate_bats_host', None, 'me@mac.example.com')
+    assert result.returncode != 0
 
 
 @pytest.mark.parametrize('jobs', [None, '1', '2', '3', '4'])

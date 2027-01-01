@@ -33,6 +33,8 @@ readonly WAIT_SECONDS=30
 # and v5.0.1 both took about 5); 20 x 30 s leaves margin.
 readonly NPM_WAIT_ATTEMPTS=20
 readonly RELEASE_TEST_JOBS="${AI_TOOLKIT_RELEASE_TEST_JOBS-4}"
+# Another Mac (ssh destination) for the macOS bats suite; empty: this machine.
+readonly RELEASE_MACOS_HOST="${AI_TOOLKIT_RELEASE_MACOS_HOST-}"
 # A run that could not look for private names is neither a pass nor a failed gate.
 readonly EXIT_NAMES_NOT_CHECKED=3
 readonly DOCKER_RESOURCE_ARGS=(--cpus 1 --memory 3g --memory-swap 3g --pids-limit 512)
@@ -245,7 +247,38 @@ gate_publish_workflow() {
     grep -q 'id-token: write' "$wf" || { echo "$wf lost id-token: write"; return 1; }
 }
 
+# The same suite on another Mac. The copy lives under its home: the temporary
+# directory of macOS is behind a symlink, and some tests compare paths.
+gate_bats_remote_mac() {
+    local SOURCE_TAR="$LOG_DIR/macos-source.tar" status=0 body
+    write_source_tarball || return 1
+    # Sent between single quotes, which every login shell reads alike: use none in it.
+    body='
+        export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+        [ "$(uname -s)" = Darwin ] || { echo "the host for the macOS suite is not a Mac"; exit 1; }
+        work="$(mktemp -d "$HOME/ai-toolkit-release.XXXXXX")"
+        trap "rm -rf \"$work\"" EXIT
+        tar -xf - -C "$work"
+        cd "$work"
+        if [ "$RELEASE_TEST_JOBS" = 1 ]; then
+            bats tests/ </dev/null
+        else
+            bats tests/ --jobs "$RELEASE_TEST_JOBS" --no-parallelize-within-files </dev/null
+        fi
+    '
+    ssh -o BatchMode=yes -- "$RELEASE_MACOS_HOST" \
+        "RELEASE_TEST_JOBS=$RELEASE_TEST_JOBS bash -euc '$body'" \
+        <"$SOURCE_TAR" || status=1
+    rm -f "$SOURCE_TAR"
+    return "$status"
+}
+
 gate_bats_host() {
+    if [ -n "$RELEASE_MACOS_HOST" ]; then
+        gate_bats_remote_mac || return 1
+        ! grep -q '^not ok' "$LOG_DIR/bats-macos.log"
+        return
+    fi
     case "$RELEASE_TEST_JOBS" in
         1) bats tests/ || return 1 ;;
         4) npm test || return 1 ;;
